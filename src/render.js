@@ -1,0 +1,39 @@
+/* The picture: shadows of everything that moves, reflections on the polished floor, soft shading in corners (N8AO), glow, final colour.
+   Three quality steps; «auto» steps down by itself when a computer can't keep up. */
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { N8AOPass } from 'n8ao';
+import { GFX } from './mesh.js';
+export const MOVING = 1;                                                     // layer of the things that throw a live shadow
+export const moving = o => { o.traverse(q => { if (q.isMesh) q.layers.enable(MOVING); }); return o; };
+export class Picture {
+  constructor(R, scene, cam) {
+    this.R = R; this.scene = scene; this.cam = cam; const hf = { type: THREE.HalfFloatType };
+    this.comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { ...hf, samples: 4 })); this.plain = new RenderPass(scene, cam); this.ao = new N8AOPass(scene, cam, 4, 4); Object.assign(this.ao.configuration, { aoRadius: 9, distanceFalloff: 1, intensity: 2.6, gammaCorrection: false, halfRes: true, depthAwareUpsampling: true, transparencyAware: false }); this.ao.autoDetectTransparency = false; this.ao.configuration.color = new THREE.Color('#1a0a18'); if (this.ao.beautyRenderTarget) this.ao.beautyRenderTarget.samples = 4;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .7, .92);
+    this.final = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, warm: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float t,warm;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      void main(){vec3 c=texture2D(tDiffuse,v).rgb;c=max(c,0.);vec2 q=v-.5;c*=1.-dot(q,q)*.62;c=mix(c,c*vec3(1.1,1.,.86)+vec3(.012,.004,0.),warm);
+       float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.07);vec3 x=max(c-.72,0.);c=min(c,.72)+x/(1.+x*2.4);                        // soft shoulder instead of clipping
+       c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.1);c+=(h(v*917.+fract(t))-.5)/255.*1.6;gl_FragColor=vec4(c,1.);}` });
+    for (const p of [this.plain, this.ao, this.bloom, this.final]) this.comp.addPass(p);
+    /* one picture from above, only of what moves */
+    const X = [-132, 342], Y = [-292, 6]; this.sc = new THREE.OrthographicCamera(-252, 252, 175, -175, 1, 260); this.sc.up.set(0, 1, 0); this.sc.position.set((X[0] + X[1]) / 2 - 24, (Y[0] + Y[1]) / 2 - 30, 180); this.sc.lookAt((X[0] + X[1]) / 2, (Y[0] + Y[1]) / 2, 0); this.sc.layers.set(MOVING); this.sc.updateMatrixWorld(); this.sc.updateProjectionMatrix(); GFX.uShM.value.multiplyMatrices(this.sc.projectionMatrix, this.sc.matrixWorldInverse);
+    this.st = new THREE.WebGLRenderTarget(3072, 2130, { depthTexture: new THREE.DepthTexture(3072, 2130, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.sm = new THREE.MeshBasicMaterial({ colorWrite: false });
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { ...hf, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.rc = new THREE.PerspectiveCamera(); this.rc.rotation.order = 'ZXY'; this.clip = [new THREE.Plane(new THREE.Vector3(0, 0, 1), -.4)];
+    GFX.uSh.value = this.st.depthTexture; GFX.uRef.value = this.rt.texture; this.set(2);
+  }
+  set(q) { this.q = q; this.ao.enabled = q > 1; this.plain.enabled = q < 2; this.bloom.enabled = q > 0; GFX.uShOn.value = 1; GFX.uRefOn.value = q > 1 ? 1 : 0; }
+  size(w, h, dpr) { this.comp.setPixelRatio(dpr); this.comp.setSize(w, h); this.ao.setSize(Math.floor(w * dpr), Math.floor(h * dpr)); this.rt.setSize(Math.max(8, w * dpr >> 1), Math.max(8, h * dpr >> 1)); }
+  draw(t) {
+    const { R, scene, cam } = this, inside = cam.position.y > -286; scene.updateMatrixWorld();
+    const bg = scene.background; scene.background = null; scene.overrideMaterial = this.sm; R.setRenderTarget(this.st); R.clear(); R.render(scene, this.sc); scene.overrideMaterial = null; scene.background = bg;
+    if (this.q > 1 && inside && this.shell) { const c = this.rc, p = cam.position, d = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), u = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.position.set(p.x, p.y, -p.z); c.up.set(u.x, u.y, -u.z); c.lookAt(p.x + d.x, p.y + d.y, -p.z - d.z); c.updateMatrixWorld(); GFX.uRefM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+      const m = this.shell.material; this.shell.material = m.userData.plain; const cp = R.clippingPlanes; R.clippingPlanes = this.clip; const s0 = GFX.uShOn.value; R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); R.clippingPlanes = cp; GFX.uShOn.value = s0; this.shell.material = m; }
+    if (this.q > 1) { const s = this.smoky && this.smoky() > 6; if (s !== this.ao.configuration.transparencyAware) this.ao.configuration.transparencyAware = s; }
+    R.setRenderTarget(null); this.final.uniforms.t.value = t; this.comp.render();
+  }
+}
