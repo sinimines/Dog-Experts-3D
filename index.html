@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dog Experts — зайди в гості</title>
-<meta name="claude:search" content="Новорічна 3D-кімната команди Dog Experts від першого обличчя. Гравець заходить із засніженого ґанку, ходить затишним фіолетовим будиночком з ялинкою, розмовляє з персонажами, гладить собак і кота та натискає на предмети. First-person Christmas room game.">
+<meta name="claude:search" content="Новорічна 3D-кімната команди Dog Experts від першого обличчя: будиночок з ялинкою і покерна з каміном, баром та акваріумом. Можна грати в покер з аватарами, курити кальян, запрошувати колег, гладити собак і кота та натискати на всі предмети. First-person Christmas room game with poker, hookah and guests.">
 <meta name="theme-color" content="#140d26">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
@@ -14,15 +14,17 @@
 <canvas id="c" tabindex="0" aria-label="3D-кімната Dog Experts, вид від першого обличчя"></canvas>
 <div id="dot"></div>
 <div id="says"></div>
+<div id="toast" class="hide" role="status"></div>
 <div id="hint" class="hide" aria-live="polite"></div>
 <div id="stick"><i></i></div>
 <div id="tb"><button id="tf" class="hide" type="button">F</button><button id="te" type="button" aria-label="Взаємодіяти">🐾</button></div>
-<div id="start"><h1 id="ttl">Dog Experts</h1><p id="sub">Усередині світиться, пахне какао, і хтось гавкає. Заходь!</p><button id="go" type="button" disabled>Розтоплюємо піч…</button>
-<div class="keys"><span><kbd>W A S D</kbd>ходити</span><span><kbd>миша</kbd>дивитися</span><span><kbd>E</kbd>або клік: взаємодіяти</span><span><kbd>F</kbd>інша дія</span><span><kbd>Shift</kbd>швидше</span><span><kbd>M</kbd>звук</span></div></div>
-<div id="hud"><button id="snd" type="button" title="Звук (M)" aria-label="Звук">🔊</button></div>
+<div id="start"><h1 id="ttl">Dog Experts</h1><p id="sub">Усередині тріщить камін, роздають карти, і хтось гавкає. Заходь!</p><button id="go" type="button" disabled>Розтоплюємо піч…</button>
+<div class="keys"><span><kbd>W A S D</kbd>ходити</span><span><kbd>миша</kbd>дивитися</span><span><kbd>E</kbd>або клік: взаємодіяти</span><span><kbd>F</kbd>інша дія</span><span><kbd>G</kbd>запросити гостей</span><span><kbd>Shift</kbd>швидше</span><span><kbd>M</kbd>звук</span></div></div>
+<div id="hud"><button id="gst" type="button" title="Запросити гостей (G)">👥 Запросити</button><button id="q" type="button" title="Якість графіки" aria-label="Якість графіки">✨</button><button id="snd" type="button" title="Звук (M)" aria-label="Звук">🔊</button></div>
 <div id="fade"></div>
 <script src="room-data-1.js"></script>
 <script src="room-data-2.js"></script>
+<script src="room-data-3.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
