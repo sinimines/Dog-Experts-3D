@@ -12,7 +12,7 @@ const PHOTOS = [['Ashlyn', 'Ешлін', 'Dog Expert', -55, -108, .15], ['Teresa
 export const TAKEN = [[-49, CY, 18], [-41, -99, 14], [-41, -129, 14], ...[-31, -20.5, -10, 0, 10, 20.5, 31].map(d => [-23, CY + d, 7.5])];
 export class Rug {
   constructor(C) {
-    this.C = C; this.want = 0; this.k = 0; this.held = null; this.away = 0; this.todo = []; const { scene, hit, solidBox, N } = C; this.m = N.rug;
+    this.C = C; this.want = 0; this.k = 0; this.held = null; this.away = 0; this.todo = []; this.leaving = new Set(); const { scene, hit, solidBox, N } = C; this.m = N.rug;
     this.wall = solidBox(FOLD - 6, FOLD + 6, CY - 35, CY + 35); this.wall.off = true;
     const g = this.g = new THREE.Group(); g.visible = false; scene.add(g);
     /* a felt pad under the rug: the baked floor there is as dark as under any rug */
@@ -28,14 +28,16 @@ export class Rug {
   }
   get open() { return this.want > 0 || this.k > 0; }
   /* the second action of the rug */
-  act() { return [this.want ? 'розгорнути назад' : 'зазирнути під край', () => this.toggle()]; }
+  act() { return [this.want ? 'розгорнути назад' : 'зазирнути під край', () => { if (!this.want && this.C.pillow.on) this.C.toast('Спершу хай повернуть подушку 😄'); else this.toggle(); }]; }
   drop() { const p = this.held; if (!p) return; p.up = 0; this.held = null; this.C.sfx.pop(); }
   toggle() {
-    const { C } = this, { P } = C; this.want ^= 1; this.drop(); if (!this.want) return; if (!this.cut) this.prepare(); if (!this.shots) { this.shots = 1; this.todo = [...this.photos]; }
+    const { C } = this, { P } = C; if (!this.want && C.pillow.on) return; this.want ^= 1; this.drop(); this.leaving.clear(); if (!this.want) return; if (!this.k) for (const k in P) if (this.on(k)) this.leaving.add(k); if (!this.cut) this.prepare(); if (!this.shots) { this.shots = 1; this.todo = [...this.photos]; }
     for (const k in P) if (P[k].trail && P[k].trail.length) P[k].replan = true; if (P.Teresa.s === 'chase' && !C.guests.free('Teresa')) C.say('Teresa', 'Ой, під килимом щось є! Відбігаємо! 🏃‍♀️');
   }
-  /* nobody stands on the edge */
-  clear() { const { P } = this.C; for (const k in P) { const p = P[k], r = p.root.position; if (!p.root.visible || !p.root.parent || (p.S && r.z > 9)) continue; for (const [x, y, q] of circles(k, p)) if (x - q < FOLD + 8 && x + q > EDGE && Math.abs(y - CY) < RY + q) return false; } return true; }
+  /* does this one stand on the edge? */
+  on(k) { const p = this.C.P[k], r = p.root.position; return p.root.visible && !!p.root.parent && !(p.S && r.z > 9) && circles(k, p).some(([x, y, q]) => x - q < FOLD + 8 && x + q > EDGE && Math.abs(y - CY) < RY + q); }
+  /* nobody stands on the edge. Those who were there when it was asked for may walk off it freely: the taken places are closed to them only once they are out, otherwise they would be locked in */
+  clear() { for (const k of this.leaving) if (!this.on(k)) this.leaving.delete(k); return !Object.keys(this.C.P).some(k => this.on(k)); }
   /* long triangles are halved until they can bend, and the underside gets the light of the upper side: in Blender it lay on the floor in the dark */
   prepare() {
     this.cut = 1; const g = this.m.geometry, A = g.attributes, names = ['position', 'normal', 'mi', 'l0', 'l1'], S = names.map(n => A[n].itemSize), D = names.map(n => Array.from(A[n].array)), X = i => D[0][i * 3]; let I = Array.from(g.index.array), n = A.position.count;
