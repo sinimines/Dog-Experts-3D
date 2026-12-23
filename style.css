@@ -28,3 +28,10 @@ body:has(#pk:not(.hide)) #hint{bottom:auto;top:18px}body.touch #tb{z-index:2}@me
 
 body.touch:has(#pk:not(.hide)) #stick,body.touch:has(#pk:not(.hide)) #tb,body.touch:has(#pk:not(.hide)) #hint,body:not(.touch) #pk .bye{display:none}#pk .bye{background:#ffffff24;color:#fff}
 body.touch #pk kbd{display:none}@media(max-height:480px){#pk .mine{flex-wrap:nowrap}#pk .bye{padding:12px 10px}}
+
+/* close-up of the slot machine: a dark casino frame with running bulbs */
+#slotfx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse 52% 78% at 50% 50%,transparent 62%,rgba(20,6,26,.86) 100%)}
+#slotfx i{position:absolute;left:0;right:0;height:10px;background:radial-gradient(circle at 12px 5px,#ffd34a 0 3px,rgba(255,211,74,.35) 4px,transparent 7px),radial-gradient(circle at 36px 5px,#6a4a1e 0 3px,transparent 4px),radial-gradient(circle at 60px 5px,#6a4a1e 0 3px,transparent 4px);background-size:72px 10px;animation:chase .5s steps(3) infinite}
+#slotfx i:first-child{top:7px}#slotfx i:last-child{bottom:7px}#slotfx.on{opacity:1}#slotfx.jack i{animation-duration:.18s;filter:brightness(1.4)}
+@keyframes chase{to{background-position-x:72px}}@media(prefers-reduced-motion:reduce){#slotfx i{animation:none}}
+body:has(#slotfx.on) #dot{opacity:0}

@@ -30,6 +30,10 @@
 | `src/suitcase.js` | валіза Лізи та її речі |
 | `src/guests.js`, `src/nav.js` | запрошення гостей і пошук шляху між меблями |
 | `src/render.js` | графіка: тіні, відблиски, затінення, світіння, рівні якості |
+| `src/toys.js`, `src/train.js`, `src/race.js`, `src/bodya.js`, `src/disco.js`, `src/slot.js` | речі з Happy New Year: глобус, чашки, календар, кнопка, куля Rose, потяг, машинки, павук Бодя, диско-куля, ігровий автомат |
+| `src/cat.js`, `src/nook.js` | кіт і читальний куточок |
+| `audio/` | пісня «Бодя» |
+| `tools/probe/` | перевірка, чи ніхто не проходить крізь речі |
 | `src/people.js`, `src/people-data.json` | люди й тварини; у даних уже є вся команда, не лише Dog Experts |
 | `src/mesh.js` | форми та матеріали, `src/fx.js` — вогники, сніг, частинки, `src/audio.js` — звук |
 | `blender/room_fps.py` | кімната в одному масштабі та запікання світла |

@@ -16,7 +16,7 @@ export function bulbs() {
   const sides = [[[-128, -3], [128, -3]], [[128, -3], [128, -282]], [[128, -282], [-128, -282]], [[-128, -282], [-128, -3]]];
   sides.push([[138, -98], [334, -98]], [[334, -98], [334, -282]], [[334, -282], [138, -282]], [[138, -282], [138, -98]]);
   for (const [a, b] of sides) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 10), pts = []; for (let i = 0; i <= n * 2; i++) { const u = i / n / 2, z = 84 - 2.6 * Math.abs(Math.sin(u * n / 3 * Math.PI)); pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, z]); if (i % 2) add(...pts[i].map((v, k) => k === 2 ? v - 1.6 : v), '#ffd28a', 1, 0); } cord.push(pts); }
-  for (let i = 0; i < 120; i++) { const u = (i + .5) / 120, z = 9 + u * 51, R = 19.6 * (1 - u) ** .95 + 1.2, a = i * 2.399; add(66 + Math.cos(a) * R, -36 + Math.sin(a) * R, z, BUL[i % 5], 1, 1); }
+  for (let i = 0; i < 120; i++) { const u = (i + .5) / 120, z = 9 + u * 51, R = 19.6 * (1 - u) ** .95 + 1.2, a = i * 2.399; add(75 + Math.cos(a) * R, -28 + Math.sin(a) * R, z + 7, BUL[i % 5], 1, 1); }
   for (let x = 80, i = 0; x <= 156; x += 8, i++) add(x - 192, -11.2, (128 - (34 + 5 * Math.sin((x - 74) / 84 * Math.PI)) - 3) * .865, ['#ff4f5c', '#ffd166', '#7bdff2'][i % 3], 1, 2);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(A, 3));
   const u = { t: { value: 0 }, mode: { value: new THREE.Vector3(0, 0, 0) }, px: { value: 900 }, on: { value: 1 } };
@@ -31,7 +31,7 @@ export function bulbs() {
 export const NEON = [['#ff9fd0', '#ff4f9e'], ['#a6ecff', '#35bdf0'], ['#c4f08a', '#6cc832'], ['#ffe2a0', '#ffab33']];
 export function neonPaw() { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#fff' }), hal = [], toes = []; const E = [[0, -5.6, 6.6, 5.2], [-9.6, 3.2, 2.4, 3.2], [-3.7, 9.4, 2.5, 3.5], [3.7, 9.4, 2.5, 3.5], [9.6, 3.2, 2.4, 3.2]];
   E.forEach(([x, z, rx, rz], i) => { const c = new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, k) => V(rx * Math.cos(k / 16 * 6.283), 0, rz * Math.sin(k / 16 * 6.283))), true), o = new THREE.Mesh(new THREE.TubeGeometry(c, 40, .55, 7, true), m); o.position.set(x, 0, z); g.add(o); if (i) toes.push(o); });
-  for (const [r, a] of [[34, .34], [17, .5]]) { const s = wallGlow('#fff', r, a, [1, 0, 0], [0, -1, 0]); s.position.y = 1; g.add(s); hal.push(s); } g.position.set(96, -1.8, 62); return { g, m, hal, toes, set(i) { m.color.set(NEON[i][0]).multiplyScalar(1.7); hal.forEach(h => h.material.color.set(NEON[i][1])); } }; }
+  for (const [r, a] of [[34, .34], [17, .5]]) { const s = wallGlow('#fff', r, a, [1, 0, 0], [0, -1, 0]); s.position.y = 1; g.add(s); hal.push(s); } g.position.set(106, -1.8, 62); return { g, m, hal, toes, set(i) { m.color.set(NEON[i][0]).multiplyScalar(1.7); hal.forEach(h => h.material.color.set(NEON[i][1])); } }; }
 
 /* ---------- outside ---------- */
 export function outside() {

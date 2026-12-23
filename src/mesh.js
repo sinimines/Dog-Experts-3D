@@ -11,6 +11,13 @@ export function mat(c, rough = .6, o = {}) {
   const key = c + rough + JSON.stringify(o); if (key in palKeys) return palKeys[key];
   const i = palCount++, a = lin(c), b = lin(o.c2 || shade(c, -.32)); palData.set([...a, KIND[o.kind || null], ...b, o.scale || 1, rough, o.metal || 0, o.emit || 0, o.kind ? (o.bump ?? .3) : 0], i * 12); palTex.needsUpdate = true; return palKeys[key] = i;
 }
+/* the same colour in another weave: 10 velvet, 11 stripes, 12 check, 13 bouclé; `tone` makes wood or cloth lighter or darker */
+const WEAVE = {};
+export function weave(g, kind, scale, tone = 1, only = [1, 6]) { const a = g.attributes.mi.array, out = a.slice();
+  for (let v = 0; v < a.length; v++) { const i = a[v] | 0; if (!only.includes(palData[i * 12 + 3])) continue; const key = [i, kind, scale, tone].join(); if (!(key in WEAVE)) { const j = palCount++, e = palData.slice(i * 12, i * 12 + 12); for (const k of [0, 1, 2, 4, 5, 6]) e[k] = Math.min(1, e[k] * tone);
+        if (kind != null) { e[3] = kind; e[7] = scale; if (kind === 11 || kind === 12) for (let k = 0; k < 3; k++) e[4 + k] = e[k] + (1 - e[k]) * .22; else if (kind === 10) for (let k = 0; k < 3; k++) e[4 + k] = e[k] * .55; e[8] = kind === 10 ? .8 : .95; e[11] = kind === 13 ? .9 : .35; }
+        palData.set(e, j * 12); palTex.needsUpdate = true; WEAVE[key] = j; } out[v] = WEAVE[key]; }
+  g.setAttribute('mi', new THREE.BufferAttribute(out, 1)); }
 export const fabric = (c, scale = 1.1) => mat(c, .92, { kind: 'fabric', scale, c2: shade(c, -.18), bump: .5 });
 
 /* ---------- one shader for everything ---------- */
@@ -55,6 +62,10 @@ function patch(m, kind) {
         if(kn>.5){float x=abs(fract(p.x)-.5);float y=p.y*1.25+x*1.3;return ((.5-.5*cos(6.2832*y))*.7+.3*(1.-cos(6.2832*x*2.))*.5-.42)*.42*far;}                 // knitted rows
         vec2 c=floor(p),f=fract(p)-.5;if(mod(c.x+c.y,2.)>.5)f=f.yx;float h=cos(f.y*3.1416)*(.72+.28*cos(f.x*3.1416));return (.55-h)*.27*far;}                // woven threads
       float surf(out float gl){gl=0.;float k=vA.w,sc=vB.w;vec3 p=vO*sc,n=normalize(vON+1e-5);if(k<.5)return .5;
+        if(k>9.5){if(k<10.5)return .52+(tri(vO*.4,n)-.47)*1.5;
+          if(k<11.5){float u=(abs(n.x)>.7?vO.y:vO.x)*sc*.22;float w=clamp(fwidth(u)*2.,.02,.5);return .5+smoothstep(-w,w,sin(u*6.2832)-.2)*.24-.0;}
+          if(k<12.5){vec2 q=(abs(n.z)>.6?vO.xy:abs(n.x)>.6?vO.yz:vO.xz)*sc*.16;vec2 w=clamp(fwidth(q)*2.,vec2(.02),vec2(.5));vec2 s=smoothstep(-w,w,sin(q*6.2832)-.45);return .42+(s.x+s.y)*.14+(tri(p*3.,n)-.47)*.12;}
+          return .5+(tri(vO*3.2,n)-.47)*1.1;}
         if(k<1.5){vec3 w=pow(abs(n),vec3(6.));w/=(w.x+w.y+w.z);float kn=step(2.15,sc);float d=kn>.5?1.3:3.1;float c=0.;if(w.x>.05)c+=w.x*cloth(vO.yz*d,kn);if(w.y>.05)c+=w.y*cloth(vO.xz*d,kn);if(w.z>.05)c+=w.z*cloth(vO.xy*d,kn);return .5+(tri(p*1.5,n)-.47)*.24-c;}
         if(k<2.5||(k>6.5&&k<7.5))return .47+(tri(p*1.6,n)-.47)*.55;
         if(k<5.5||k>7.5){float s2=sc*.16;vec3 v=vO;if(k>7.5){float g=k<8.5?1.:-1.;v=vec3((v.x-g*v.y)*.7071,(g*v.x+v.y)*.7071,v.z);v=v.yxz;n=vec3(0.,0.,1.);}

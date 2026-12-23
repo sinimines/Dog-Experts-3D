@@ -18,7 +18,8 @@ G.torus = lambda s, x, y, z, R, r, m, axis='z', n=48: _to(s, x, y, z, R, r, m, a
 ZS = .865; H = 90.; XW = 130.; YF = -285.                 # wall things are squeezed to the lower ceiling
 WORLD = Matrix.Scale(U, 4); WALLS = WORLD @ Matrix.Diagonal((1, 1, ZS, 1))
 # where everything stands: old screen point → (x, y, scale, turn)
-PLACE = {(150, 148): (-30, -62, .85, 0), (218, 140): (36, -24, .9, 0), (244, 150): (66, -46, 1, 0), (76, 146): (-97, -76, 1, 0), (71, 206): (-107, -158, .85, 0), (100, 205): (-76, -162, .84, .3),
+NOOK = (-98, -42, .6)                                     # the reading corner: the armchair and its turn (the real chair is a model in items.js)
+PLACE = {(150, 148): (-2, -62, .85, 0), (218, 140): (-113.6, -161, .9, math.pi/2), (244, 150): (75, -38, 1, 0), (76, 146): (113, -29, 1, 0), (71, 206): (-73, -24, .85, -2.034), (100, 205): (NOOK[0]+13.6*math.sin(NOOK[2]), NOOK[1]-13.6*math.cos(NOOK[2]), .84, NOOK[2]),
          (318, 184): (95, -157, .95, 0), (169, 206): (-28, -174, .9, 0), (171, 206): (-28, -174, .9, 0), (130, 206): (-60, -184, .9, 0), (208, 208): (14, -178, .95, 0), (274, 144): (91, -62, .95, 0), (312, 144): (118, -64, .95, 0),
          (264, 157): (76, -88, .95, 0), (304, 171): (118, -110, .95, 0), (278, 170): (92, -114, .95, 0), (276, 212.5): (84, -196, .95, 0), (276, 209): (84, -192, .95, 0), (252, 211.5): (48, -186, 1, 0), (358, 209): (-117, -226, 1.1, 1.4), (292, 152): (101, -86, .78, 0)}
 def at(px, py, layer, state=None, z=0):
@@ -292,7 +293,8 @@ t_.cyl(6, 11.5, 20.2, 23, .8, mat('#c9c1b0', .25, 1)); t_.tube([(6, 11.5, 22.6),
 
 # ───────── Christmas tree
 def tree():
-    q = at(244, 150, 'tree'); q.cyl(0, 10, 0, 8, 2.1, mat('#6a4326', .8, kind='woodz', scale=8)); q.lathe(0, 10, [(5, 0), (6, 4.4), (5.4, 4.4)], mat('#c8963e', .5, kind='knit', scale=5))
+    q = at(244, 150, 'tree', None, 7)                              # on a low stand: gifts and the toy train (src/train.js) go under the branches
+    q.lathe(0, 10, [(5.4, -7), (5.6, -6.6), (4.4, -6), (4.1, -1.4), (5.6, -.7), (5.6, 0)], mat('#7a4a2c', .5, kind='woodx', scale=8, c2='#5e3720', bump=.2), 28); q.cyl(0, 10, 0, 8, 2.1, mat('#6a4326', .8, kind='woodz', scale=8)); q.lathe(0, 10, [(5, 0), (6, 4.4), (5.4, 4.4)], mat('#c8963e', .5, kind='knit', scale=5))
     rr = random.Random(9); verts, faces, mi = [], [], []; mats = [mat(c, .7) for c in ('#1d5b39', '#277046', '#348a58', '#164a2e')]
     tiers = 4; th = 58/tiers
     for tn in range(9):
@@ -317,10 +319,11 @@ def tree():
     V += [(0, -1.3, 0), (0, 1.3, 0)]; F = [(i, (i+1) % 10, 10) for i in range(10)]+[((i+1) % 10, i, 11) for i in range(10)]
     q.sub(0, 8, 67.5).add(V, F, mat('#ffd75e', .25, .5, emit=.7), False)
 tree()
+GPOS = [(70.2, -42.2), (63.4, -32.6), (79.8, -41.8), (86.2, -32.8)]
 GIF = [(0, 9, 8, '#d2303f', '#f6d060'), (10, 7, 6, '#2f8a58', '#f0525e'), (-9, 8, 7, '#3f78d8', '#f5f3ef'), (18, 6, 10, '#dd84a5', '#fff6e8')]
 for i, (dx, w, h, c, rb) in enumerate(GIF):
     for st in ('shut', 'open'):
-        q = at(230+dx+w/2, 150, 'gift%d' % i, st); P = mat(c, .45, coat=.3); R = mat(rb, .35, sheen=.3); w2 = w/2
+        q = G(WORLD @ Matrix.Translation((*GPOS[i], 0)) @ Matrix.Scale(.9, 4), 'gift%d' % i, st); P = mat(c, .45, coat=.3); R = mat(rb, .35, sheen=.3); w2 = w/2
         hh = h-1.4 if st == 'shut' else h-2.4
         q.box(-w2, w2, 0, w, 0, hh, P, .25); q.box(-.55, .55, -.12, w+.1, 0, hh+.02, R, .05); q.box(-w2-.1, w2+.1, w2-.55, w2+.55, 0, hh+.02, R, .05)
         lid = q if st == 'shut' else q.sub(1, w*.55, h-.4, ry=.35, rx=-.5).sub(0, 0, -hh)
@@ -333,7 +336,7 @@ for i, (dx, w, h, c, rb) in enumerate(GIF):
 # ───────── big plant
 for st in range(6):
     q = at(76, 146, 'plant', 'g%d' % st); q.lathe(0, 5, [(3.6, 0), (4.8, 6.6), (5.4, 6.8), (5.4, 8.6), (4.6, 8.6), (4.4, 7.4)], mat('#c06a3e', .7, kind='noise', scale=5)); q.cyl(0, 5, 7.2, 7.7, 4.4, mat('#3a2618', .95))
-    leaves(q, 0, 5, 7.5, 9+st, 15+st*2.6, 4.2+st*.25, 7)
+    leaves(q, 0, 5, 7.5, 9+st, 14+st, 4.2+st*.25, 7)
     if st == 5:
         q.tube([(0, 4, 8), (.8, 3, 26), (0, 2, 41)], .5, mat('#4a9a5e', .5))
         for i in range(8): a = i/8*6.283; q.se(math.cos(a)*2.3, 1.6, 42+math.sin(a)*2.3, 1.7, .7, 1.7, mat('#ff97c9', .5), nu=14, nv=8)
@@ -351,21 +354,36 @@ for x, z in ((-7, 27), (0, 27), (7, 27), (-3.5, 33), (3.5, 33)): q.ball(x, 20.9,
 for x in (-13, 13): q.lathe(x, 5, [(.9, 0), (1.5, 3.4)], mat('#5e3a20', .4))
 q = at(100, 205, 'chairarms')
 for x in (-18, 18): q.box(x-3.7, x+3.7, 0, 25, 2.6, 22.5, AC, 1.6); q.se(x, 12.5, 24, 4.6, 13.6, 3.7, AC, .6, .35)
-q = at(100, 205, 'plaid')                                                     # checked blanket over the left of the back
-V = []; F = []; nx, nz = 14, 44
-for j in range(nz+1):
-    u = j/nz
-    for i in range(nx+1):
-        x = -15.6+i/nx*11.5; w = .35*math.sin(i*1.3+j*.25)
-        if u < .12: y, z = 25+(.12-u)*36, 42.4-(.12-u)*22
-        elif u < .75: t = (u-.12)/.63; y, z = 24.6-5.2*math.sin(min(1, t*3)*1.57), 42.6-t*26
-        else: t = (u-.75)/.25; y, z = 19.4-t*18, 17.4-t*1
-        V.append((x, y+w-.3, z+(.35 if u >= .75 else 0)))
-for j in range(nz):
-    for i in range(nx): a = j*(nx+1)+i; F.append((a, a+1, a+nx+2, a+nx+1))
-o = q.add(V, F, fabric('#e18aa6', 2)); o.data.materials.append(fabric('#f4e8d2', 2)); o.data.materials.append(fabric('#b8587a', 2))
-for p in o.data.polygons: i, j = p.index % nx, p.index//nx; p.material_index = 1 if (i % 5 == 2 or j % 6 == 2) and not (i % 5 == 2 and j % 6 == 2) else 2 if (i % 5 == 2) else 0
-so = o.modifiers.new('t', 'SOLIDIFY'); so.thickness = .5
+# ───────── the reading corner: a long low bookcase under the window, a round rug, a pile of books by the lamp
+def nook():
+    r_ = random.Random(21); b = G(WORLD.copy(), 'nook'); WD = mat('#8a5730', .45, kind='woodz', scale=8, c2='#6a3f20', bump=.25); WDX = mat('#8a5730', .45, kind='woodx', scale=8, c2='#6a3f20', bump=.25); DK = mat('#3a2112', .7); GOLD = mat('#f0c64a', .3, .8)
+    X0, X1, Y0, Y1, Z = -117.6, -57.4, -12.6, -1.2, 26.2; bays = 3; W_ = (X1-X0-1.6)/bays
+    b.box(X0+.6, X1-.6, -2.2, Y1, 1, Z-1, DK, .05); b.box(X0-.5, X1+.5, Y0-.6, Y1, Z-1.7, Z, WDX, .35); b.box(X0+.2, X1-.2, Y0+1, Y1, 0, 1.9, WDX, .2); b.box(X0+.4, X1-.4, Y0+.3, Y1, 1.7, 2.8, WDX, .2)
+    for i in range(bays+1): x = X0+i*W_; b.box(x, x+1.6, Y0, Y1, 0, Z-1.5, WD, .3)
+    cols = ['#345e9c', '#a83a3a', '#3a8550', '#cf7a2c', '#345e9c', '#b8433c', '#47888a', '#c79f34', '#2f5488', '#7a3f8a']
+    def book(x, w, z, h, d, c, lean=0):
+        q = b.sub(x, 0, z, ry=lean); m = mat(c, .5, kind='leather', scale=20, bump=.1); y0 = Y0+1.2+(8.6-d); q.box(0, w, y0, -2.4, 0, h, m, .28)
+        if r_.random() < .6:
+            for v in (.14, .82): q.box(.06, w-.06, y0-.1, y0+.3, h*v, h*v+.4, GOLD, .02)
+    k = 0
+    for row, (z0, hh) in enumerate(((2.8, 9.9), (14.2, 9.9))):
+        if row: b.box(X0+1, X1-1, Y0+.5, Y1, 12.9, 14.2, WDX, .2)
+        for i in range(bays):
+            x, end = X0+i*W_+1.7, X0+(i+1)*W_-.1; stop = end-(r_.uniform(3.4, 5.6) if (row+i) % 2 else .2)
+            while True:
+                w = r_.uniform(1.5, 2.7); h = hh*r_.uniform(.76, .97)
+                if x+w > stop: break
+                k += 1; book(x, w-.12, z0, h, r_.uniform(7.2, 8.6), cols[(k*3+row) % 10]); x += w
+            if (row+i) % 2: book(x+.1, 1.9, z0+.02, hh*.8, 8, cols[(k+5) % 10], .24)                    # the last one leans on its neighbours
+    # by the lamp: a pile to read next
+    q = b.sub(-61.6, -20.6, 0, rz=.12); z = 0
+    for i, (w, d, h) in enumerate(((9, 6.4, 1.7), (8.4, 6, 1.5), (8.6, 5.6, 1.9), (7, 5.2, 1.4))):
+        t = q.sub(0, 0, z, rz=(-.1, .16, -.22, .3)[i]); c = ('#345e9c', '#a83a3a', '#3a8550', '#cf7a2c')[i]; t.box(-w/2, w/2, -d/2, d/2, 0, .28, mat(c, .5), .1); t.box(-w/2, w/2, -d/2, d/2, h-.28, h, mat(c, .5), .1); t.box(-w/2+.35, w/2-.35, -d/2+.1, d/2-.3, .24, h-.24, mat('#efe6d2', .8), .05); t.box(-w/2, w/2, d/2-.4, d/2, 0, h, mat(c, .5), .15); z += h
+nook()
+q = G(WORLD.copy(), 'nookrug'); NC = ['#3f7a5a', '#e9dfc4', '#4f8f6b', '#2f6349', '#d9a24a', '#3f7a5a']
+def nell(s, n=64): return [Vector((-94+22.8*s*math.cos(a/n*6.2832), -47+22*s*math.sin(a/n*6.2832), 0)) for a in range(n)]
+for i in range(9): m = fabric(NC[(i//2) % 6], 3); q.tube([(p.x, p.y, .35+.1*(i % 2)) for p in nell((9-i-.5)/9)], 1.5, m, True, 2, 'poly')
+pts = nell(1.0); q.add([(p.x, p.y, .3) for p in pts], [tuple(range(len(pts)))], fabric('#2f6349'), False)
 
 
 # ───────── rug
@@ -590,6 +608,7 @@ q = Gp('monst', 102, -258); q.lathe(0, 0, [(5, 0), (6.6, 9), (7.2, 9.2), (7.2, 1
 
 # ───────── light, in six groups that the game can switch and tint on their own
 P = lambda x, y, z: (x*U, y*U, z*U)
+SHADE = (-73+21.25*math.cos(-2.034), -24+21.25*math.sin(-2.034))
 LG = {'base': [light('AREA', P(0, -145, 82), 84, '#ffdcb4', 3.6, target=P(0, -144.9, 0), size_y=4), light('AREA', P(0, YF+16, 70), 32, '#ffe3cc', 4.6, target=P(0, -60, 20), size_y=1.1),
                light('AREA', P(-76, 7, 54), 20, '#8fb4ff', 1.45, target=P(-62, -70, 0), size_y=1.1), light('POINT', P(-104, -34, 66), 2.2, '#ffcf9a', .3), light('POINT', P(-133, -20, 66), 1.2, '#ffc98a', .1),
                light('POINT', P(24, YF-22, 43), 9, '#ffbe72', .12), light('AREA', P(-60, YF-180, 200), 160, '#7f9cff', 6, target=P(0, YF-20, 0)), light('AREA', P(-230, -60, 150), 60, '#7f9cff', 4, target=P(-180, -110, 0)),
@@ -597,9 +616,9 @@ LG = {'base': [light('AREA', P(0, -145, 82), 84, '#ffdcb4', 3.6, target=P(0, -14
                light('POINT', P(-27, -270, 9), .9, '#ffbe72', .06), light('POINT', P(27, -270, 9), .9, '#ffbe72', .06)],
       'fire': [light('POINT', P(318, -192, 13), 13, '#ffffff', .22), light('POINT', P(326, -192, 11), 4, '#ffffff', .2)],
       'pend': [light('SPOT', P(PX+dx, PY, 50.5), 15, '#ffffff', .1, spot=2.2, target=P(PX+dx, PY-.1, 0)) for dx in (-15, 15)],
-      'lamp': [light('SPOT', P(-107+25*.85, -158, 56), 26, '#ffffff', .1, spot=2.3, target=P(-107+25*.85+.4, -158, 0)), light('POINT', P(-107+25*.85, -158, 60), 2.6, '#ffffff', .16)],
-      'neon': [light('POINT', P(96, -7, 62), 3.4, '#ffffff', .25)],
-      'tree': [light('POINT', P(66+dx, -36+dy, z), 1.5, '#ffffff', .2) for dx, dy, z in ((-22, -14, 30), (22, -14, 24), (0, -24, 48))]+[light('POINT', P(x, y, 78), .55, '#ffffff', .1) for x, y in ((-90, -8), (-30, -8), (30, -8), (110, -8), (-122, -120), (122, -80), (122, -170), (-122, -200), (122, -250), (-122, -270), (60, -277), (-60, -277))]}
+      'lamp': [light('SPOT', P(*SHADE, 56), 26, '#ffffff', .1, spot=2.3, target=P(SHADE[0]+.4, SHADE[1], 0)), light('POINT', P(*SHADE, 60), 2.6, '#ffffff', .16)],
+      'neon': [light('POINT', P(106, -7, 62), 3.4, '#ffffff', .25)],
+      'tree': [light('POINT', P(75+dx, -28+dy, z+7), 1.5, '#ffffff', .2) for dx, dy, z in ((-22, -14, 30), (22, -14, 24), (0, -24, 48))]+[light('POINT', P(x, y, 78), .55, '#ffffff', .1) for x, y in ((-90, -8), (-30, -8), (30, -8), (110, -8), (-122, -120), (122, -80), (122, -170), (-122, -200), (122, -250), (-122, -270), (60, -277), (-60, -277))]}
 LG['base'][1].data.spread = 1.9                       # no hard edge on the ceiling above the entrance
 S = setup(1280, 720, 48, '#6a5a9a', .05); S.view_settings.exposure = 1.35
 
@@ -627,7 +646,8 @@ def pid(m):
     if m not in pidx: pidx[m] = len(pal); pal.append(keys[m])
     return pidx[m]
 import bmesh
-nodes = {}; FINE = {'desk', 'bar', 'barback', 'aqua', 'fire', 'armchair', 'chairarms', 'sofa', 'sofaarms', 'cush0', 'love', 'ptable', 'door', 'fdoor', 'shelf', 'record', 'dogbed', 'monitor-on', 'pc'}
+nodes = {}; FINE = {'desk', 'bar', 'barback', 'aqua', 'fire', 'armchair', 'chairarms', 'sofa', 'sofaarms', 'cush0', 'love', 'ptable', 'door', 'fdoor', 'shelf', 'record', 'dogbed', 'monitor-on', 'pc', 'nook'}
+GHOST = {'armchair', 'chairarms'}                                 # stand in for the real armchair (a model, lit live): they only cast its shadow
 for o in obs: nodes.setdefault('-'.join(x for x in STATES(o) if x), []).append(o)
 if '--skip' in sys.argv: pass
 built = {}
@@ -700,27 +720,48 @@ def bake_verts(o, smp):
     c = np.empty(len(me.loops)*4, 'f'); me.color_attributes['L'].data.foreach_get('color', c); c = np.minimum(np.nan_to_num(c.reshape(-1, 4)[:, :3]), 8); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi)
     acc = np.zeros((len(me.vertices), 3)); cnt = np.zeros(len(me.vertices)); np.add.at(acc, vi, c); np.add.at(cnt, vi, 1); return acc/np.maximum(cnt, 1)[:, None]
 GR = ('base', 'lamp', 'neon', 'tree', 'fire', 'pend')
+# A few pieces of furniture moved? Put the old raw-*.npz into the output folder and say what to count again:
+#   REDO="base:floor,back,left,right/tree,sofa,trim;lamp:*/*"   = group : walls of the main room (* = all six) / things (* = everything in the main room)
+# New things and things whose shape changed are always counted; a group that is not named keeps its old light (new things get none from it).
+REDO = {g_: [set(filter(None, q.split(','))) for q in (r_+'/').split('/')[:2]] for g_, _, r_ in (z.partition(':') for z in os.environ.get('REDO', '').split(';') if z)}
+MAINW = ['floor', 'ceil', 'back', 'front', 'left', 'right']; QW = ['floor', 'ceil', 'Lfloor', 'Lceil']+[w for w in SIDES for _ in panels(w)]
+def maps_of(ws):                                                # the light map of some walls only
+    fs = [i for i, w in enumerate(QW) if w in ws]; me = bpy.data.meshes.new('part'); me.from_pydata([pv[v] for i in fs for v in pf[i]], [], [tuple(range(k*4, k*4+4)) for k in range(len(fs))]); uv = me.uv_layers.new(); uv.data.foreach_set('uv', np.array([puv[v] for i in fs for v in pf[i]], 'f').ravel())
+    for m in px.data.materials: me.materials.append(m)
+    me.polygons.foreach_set('material_index', [[0, 2, 0, 2][i] if i < 4 else 3 for i in fs]); me.update(); o = bpy.data.objects.new('part', me); o.matrix_world = WORLD; COL.objects.link(o); return o
+def take(dst, src, ws):                                         # copy only their rectangles
+    for w in ws:
+        d_, h_ = (200, LD) if w in ('Lfloor', 'Lceil') else (260, -YF) if w in ('floor', 'ceil') else (SIDES[w][2], H); x0, y0, x1, y1 = [int(v*PXL) for v in (AT[w][0]-2, AT[w][1]-2, AT[w][0]+d_+2, AT[w][1]+h_+2)]; dst[y0:y1, x0:x1] = src[y0:y1, x0:x1]
+def inmain(o): x = [v.co.x for v in o.data.vertices]; return min(x) < 131 and o['n'] != 'porch'
 for grp in GR:
     CK = OUT+'/raw-'+grp+'.npz'                      # every light group is kept on disk, so an interrupted bake goes on where it stopped
     if os.path.exists(CK):
         ck = np.load(CK); LM[grp] = ck['map']; PV[grp] = ck['probes']
-        for n in built:
-            if n != 'shell': VL[n][grp] = ck['v_'+n]
-        print(grp, 'from disk', flush=True)
-        if grp not in os.environ.get('REMAP', '').split(','): continue                      # REMAP=base: only the walls, floor and ceiling of that group again
-        ONLYMAP = True
-    else: ONLYMAP = False
+        ws, th = REDO.get(grp, [set(), set()]); again = set()
+        for n, o in built.items():
+            if n == 'shell': continue
+            k = 'v_'+n; ok = k in ck.files and len(ck[k]) == len(o.data.vertices); VL[n][grp] = ck[k] if ok else np.zeros((len(o.data.vertices), 3), 'f4')
+            if grp in REDO and n not in GHOST and (not ok or n.partition('-')[0] in th or ('*' in th and inmain(o))): again.add(n)
+        print(grp, 'from disk; again:', sorted(ws), len(again), flush=True)
+        if grp not in REDO and grp not in os.environ.get('REMAP', '').split(','): continue   # REMAP=base: only the walls, floor and ceiling of that group again
+        ONLYMAP = grp not in REDO
+    else: ONLYMAP = False; ws, again = None, None
     for k, L in LG.items():
         for l in L: l.hide_render = k != grp
     S.world.node_tree.nodes['Background'].inputs[1].default_value = .05 if grp == 'base' else 0
-    t0 = time.time(); S.cycles.samples = 24 if fast else (96 if grp == 'base' else 64); S.render.bake.target = 'IMAGE_TEXTURES'; sel(px); px.hide_render = False
+    t0 = time.time(); S.cycles.samples = 24 if fast else (96 if grp == 'base' else 64); S.render.bake.target = 'IMAGE_TEXTURES'; part = None if ws is None or ONLYMAP else MAINW if '*' in ws else sorted(ws); po = px if part is None else maps_of(part) if part else None; others = maps_of([w for w in dict.fromkeys(QW) if w not in part]) if part else None
     for n, o in built.items(): o.hide_render = n == 'shell' or not isrest(n)
-    bpy.ops.object.bake(type='DIFFUSE'); a = np.empty(IW*IH*4, 'f'); im.pixels.foreach_get(a); LM[grp] = a.reshape(IH, IW, 4)[..., :3].copy(); print(grp, 'map', round(time.time()-t0), flush=True)
+    px.hide_render = bool(part)
+    if po:
+        sel(po); bpy.ops.object.bake(type='DIFFUSE'); a = np.empty(IW*IH*4, 'f'); im.pixels.foreach_get(a); a = a.reshape(IH, IW, 4)[..., :3]
+        if part is None: LM[grp] = a.copy()
+        else: LM[grp] = LM[grp].copy(); take(LM[grp], a, part); bpy.data.objects.remove(po); bpy.data.objects.remove(others); px.hide_render = False
+    print(grp, 'map', round(time.time()-t0), flush=True)
     if ONLYMAP: np.savez(CK, map=LM[grp], probes=PV[grp], **{'v_'+n: VL[n][grp].astype('f4') for n in built if n != 'shell'}); continue
     S.render.bake.target = 'VERTEX_COLORS'; VS = 16 if fast else (96 if grp == 'base' else 48)
     probes.hide_render = False; PV[grp] = bake_verts(probes, VS*2); probes.hide_render = True
     for n, o in built.items():
-        if n == 'shell': continue
+        if n == 'shell' or n in GHOST or (again is not None and n not in again): VL[n].setdefault(grp, np.zeros((len(o.data.vertices), 3), 'f4')); continue
         a = n.partition('-')[0]; me = o.data; r = isrest(n); hid = []
         if not r:                                                 # another state of the same thing: swap it in while it is baked
             o.hide_render = False
@@ -759,6 +800,7 @@ EXP = 2**1.35; ENC = lambda a: np.clip(np.sqrt(np.clip(a*EXP, 0, 4)/4)*255+.5, 0
 blob = bytearray(); meta = []
 sW = {w: SIDES[w] for w in SIDES}
 for n, o in built.items():
+    if n in GHOST: continue
     me = o.data; V = np.empty(len(me.vertices)*3, 'f'); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); N = smooth_normals(me)
     mi = np.empty(len(me.polygons), int); me.polygons.foreach_get('material_index', mi); lm = np.repeat(mi, 3)
     pos = V[vi]; nq = np.clip(np.round(N*127), -127, 127).astype('i1')
