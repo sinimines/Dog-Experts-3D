@@ -5,12 +5,14 @@ import * as THREE from 'three';
 /* ---------- colours ---------- */
 export const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };            // three keeps colours linear inside
 export const shade = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(n >> 16) << 16) | (f(n >> 8 & 255) << 8) | f(n & 255)).toString(16).slice(1); };
-const KIND = { null: 0, fabric: 1, noise: 2, wood: 3, woodx: 4, woodz: 5, knit: 6, leather: 7, wood45: 8, wood135: 9 };
+const KIND = { null: 0, fabric: 1, noise: 2, wood: 3, woodx: 4, woodz: 5, knit: 6, leather: 7, wood45: 8, wood135: 9, velvet: 10, boucle: 13, marble: 14, glaze: 15 };
 const PALN = 1024, palData = new Float32Array(PALN * 3 * 4), palTex = new THREE.DataTexture(palData, 3, PALN, THREE.RGBAFormat, THREE.FloatType); let palCount = 0; const palKeys = {};
 export function mat(c, rough = .6, o = {}) {
   const key = c + rough + JSON.stringify(o); if (key in palKeys) return palKeys[key];
   const i = palCount++, a = lin(c), b = lin(o.c2 || shade(c, -.32)); palData.set([...a, KIND[o.kind || null], ...b, o.scale || 1, rough, o.metal || 0, o.emit || 0, o.kind ? (o.bump ?? .3) : 0], i * 12); palTex.needsUpdate = true; return palKeys[key] = i;
 }
+/* another colour for a surface that is already there: water after a bath bomb */
+export function recolor(i, c, c2 = c) { palData.set(c, i * 12); palData.set(c2, i * 12 + 4); palTex.needsUpdate = true; }
 /* the same colour in another weave: 10 velvet, 11 stripes, 12 check, 13 bouclé; `tone` makes wood or cloth lighter or darker */
 const WEAVE = {};
 export function weave(g, kind, scale, tone = 1, only = [1, 6]) { const a = g.attributes.mi.array, out = a.slice();
@@ -33,16 +35,18 @@ const U = (...v) => ({ value: new THREE.Color(...v) });
 export const LIGHT = { base: U(1, 1, 1), lamp: U(0, 0, 0), neon: U(0, 0, 0), tree: U(0, 0, 0), fire: U(0, 0, 0), pend: U(0, 0, 0) };
 /* extras drawn by render.js: moving shadows, floor reflections, the grid of light probes */
 export const GFX = { uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uRef: { value: null }, uRefM: { value: new THREE.Matrix4() }, uRefOn: { value: 0 }, uPA: { value: null }, uPB: { value: null }, uPlo: { value: new THREE.Vector3() }, uPst: { value: new THREE.Vector3(1, 1, 1) }, uPn: { value: new THREE.Vector3(1, 1, 1) } };
+/* lamps that shiny things in the new rooms catch: [x, y, z, size of the lamp] and colour */
+export const NS = 8;
 export const NOISE = { value: noiseTexture() };
 /* neon: up to NL glowing lines that light everything around them. a = one end + reach, b = other end + room (0 main, 1 lounge), c = colour */
 export const NL = 14, vec4s = () => ({ value: Array.from({ length: NL }, () => new THREE.Vector4(0, 0, -999, 1)) }), GLOWS = { uNA: vec4s(), uNB: vec4s(), uNC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) }, uBase2: U(1, 1, 1), uSky: { value: new THREE.Vector4(0, 0, 0, 0) } };
 function hairNoise() { const N = 64, d = new Uint8Array(N ** 3); let s = 9; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s % 256; } const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t; }
 const shared = { uPal: { value: palTex }, uNoise: NOISE, uBase: LIGHT.base, uLamp: LIGHT.lamp, uNeon: LIGHT.neon, uTree: LIGHT.tree, uFire: LIGHT.fire, uPend: LIGHT.pend, uHair: { value: hairNoise() }, ...GLOWS, ...GFX };
 /* kind: 'lit' (probes: people, pets, new items), 'limb' (the same for things that bend: the pattern stays on the cloth), 'fur' / 'shell' (skin and hairs of the animals), 'vert' (light baked per vertex), 'map' (light map), 'mapref' (light map + shiny floor) */
-function patch(m, kind) {
-  const map = kind.startsWith('map'), fur = kind === 'fur' || kind === 'shell', rest = fur || kind === 'limb', lit = rest || kind === 'lit';
+export function patch(m, kind) {
+  const box = !!m.userData.box, map = kind.startsWith('map'), fur = kind === 'fur' || kind === 'shell', rest = fur || kind === 'limb', lit = rest || kind === 'lit';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared, { uLM0: m.userData.lm0, uLM1: m.userData.lm1, uLM2: m.userData.lm2 });
+    Object.assign(s.uniforms, shared, m.userData.u, { uLM0: m.userData.lm0, uLM1: m.userData.lm1, uLM2: m.userData.lm2 });
     const V = `uniform sampler2D uPal;attribute float mi;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;` + (rest ? 'attribute vec3 ro;' : '') + (kind === 'limb' ? 'attribute vec3 rn;' : '') + (fur ? 'attribute vec4 fc;attribute vec3 fw;attribute vec3 cb;varying vec4 vFc;varying float vSh;varying vec3 vFw;varying vec3 vTw;' + (kind === 'shell' ? 'attribute float sh;' : '') : '') + (map ? 'attribute vec2 lmuv;centroid varying vec2 vLM;' : lit ? '' : 'attribute vec4 l0;attribute vec4 l1;centroid varying vec4 vL0;centroid varying vec4 vL1;');
     s.vertexShader = V + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       int pi=int(mi+.5);vA=texelFetch(uPal,ivec2(0,pi),0);vB=texelFetch(uPal,ivec2(1,pi),0);vC=texelFetch(uPal,ivec2(2,pi),0);${rest ? 'vO=ro;' : 'vO=position;'}${kind === 'limb' ? 'vON=rn;' : 'vON=normal;'}
@@ -53,7 +57,8 @@ function patch(m, kind) {
       vW=(modelMatrix*vec4(transformed,1.)).xyz;vWN=mat3(modelMatrix)*normal;
       #endif
       ` + (map ? 'vLM=lmuv;' : lit ? '' : 'vL0=l0*l0*4.;vL1=l1*l1*4.;'));
-    const F = `${fur ? 'varying vec4 vFc;varying float vSh;varying vec3 vFw;varying vec3 vTw;uniform highp sampler3D uHair;float hairs(vec3 p,vec3 f){float s=0.;for(int i=-3;i<3;i++)s+=texture(uHair,(p+f*float(i)*.15)*.33).r;float a=clamp((s/6.-.5)*2.8+.5,0.,1.);float w=0.;for(int i=-1;i<2;i++)w+=texture(uHair,(p+f*float(i)*.5)*.083+.3).r;return clamp(a+(w/3.-.5)*1.1,0.,1.);}' : ''}uniform sampler2D uNoise;uniform highp sampler2D uSh;uniform sampler2D uRef;uniform mat4 uShM,uRefM;uniform float uShOn,uRefOn;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;uniform vec3 uBase,uBase2,uLamp,uNeon,uTree,uFire,uPend;uniform vec4 uNA[${NL}],uNB[${NL}],uSky;uniform vec3 uNC[${NL}];
+    const F = `${box ? `uniform vec3 uBX0,uBX1,uBXC;uniform vec4 uSP[${NS}];uniform vec3 uSC[${NS}];
+      vec3 glint(vec3 w,vec3 n,vec3 v,float r,vec3 F0){vec3 S=vec3(0.);for(int i=0;i<${NS};i++){vec3 d=uSP[i].xyz-w;float q=dot(d,d),l0=sqrt(q);vec3 l=d/l0;float nl=dot(n,l);if(nl<=0.||uSC[i].r<.001)continue;float a=max(r*r,.004),b=clamp(a+uSP[i].w/(l0*2.),0.,1.);vec3 h=normalize(l+v);float nh=clamp(dot(n,h),0.,1.),vh=clamp(dot(v,h),0.,1.),c=nh*nh*(b*b-1.)+1.;float D=a*a/(3.1416*c*c),V1=.25/max(mix(nl*max(dot(n,v),.05),1.,.12),.05);S+=uSC[i]*nl*min(D*V1,30.)*(F0+(1.-F0)*pow(1.-vh,5.))*(3600./(q+900.));}return S;}` : ''}${fur ? 'varying vec4 vFc;varying float vSh;varying vec3 vFw;varying vec3 vTw;uniform highp sampler3D uHair;float hairs(vec3 p,vec3 f){float s=0.;for(int i=-3;i<3;i++)s+=texture(uHair,(p+f*float(i)*.15)*.33).r;float a=clamp((s/6.-.5)*2.8+.5,0.,1.);float w=0.;for(int i=-1;i<2;i++)w+=texture(uHair,(p+f*float(i)*.5)*.083+.3).r;return clamp(a+(w/3.-.5)*1.1,0.,1.);}' : ''}uniform sampler2D uNoise;uniform highp sampler2D uSh;uniform sampler2D uRef;uniform mat4 uShM,uRefM;uniform float uShOn,uRefOn;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;uniform vec3 uBase,uBase2,uLamp,uNeon,uTree,uFire,uPend;uniform vec4 uNA[${NL}],uNB[${NL}],uSky;uniform vec3 uNC[${NL}];
       vec3 lines(vec3 w,vec3 n){vec3 L=vec3(0.);float side=step(133.,w.x);for(int i=0;i<${NL};i++){vec4 a=uNA[i],b=uNB[i];if(abs(b.w-side)>.5)continue;vec3 e=b.xyz-a.xyz;float u=clamp(dot(w-a.xyz,e)/max(dot(e,e),.001),0.,1.);vec3 d=a.xyz+e*u-w;float q=dot(d,d),r2=a.w*a.w;if(q>r2*16.)continue;float l=sqrt(q)+.001;float f=1./(1.+q/r2*3.);f*=f*(1.-q/(r2*16.));L+=uNC[i]*f*clamp(dot(n,d)/l*.8+.2,0.,1.);}return L;}
       ${map ? 'uniform sampler2D uLM0,uLM1,uLM2;centroid varying vec2 vLM;' : lit ? 'uniform highp sampler3D uPA,uPB;uniform vec3 uPlo,uPst,uPn;' : 'centroid varying vec4 vL0;centroid varying vec4 vL1;'}
       float tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=(w.x+w.y+w.z);p/=16.;return texture2D(uNoise,p.yz+.13).r*w.x+texture2D(uNoise,p.xz+.37).r*w.y+texture2D(uNoise,p.xy).r*w.z;}
@@ -61,11 +66,14 @@ function patch(m, kind) {
       float cloth(vec2 p,float kn){vec2 fw=fwidth(p);float far=clamp(1.5-2.2*max(fw.x,fw.y),0.,1.);if(far<=0.)return 0.;
         if(kn>.5){float x=abs(fract(p.x)-.5);float y=p.y*1.25+x*1.3;return ((.5-.5*cos(6.2832*y))*.7+.3*(1.-cos(6.2832*x*2.))*.5-.42)*.42*far;}                 // knitted rows
         vec2 c=floor(p),f=fract(p)-.5;if(mod(c.x+c.y,2.)>.5)f=f.yx;float h=cos(f.y*3.1416)*(.72+.28*cos(f.x*3.1416));return (.55-h)*.27*far;}                // woven threads
+      float wavy(vec2 c){return textureLod(uNoise,c*.0125+.2,2.).r*.9+textureLod(uNoise,c*.031+.7,1.5).r*.4;}
       float surf(out float gl){gl=0.;float k=vA.w,sc=vB.w;vec3 p=vO*sc,n=normalize(vON+1e-5);if(k<.5)return .5;
+        if(k>13.5){vec2 c=abs(n.z)>.6?vO.xy:abs(n.x)>.6?vO.yz:vO.xz;if(k>14.5)return wavy(c)-.11;float sd=floor(fract(sc)*100.+.5);c=c*max(1.,floor(sc))+vec2(sd*37.1,sd*19.7);float a=sd*2.4;vec2 d=vec2(cos(a),sin(a));float n1=textureLod(uNoise,c*.0042,2.5).r-.47,n2=textureLod(uNoise,c*.0125+.3,1.5).r-.47,n3=texture2D(uNoise,c*.03+.6).r;
+          float w=n1*11.+n2*3.2+(n3-.47)*.7,s1=abs(sin(dot(c,d)*.11+w)),s2=abs(sin(dot(c,vec2(-d.y,d.x))*.17+w*.8+2.)),aa=fwidth(s1)*1.2,th=.012+.17*pow(clamp(n2*2.2+.5,0.,1.),4.);float v=1.-smoothstep(th*.25,th+aa,s1);v=max(v,.34*(1.-smoothstep(0.,.55,s1))*smoothstep(.42,.72,n3));v=max(v,.5*(1.-smoothstep(0.,.025+aa,s2))*smoothstep(.4,.62,n3+n1));return .35+.35*clamp(v,0.,1.);}
         if(k>9.5){if(k<10.5)return .52+(tri(vO*.4,n)-.47)*1.5;
           if(k<11.5){float u=(abs(n.x)>.7?vO.y:vO.x)*sc*.22;float w=clamp(fwidth(u)*2.,.02,.5);return .5+smoothstep(-w,w,sin(u*6.2832)-.2)*.24-.0;}
           if(k<12.5){vec2 q=(abs(n.z)>.6?vO.xy:abs(n.x)>.6?vO.yz:vO.xz)*sc*.16;vec2 w=clamp(fwidth(q)*2.,vec2(.02),vec2(.5));vec2 s=smoothstep(-w,w,sin(q*6.2832)-.45);return .42+(s.x+s.y)*.14+(tri(p*3.,n)-.47)*.12;}
-          return .5+(tri(vO*3.2,n)-.47)*1.1;}
+          return .5+(tri(vO*3.2*sc,n)-.47)*1.1;}
         if(k<1.5){vec3 w=pow(abs(n),vec3(6.));w/=(w.x+w.y+w.z);float kn=step(2.15,sc);float d=kn>.5?1.3:3.1;float c=0.;if(w.x>.05)c+=w.x*cloth(vO.yz*d,kn);if(w.y>.05)c+=w.y*cloth(vO.xz*d,kn);if(w.z>.05)c+=w.z*cloth(vO.xy*d,kn);return .5+(tri(p*1.5,n)-.47)*.24-c;}
         if(k<2.5||(k>6.5&&k<7.5))return .47+(tri(p*1.6,n)-.47)*.55;
         if(k<5.5||k>7.5){float s2=sc*.16;vec3 v=vO;if(k>7.5){float g=k<8.5?1.:-1.;v=vec3((v.x-g*v.y)*.7071,(g*v.x+v.y)*.7071,v.z);v=v.yxz;n=vec3(0.,0.,1.);}
@@ -78,7 +86,7 @@ function patch(m, kind) {
     s.fragmentShader = F + '\n' + s.fragmentShader
       .replace('#include <color_fragment>', `float gl;float hS=surf(gl);float isK=step(.5,vA.w);vec3 baseC=mix(vA.rgb,vB.rgb,isK*clamp((hS-.35)/.35,0.,1.));${fur ? `float hr=hairs(vO,normalize(vFw+1e-4));float tone=texture2D(uNoise,vO.xz*.045+vO.y*.03).r;baseC=vFc.rgb*(.55+.5*vSh)*(.8+.4*hr)*(.88+.26*tone);` : ''}${kind === 'shell' ? `{float th=mix(.06,.9,vSh);float aw=clamp(fwidth(hr)*.8,.07,.4);float al=smoothstep(th-aw*.4,th+aw,hr);if(al<.16)discard;diffuseColor.a=al;}` : ''}diffuseColor.rgb*=baseC;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vC.x+gl*(hS-.45)*.5,.04,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vC.y;')
-      .replace('#include <normal_fragment_maps>', `if(vC.w>.01){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);float hh=hS*vC.w*mix(1.5,.7,gl);vec2 dh=vec2(dFdx(hh),dFdy(hh));float px=length(sx)+length(sy);dh*=clamp(1.2-px*1.5,0.,1.);
+      .replace('#include <normal_fragment_maps>', `if(vA.w>14.5){vec3 q=abs(vON);bool zz=q.z>.6,xx=q.x>.6;vec2 c=zz?vO.xy:xx?vO.yz:vO.xz,e=vec2(.62,0.);vec2 g=vec2(wavy(c+e)-wavy(c-e),wavy(c+e.yx)-wavy(c-e.yx))*vC.w;normal=normalize(normal-(viewMatrix*vec4(zz?vec3(g,0.):xx?vec3(0.,g):vec3(g.x,0.,g.y),0.)).xyz);}else if(vC.w>.01){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);float hh=hS*vC.w*mix(1.5,.7,gl);vec2 dh=vec2(dFdx(hh),dFdy(hh));float px=length(sx)+length(sy);dh*=clamp(1.2-px*1.5,0.,1.);
          vec3 gr=sign(det)*(dh.x*r1+dh.y*r2);normal=normalize(abs(det)*normal-gr);}`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vA.rgb*vC.z;')
       .replace('#include <lights_fragment_begin>', `
@@ -92,27 +100,27 @@ function patch(m, kind) {
            vec2 c1=floor(g*.17),f1=fract(g*.17)-.5;float h1=fract(sin(dot(c1,vec2(127.1,311.7)))*43758.5);vec2 o1=(vec2(h1,fract(h1*57.3))-.5)*.7;float st=step(.55,h1)*smoothstep(.1,.015,length(f1-o1))*(.55+.45*sin(uSky.y*1.7+h1*70.));reflectedLight.indirectDiffuse+=(neb*cl*.13+vec3(.75,.85,1.)*st*.75)*up*uSky.x;}` : ''}
         {vec3 F0=mix(vec3(.04),baseC,vC.y);float nv=clamp(dot(normal,geometryViewDir),0.,1.);vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04);vec4 r=roughnessFactor*c0+c1;float a4=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;vec2 AB=vec2(-1.04,1.04)*a4+r.zw;vec3 E=F0*AB.x+AB.y;float oc=clamp(dot(bL,vec3(.5)),.05,1.4);
          #ifdef USE_ENVMAP
-         vec3 rad=getIBLRadiance(geometryViewDir,normal,roughnessFactor)*oc;
+         ${box ? `vec3 rv=reflect(-geometryViewDir,normal);rv=normalize((vec4(normalize(mix(rv,normal,pow4(roughnessFactor))),0.)*viewMatrix).xyz);vec3 tb=max((uBX1-vW)/rv,(uBX0-vW)/rv);float td=max(0.,min(min(tb.x,tb.y),tb.z));vec3 rad=textureLod(envMap,envMapRotation*normalize(vW+rv*td-uBXC),roughnessToMip(roughnessFactor)).rgb*envMapIntensity*mix(oc,.75,.5*vC.y)*(1.+vC.y);` : 'vec3 rad=getIBLRadiance(geometryViewDir,normal,roughnessFactor)*oc;'}
          #else
          vec3 rad=vec3(0.);
          #endif
          ${kind === 'mapref' ? `if(uRefOn>.5&&wn.z>.9&&vW.z<1.&&vW.z>-.4){vec4 q=uRefM*vec4(vW,1.);vec2 u=q.xy/q.w*.5+.5;vec3 tn=normal-normalize(vNormal);u+=tn.xy*.05;float lod=1.2+roughnessFactor*4.;rad=(textureLod(uRef,u,lod).rgb*.6+textureLod(uRef,u+vec2(0.,.006),lod+1.).rgb*.4)*1.25;E=E*1.5+.02;}` : ''}
-         reflectedLight.indirectSpecular+=rad*E${fur ? '*.35' : ''};}
+         reflectedLight.indirectSpecular+=rad*E${fur ? '*.35' : ''};${box ? `reflectedLight.indirectSpecular+=glint(vW,normalize((vec4(normal,0.)*viewMatrix).xyz),normalize(cameraPosition-vW),roughnessFactor,F0)${kind === 'mapref' ? '*(uRefOn>.5&&wn.z>.9?0.:1.)' : ''};` : ''}}
          ${fur ? `{vec3 H=normalize(normalize(vec3(-.35,-.5,.75))+normalize(cameraPosition-vW));float th=dot(normalize(vTw),H);reflectedLight.indirectSpecular+=bL*mix(vec3(1.),baseC,.5)*pow(max(0.,1.-th*th),26.)*.16*(.3+hr)*(.3+.7*vSh);}` : ''}`).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '').replace('#include <aomap_fragment>', '');
-  }; m.customProgramCacheKey = () => 'dx' + kind; return m;
+  }; m.customProgramCacheKey = () => 'dx' + kind + (box ? 'b' : ''); return m;
 }
 const std = () => new THREE.MeshStandardMaterial({ roughness: 1 });
 export const LIMBMAT = patch(std(), 'limb'), FURMAT = patch(std(), 'fur'), SHELLMAT = patch(std(), 'shell'); SHELLMAT.alphaToCoverage = true;
 export const LITMAT = patch(std(), 'lit'), BAKEDMAT = patch(std(), 'vert');
 function mapMat(a, b, c, ref) { const m = std(); m.userData = { lm0: { value: a }, lm1: { value: b }, lm2: { value: c } }; return patch(m, ref ? 'mapref' : 'map'); }
-async function inflate(b64) { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); return new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); }
+export async function inflate(b64) { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); return new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); }
 /* light probes → two small 3D textures; probes that ended up inside furniture borrow the light of their neighbours */
-async function loadProbes(p) {
+export async function loadProbes(p, to = GFX) {
   const d = await inflate(p.d), [nx, ny, nz] = p.n, n = nx * ny * nz, T = [0, 1].map(() => new Uint8Array(n * 6 * 4)), ok = new Uint8Array(n), at = (c, i, k) => d[c * n * 6 + i * 6 + k], v = new Float32Array(n * 48);
   for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 6; k++) { for (let c = 0; c < 8; c++) v[i * 48 + k * 8 + c] = at(c, i, k); s += at(0, i, k) + at(1, i, k) + at(2, i, k); } ok[i] = s > 18 * 16; }
   for (let it = 0; it < 6; it++) { const add = []; for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = (z * ny + y) * nx + x; if (ok[i]) continue; let c = 0; const a = new Float32Array(48); for (const [X, Y, Z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const q = x + X, w = y + Y, e = z + Z; if (q < 0 || w < 0 || e < 0 || q >= nx || w >= ny || e >= nz) continue; const j = (e * ny + w) * nx + q; if (ok[j]) { c++; for (let t = 0; t < 48; t++) a[t] += v[j * 48 + t]; } } if (c) add.push([i, a, c]); } for (const [i, a, c] of add) { ok[i] = 1; for (let t = 0; t < 48; t++) v[i * 48 + t] = a[t] / c; } }
   for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) for (let c = 0; c < 8; c++) T[c >> 2][(k * n + i) * 4 + (c & 3)] = v[i * 48 + k * 8 + c];
-  [GFX.uPA, GFX.uPB].forEach((u, j) => { const t = new THREE.Data3DTexture(T[j], nx, ny, nz * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; u.value = t; }); GFX.uPlo.value.fromArray(p.lo); GFX.uPst.value.fromArray(p.st); GFX.uPn.value.set(nx, ny, nz);
+  [to.uPA, to.uPB].forEach((u, j) => { const t = new THREE.Data3DTexture(T[j], nx, ny, nz * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; u.value = t; }); to.uPlo.value.fromArray(p.lo); to.uPst.value.fromArray(p.st); to.uPn.value.set(nx, ny, nz);
 }
 
 /* ---------- the room file written by Blender ---------- */

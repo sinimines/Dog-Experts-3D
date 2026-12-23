@@ -13,7 +13,7 @@ export const MOVING = 1;                                                     // 
 export const moving = o => { o.traverse(q => { if (q.isMesh && !q.noShadow) q.layers.enable(MOVING); }); return o; };
 export class Picture {
   constructor(R, scene, cam) {
-    this.R = R; this.scene = scene; this.cam = cam; const hf = { type: THREE.HalfFloatType };
+    this.R = R; this.scene = scene; this.cam = cam; this.before = []; this.shells = []; const hf = { type: THREE.HalfFloatType };
     this.comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { ...hf, samples: 4 })); this.plain = new RenderPass(scene, cam); this.ao = new N8AOPass(scene, cam, 4, 4); Object.assign(this.ao.configuration, { aoRadius: 9, distanceFalloff: 1, intensity: 2.6, gammaCorrection: false, halfRes: true, depthAwareUpsampling: true, transparencyAware: false }); this.ao.autoDetectTransparency = false; this.ao.configuration.color = new THREE.Color('#1a0a18'); if (this.ao.beautyRenderTarget) this.ao.beautyRenderTarget.samples = 4;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .7, .92);
     this.final = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, warm: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float t,warm;
@@ -34,12 +34,12 @@ export class Picture {
   set(q) { this.q = q; this.ao.enabled = q > 1; this.plain.enabled = q < 2; this.bloom.enabled = q > 0; GFX.uShOn.value = 1; GFX.uRefOn.value = q > 1 ? 1 : 0; hairs(q > 1 ? SHELLS : 6); }
   size(w, h, dpr) { this.comp.setPixelRatio(dpr); this.comp.setSize(w, h); this.ao.setSize(Math.floor(w * dpr), Math.floor(h * dpr)); this.rt.setSize(Math.max(8, w * dpr >> 1), Math.max(8, h * dpr >> 1)); }
   draw(t) {
-    const { R, scene, cam } = this, inside = cam.position.y > -286; scene.updateMatrixWorld();
+    const { R, scene, cam } = this, inside = cam.position.y > -286 || cam.position.x < -134; for (const f of this.before) f(R, scene); scene.updateMatrixWorld();
     const bg = scene.background; scene.background = null; scene.overrideMaterial = this.sm; const cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); R.setClearColor(CLR, 1); R.setRenderTarget(this.st); R.clear(); R.render(scene, this.sc); R.setClearColor(cc, ca); scene.overrideMaterial = null; scene.background = bg;
     const u = this.bl.material.uniforms; u.m.value = this.st.texture; u.d.value.set(1.6 / 2048, 0); R.setRenderTarget(this.s2); this.bl.render(R); u.m.value = this.s2.texture; u.d.value.set(0, 1.6 / 1424); R.setRenderTarget(this.s3); this.bl.render(R);
-    if (this.q > 1 && inside && this.shell) { const c = this.rc, p = cam.position, d = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), u = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.position.set(p.x, p.y, -p.z); c.up.set(u.x, u.y, -u.z); c.lookAt(p.x + d.x, p.y + d.y, -p.z - d.z); c.updateMatrixWorld(); GFX.uRefM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-      const m = this.shell.material; this.shell.material = m.userData.plain; const cp = R.clippingPlanes; R.clippingPlanes = this.clip; const s0 = GFX.uShOn.value; const out = (this.outdoors || []).filter(o => o.visible); for (const o of out) o.visible = false;                                   // the snow outside must not shine through the edge of the floor
-      R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); for (const o of out) o.visible = true; R.clippingPlanes = cp; GFX.uShOn.value = s0; this.shell.material = m; }
+    if (this.q > 1 && inside && this.shells.length) { const c = this.rc, p = cam.position, d = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), u = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.position.set(p.x, p.y, -p.z); c.up.set(u.x, u.y, -u.z); c.lookAt(p.x + d.x, p.y + d.y, -p.z - d.z); c.layers.mask = cam.layers.mask & ~4; c.updateMatrixWorld(); GFX.uRefM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+      const ms = this.shells.map(([o, plain]) => { const m = o.material; o.material = plain; return m; }); const cp = R.clippingPlanes; R.clippingPlanes = this.clip; const s0 = GFX.uShOn.value; const out = (this.outdoors || []).filter(o => o.visible); for (const o of out) o.visible = false;                                   // the snow outside must not shine through the edge of the floor
+      R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); for (const o of out) o.visible = true; R.clippingPlanes = cp; GFX.uShOn.value = s0; this.shells.forEach(([o], i) => { o.material = ms[i]; }); }
     if (this.q > 1) { const s = this.smoky && this.smoky() > 6; if (s !== this.ao.configuration.transparencyAware) this.ao.configuration.transparencyAware = s; }
     R.setRenderTarget(null); this.final.uniforms.t.value = t; this.comp.render();
   }
