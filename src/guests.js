@@ -32,6 +32,7 @@ export class Guests {
   taken(dest, i) { const s = PLACES[dest][i], m = this.C.me.seat; if (!s) return true; if (this.clash(dest, i) || (m && Math.hypot(m.x - s.x, m.y - s.y) < 11)) return true; return this.list.some(a => a.dest === dest && a.slot === i && a.mode !== 'leave') || this.list.some(a => a.on === s) || (dest === 'hookah' && this.C.me.cush === i); }
   person(n) { const { P, scene } = this.C; if (P[n]) return P[n]; const p = this.cache[n] || (this.cache[n] = new Person(n)); moving(p.root); return p; }
   invite(n, dest = this.sel, quiet) {
+    if (n === 'Teresa' && this.C.pillow.on) { this.C.toast('Оля зараз наздоганяє подушку 😄'); return false; }
     const { C } = this, sl = PLACES.home.findIndex(s => s.id === 'slot'), i = n === 'Dean' && dest === 'home' && !this.taken('home', sl) ? sl : PLACES[dest].findIndex((_, k) => !this.taken(dest, k) && !(dest === 'hookah' && k === 1));   /* the cushion in the corner is kept for the player: nobody could get past the others to it */ let a = this.A[n]; if (a && a.dest === dest && a.mode !== 'leave') return false;
     if (i < 0) { C.toast(dest === 'poker' ? 'За столом уже немає місця' : dest === 'hookah' ? 'Усі подушки зайняті' : 'Уже повна хата! 😄'); return false; }
     const p = this.person(n), resident = HOMIES.includes(n); if (!a && !resident && this.list.filter(q => !HOMIES.includes(q.n)).length >= this.max) { C.toast('У будиночку вже ' + this.max + ' гостей, більше не влізе 😄'); return false; }
