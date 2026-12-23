@@ -130,7 +130,20 @@ export async function loadRoom(R) {
     else for (const [nm, o] of [['l0', 11], ['l1', 15]]) { const u = new Uint8Array(v * 4); for (let a = 0; a < 4; a++) { const c = col(o + a); for (let q = 0; q < v; q++) u[q * 4 + a] = c[q]; } g.setAttribute(nm, new THREE.BufferAttribute(u, 4, true)); }
     p += 19 * v; const ix = new Uint32Array(i); let run = 0; for (let q = 0; q < i; q++) { run += (buf[p + q] | buf[p + i + q] << 8 | buf[p + 2 * i + q] << 16 | buf[p + 3 * i + q] << 24); ix[q] = run; } p += 4 * i;
     g.setIndex(new THREE.BufferAttribute(ix, 1)); const o = new THREE.Mesh(g, sh ? mm : BAKEDMAT); o.name = n; nodes[n] = o;
-  } return nodes;
+  } for (const n of ['trim', 'porch']) if (nodes[n]) chunks(nodes[n]); return nodes;
+}
+/* One mesh that surrounds the player is always drawn whole. Cut it into compact pieces, so that those behind the camera are skipped.
+   The first piece stays in the mesh, the rest become its children: they hide and move together with it. No triangle changes. */
+export function chunks(mesh, most = 20000) {
+  const g = mesh.geometry, I = g.index.array, P = g.attributes.position.array, mid = (t, a) => (P[I[t * 3] * 3 + a] + P[I[t * 3 + 1] * 3 + a] + P[I[t * 3 + 2] * 3 + a]) / 3, parts = [];
+  const cut = L => { if (L.length <= most) { parts.push(L); return; } const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const t of L) for (let a = 0; a < 3; a++) { const v = mid(t, a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+    let a = 0; for (const b of [1, 2]) if (hi[b] - lo[b] > hi[a] - lo[a]) a = b; const m = (lo[a] + hi[a]) / 2, A = L.filter(t => mid(t, a) < m), B = L.filter(t => mid(t, a) >= m); if (!A.length || !B.length) { parts.push(L); return; } cut(A); cut(B); };
+  cut(Uint32Array.from({ length: I.length / 3 }, (_, t) => t)); if (parts.length < 2) return mesh;
+  const at = new Int32Array(g.attributes.position.count);
+  const geos = parts.map(L => { at.fill(-1); const ix = new Uint32Array(L.length * 3), use = []; let k = 0; for (const t of L) for (let c = 0; c < 3; c++) { const v = I[t * 3 + c]; if (at[v] < 0) { at[v] = use.length; use.push(v); } ix[k++] = at[v]; }
+    const o = new THREE.BufferGeometry(); for (const n in g.attributes) { const { array: S, itemSize: z, normalized } = g.attributes[n], D = new S.constructor(use.length * z); use.forEach((v, i) => { for (let c = 0; c < z; c++) D[i * z + c] = S[v * z + c]; }); o.setAttribute(n, new THREE.BufferAttribute(D, z, normalized)); }
+    o.setIndex(new THREE.BufferAttribute(ix, 1)); return o; });
+  mesh.geometry = geos[0]; for (const q of geos.slice(1)) { const o = new THREE.Mesh(q, mesh.material); o.name = mesh.name; mesh.add(o); } return mesh;
 }
 
 /* ---------- shapes: x right, y away, z up ---------- */
