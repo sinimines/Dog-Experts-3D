@@ -28,37 +28,40 @@ export const LIGHT = { base: U(1, 1, 1), lamp: U(0, 0, 0), neon: U(0, 0, 0), tre
 export const GFX = { uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uRef: { value: null }, uRefM: { value: new THREE.Matrix4() }, uRefOn: { value: 0 }, uPA: { value: null }, uPB: { value: null }, uPlo: { value: new THREE.Vector3() }, uPst: { value: new THREE.Vector3(1, 1, 1) }, uPn: { value: new THREE.Vector3(1, 1, 1) } };
 export const NOISE = { value: noiseTexture() };
 const shared = { uPal: { value: palTex }, uNoise: NOISE, uBase: LIGHT.base, uLamp: LIGHT.lamp, uNeon: LIGHT.neon, uTree: LIGHT.tree, uFire: LIGHT.fire, uPend: LIGHT.pend, ...GFX };
-/* kind: 'lit' (probes: people, pets, new items), 'vert' (light baked per vertex), 'map' (light map), 'mapref' (light map + shiny floor) */
+/* kind: 'lit' (probes: people, pets, new items), 'limb' (the same for things that bend: the pattern stays on the cloth), 'fur' / 'shell' (skin and hairs of the animals), 'vert' (light baked per vertex), 'map' (light map), 'mapref' (light map + shiny floor) */
 function patch(m, kind) {
-  const map = kind.startsWith('map'), lit = kind === 'lit';
+  const map = kind.startsWith('map'), fur = kind === 'fur' || kind === 'shell', rest = fur || kind === 'limb', lit = rest || kind === 'lit';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, { uLM0: m.userData.lm0, uLM1: m.userData.lm1, uLM2: m.userData.lm2 });
-    const V = `uniform sampler2D uPal;attribute float mi;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;` + (map ? 'attribute vec2 lmuv;centroid varying vec2 vLM;' : lit ? '' : 'attribute vec4 l0;attribute vec4 l1;centroid varying vec4 vL0;centroid varying vec4 vL1;');
+    const V = `uniform sampler2D uPal;attribute float mi;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;` + (rest ? 'attribute vec3 ro;' : '') + (kind === 'limb' ? 'attribute vec3 rn;' : '') + (fur ? 'attribute vec4 fc;varying vec4 vFc;varying float vSh;' + (kind === 'shell' ? 'attribute float sh;' : '') : '') + (map ? 'attribute vec2 lmuv;centroid varying vec2 vLM;' : lit ? '' : 'attribute vec4 l0;attribute vec4 l1;centroid varying vec4 vL0;centroid varying vec4 vL1;');
     s.vertexShader = V + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      int pi=int(mi+.5);vA=texelFetch(uPal,ivec2(0,pi),0);vB=texelFetch(uPal,ivec2(1,pi),0);vC=texelFetch(uPal,ivec2(2,pi),0);vO=position;vON=normal;
+      int pi=int(mi+.5);vA=texelFetch(uPal,ivec2(0,pi),0);vB=texelFetch(uPal,ivec2(1,pi),0);vC=texelFetch(uPal,ivec2(2,pi),0);${rest ? 'vO=ro;' : 'vO=position;'}${kind === 'limb' ? 'vON=rn;' : 'vON=normal;'}
+      ${fur ? `vFc=fc;float hs=${kind === 'shell' ? 'sh' : '0.'};vSh=hs;{float hl=fc.a*hs;vec3 cb=vec3(-1.,0.,-.55);cb-=normal*dot(cb,normal);transformed+=normal*hl*(1.-.25*hs)+cb*hl*hs*.75;}` : ''}
       #ifdef USE_INSTANCING
       vW=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vWN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;
       #else
-      vW=(modelMatrix*vec4(position,1.)).xyz;vWN=mat3(modelMatrix)*normal;
+      vW=(modelMatrix*vec4(transformed,1.)).xyz;vWN=mat3(modelMatrix)*normal;
       #endif
       ` + (map ? 'vLM=lmuv;' : lit ? '' : 'vL0=l0*l0*4.;vL1=l1*l1*4.;'));
-    const F = `uniform sampler2D uNoise,uSh,uRef;uniform mat4 uShM,uRefM;uniform float uShOn,uRefOn;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;uniform vec3 uBase,uLamp,uNeon,uTree,uFire,uPend;
+    const F = `${fur ? 'varying vec4 vFc;varying float vSh;' : ''}uniform sampler2D uNoise;uniform highp sampler2D uSh;uniform sampler2D uRef;uniform mat4 uShM,uRefM;uniform float uShOn,uRefOn;flat varying vec4 vA;flat varying vec4 vB;flat varying vec4 vC;centroid varying vec3 vO;centroid varying vec3 vON;centroid varying vec3 vW;varying vec3 vWN;uniform vec3 uBase,uLamp,uNeon,uTree,uFire,uPend;
       ${map ? 'uniform sampler2D uLM0,uLM1,uLM2;centroid varying vec2 vLM;' : lit ? 'uniform highp sampler3D uPA,uPB;uniform vec3 uPlo,uPst,uPn;' : 'centroid varying vec4 vL0;centroid varying vec4 vL1;'}
       float tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=(w.x+w.y+w.z);p/=16.;return texture2D(uNoise,p.yz+.13).r*w.x+texture2D(uNoise,p.xz+.37).r*w.y+texture2D(uNoise,p.xy).r*w.z;}
       float grain(vec3 q,vec3 n){float w=tri(q*vec3(.35)+3.,n),a=tri(q+w*1.6,n),b=tri(q*3.1+7.,n);return .43+(a-.45)*.42+(b-.45)*.1;}
+      float cloth(vec2 p,float kn){vec2 fw=fwidth(p);float far=clamp(1.5-2.2*max(fw.x,fw.y),0.,1.);if(far<=0.)return 0.;
+        if(kn>.5){float x=abs(fract(p.x)-.5);float y=p.y*1.25+x*1.3;return ((.5-.5*cos(6.2832*y))*.7+.3*(1.-cos(6.2832*x*2.))*.5-.42)*.42*far;}                 // knitted rows
+        vec2 c=floor(p),f=fract(p)-.5;if(mod(c.x+c.y,2.)>.5)f=f.yx;float h=cos(f.y*3.1416)*(.72+.28*cos(f.x*3.1416));return (.55-h)*.27*far;}                // woven threads
       float surf(out float gl){gl=0.;float k=vA.w,sc=vB.w;vec3 p=vO*sc,n=normalize(vON+1e-5);if(k<.5)return .5;
-        if(k<1.5){vec3 q=vO*7.;float d=length(fwidth(q));float wv=sin(q.x+q.z*.6)*sin(q.y+q.z*.8);return .47+(tri(p*1.5,n)-.47)*.5+wv*.05*clamp(1.4-d,0.,1.);}
+        if(k<1.5){vec3 w=pow(abs(n),vec3(6.));w/=(w.x+w.y+w.z);float kn=step(2.15,sc);float d=kn>.5?1.3:3.1;float c=0.;if(w.x>.05)c+=w.x*cloth(vO.yz*d,kn);if(w.y>.05)c+=w.y*cloth(vO.xz*d,kn);if(w.z>.05)c+=w.z*cloth(vO.xy*d,kn);return .5+(tri(p*1.5,n)-.47)*.24-c;}
         if(k<2.5||(k>6.5&&k<7.5))return .47+(tri(p*1.6,n)-.47)*.55;
         if(k<5.5||k>7.5){float s2=sc*.16;vec3 v=vO;if(k>7.5){float g=k<8.5?1.:-1.;v=vec3((v.x-g*v.y)*.7071,(g*v.x+v.y)*.7071,v.z);v=v.yxz;n=vec3(0.,0.,1.);}
           vec3 q=(k<3.5||k>7.5)?vec3(v.x,v.y*.07,v.z):k<4.5?vec3(v.x*.07,v.y,v.z):vec3(v.x,v.y,v.z*.07);gl=1.;return grain(q*s2*1.9,n);}
-        float a=(vO.x*.9+vO.z*.35)*sc*5.+tri(p,n)*4.;return mix(.5,.5+.24*sin(a),clamp(1.6-fwidth(a),0.,1.));}
-      float moving(vec3 w,vec3 n){if(uShOn<.5)return 0.;vec4 q=uShM*vec4(w+n*.7,1.);vec3 c=q.xyz*.5+.5;if(any(lessThan(c.xy,vec2(0.)))||any(greaterThan(c.xy,vec2(1.))))return 0.;float s=0.,an=fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)*6.28;
-        for(int i=0;i<12;i++){float r=sqrt((float(i)+.5)/12.),a=float(i)*2.4+an;vec2 o=vec2(cos(a),sin(a))*r;float d=texture2D(uSh,c.xy+o*vec2(.0052,.0085)).r;s+=step(d,c.z-.004)*(1.-r*.35);}return min(1.,s/9.4);}
+        float a=(vO.x*.9+vO.z*.35)*sc*5.+tri(p,n)*4.;float b=a*3.7+tri(p*2.3,n)*5.;return .5+.17*sin(a)*clamp(1.6-fwidth(a),0.,1.)+.12*sin(b)*clamp(1.6-fwidth(b),0.,1.);}
+      float moving(vec3 w,vec3 n){if(uShOn<.5)return 0.;vec4 q=uShM*vec4(w,1.);vec2 c=q.xy*.5+.5;if(any(lessThan(c,vec2(0.)))||any(greaterThan(c,vec2(1.))))return 0.;vec2 m=texture2D(uSh,c).rg;float d=m.x-w.z/60.-.012;if(d<=0.)return 0.;float v=max(m.y-m.x*m.x,.0006);float k=d*d/(v+d*d);return smoothstep(.06,.94,k)*clamp(n.z*2.+1.3,0.,1.);}
       ${lit ? `vec4 pv(sampler3D t,vec3 g,float d){return texture(t,vec3(g.xy/uPn.xy,(d+clamp(g.z,.5,uPn.z-.5)/uPn.z)/6.));}
       vec3 probe(vec3 w,vec3 n){vec3 g=(w-uPlo)/uPst+.5;g=clamp(g,vec3(.5),uPn-.5);vec3 q=n*n,L=vec3(0.);vec3 d=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);
         for(int i=0;i<3;i++){float k=i==0?d.x:i==1?d.y:d.z,wt=i==0?q.x:i==1?q.y:q.z;vec4 a=pv(uPA,g,k),b=pv(uPB,g,k);a*=a*4.;b*=b*4.;L+=wt*(a.rgb*uBase+a.a*uPend+b.r*uLamp+b.g*uNeon+b.b*uTree+b.a*uFire);}return L;}` : ''}`;
     s.fragmentShader = F + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', `float gl;float hS=surf(gl);float isK=step(.5,vA.w);vec3 baseC=mix(vA.rgb,vB.rgb,isK*clamp((hS-.35)/.35,0.,1.));diffuseColor.rgb*=baseC;`)
+      .replace('#include <color_fragment>', `float gl;float hS=surf(gl);float isK=step(.5,vA.w);vec3 baseC=mix(vA.rgb,vB.rgb,isK*clamp((hS-.35)/.35,0.,1.));${fur ? `baseC=vFc.rgb*(.5+.62*vSh);` : ''}${kind === 'shell' ? `{vec3 fn=normalize(vON);float cl0=tri(vO*2.6,fn);vec3 q=vO*4.7+(vec3(cl0,tri(vO*2.6+9.,fn),tri(vO*2.6+21.,fn))-.45)*2.6;vec3 id=floor(q),f=fract(q)-.5;vec3 h3=fract(sin(vec3(dot(id,vec3(127.1,311.7,74.7)),dot(id,vec3(269.5,183.3,246.1)),dot(id,vec3(113.5,271.9,124.6))))*43758.5453);f+=(h3-.5)*.55;f-=fn*dot(f,fn);float hh=h3.x;float ln=(.45+.55*hh)*(.62+.8*cl0);float R0=.7*sqrt(max(0.,1.-vSh/ln));float dd=length(f),aw=clamp(length(fwidth(vO*4.7))*.6,.08,.6);float al=(1.-smoothstep(R0-aw,R0+aw,dd))*step(vSh,ln);if(al<.2)discard;diffuseColor.a=al;baseC*=.86+.28*hh;}` : ''}diffuseColor.rgb*=baseC;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vC.x+gl*(hS-.45)*.5,.04,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vC.y;')
       .replace('#include <normal_fragment_maps>', `if(vC.w>.01){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);float hh=hS*vC.w*mix(1.5,.7,gl);vec2 dh=vec2(dFdx(hh),dFdy(hh));float px=length(sx)+length(sy);dh*=clamp(1.2-px*1.5,0.,1.);
          vec3 gr=sign(det)*(dh.x*r1+dh.y*r2);normal=normalize(abs(det)*normal-gr);}`)
@@ -67,7 +70,7 @@ function patch(m, kind) {
         vec3 geometryPosition=-vViewPosition;vec3 geometryNormal=normal;vec3 geometryViewDir=normalize(vViewPosition);vec3 wn=normalize(vWN);
         ${lit ? `vec3 wN2=normalize((vec4(normal,0.)*viewMatrix).xyz);float sh=moving(vW,wn);vec3 bL=probe(vW+wn*4.,wN2)*1.12;float nv0=clamp(dot(normal,geometryViewDir),0.,1.);float key=clamp(dot(wN2,normalize(vec3(-.35,-.5,.75)))*.6+.4,0.,1.);bL*=(.72+.5*key)*(1.-.38*sh);bL+=bL*pow(1.-nv0,3.)*.35;float mx=max(max(bL.r,bL.g),max(bL.b,.001));bL*=min(1.,(.8+max(0.,mx-.8)*.22)/mx);`
       : `${map ? 'vec3 b0=texture2D(uLM0,vLM).rgb,b1=texture2D(uLM1,vLM).rgb,b2=texture2D(uLM2,vLM).rgb;b0*=b0*4.;b1*=b1*4.;b2*=b2*4.;vec2 fp=b2.rg;' : 'vec3 b0=vL0.rgb,b1=vL1.rgb;vec2 fp=vec2(vL1.a,vL0.a);'}
-        float sh=moving(vW,wn);vec3 bL=b0*uBase*(1.-.5*sh)+(b1.r*uLamp+fp.y*uPend)*(1.-.62*sh)+b1.g*uNeon+b1.b*uTree+fp.x*uFire;
+        float sh=moving(vW,wn);vec3 bL=b0*uBase*(1.-.52*sh)+(b1.r*uLamp+fp.y*uPend)*(1.-.62*sh)+b1.g*uNeon+b1.b*uTree+fp.x*uFire;${map ? '' : 'float mx=max(max(bL.r,bL.g),max(bL.b,.001));bL*=min(1.,(.9+max(0.,mx-.9)*.25)/mx);'}
         float relief=dot(normal,normalize(mat3(viewMatrix)*vec3(-.35,-.45,.82)))-dot(normalize(vNormal),normalize(mat3(viewMatrix)*vec3(-.35,-.45,.82)));bL*=clamp(1.+relief*.8,.45,1.5);`}
         bL=max(bL,vec3(0.));reflectedLight.indirectDiffuse+=bL*baseC*(1.-vC.y);
         {vec3 F0=mix(vec3(.04),baseC,vC.y);float nv=clamp(dot(normal,geometryViewDir),0.,1.);vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04);vec4 r=roughnessFactor*c0+c1;float a4=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;vec2 AB=vec2(-1.04,1.04)*a4+r.zw;vec3 E=F0*AB.x+AB.y;float oc=clamp(dot(bL,vec3(.5)),.05,1.4);
@@ -76,11 +79,12 @@ function patch(m, kind) {
          #else
          vec3 rad=vec3(0.);
          #endif
-         ${kind === 'mapref' ? `if(uRefOn>.5&&wn.z>.9&&vW.z<1.){vec4 q=uRefM*vec4(vW,1.);vec2 u=q.xy/q.w*.5+.5;vec3 tn=normal-normalize(vNormal);u+=tn.xy*.05;float lod=1.2+roughnessFactor*4.;rad=(textureLod(uRef,u,lod).rgb*.6+textureLod(uRef,u+vec2(0.,.006),lod+1.).rgb*.4)*1.25;E=E*1.5+.02;}` : ''}
+         ${kind === 'mapref' ? `if(uRefOn>.5&&wn.z>.9&&vW.z<1.&&vW.z>-.4){vec4 q=uRefM*vec4(vW,1.);vec2 u=q.xy/q.w*.5+.5;vec3 tn=normal-normalize(vNormal);u+=tn.xy*.05;float lod=1.2+roughnessFactor*4.;rad=(textureLod(uRef,u,lod).rgb*.6+textureLod(uRef,u+vec2(0.,.006),lod+1.).rgb*.4)*1.25;E=E*1.5+.02;}` : ''}
          reflectedLight.indirectSpecular+=rad*E;}`).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '').replace('#include <aomap_fragment>', '');
   }; m.customProgramCacheKey = () => 'dx' + kind; return m;
 }
 const std = () => new THREE.MeshStandardMaterial({ roughness: 1 });
+export const LIMBMAT = patch(std(), 'limb'), FURMAT = patch(std(), 'fur'), SHELLMAT = patch(std(), 'shell'); SHELLMAT.alphaToCoverage = true;
 export const LITMAT = patch(std(), 'lit'), BAKEDMAT = patch(std(), 'vert');
 function mapMat(a, b, c, ref) { const m = std(); m.userData = { lm0: { value: a }, lm1: { value: b }, lm2: { value: c } }; return patch(m, ref ? 'mapref' : 'map'); }
 async function inflate(b64) { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); return new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); }
@@ -155,8 +159,26 @@ export class G {
 export const make = fn => { const g = new G(); fn(g); return g.mesh(); };
 /* several tubes that change shape every frame (arms, legs, tails) in one mesh */
 export class Limbs {
-  constructor(list, seg = 9, ring = 10) { this.n = list.length; this.seg = seg; this.ring = ring; const per = (seg + 7) * ring, I = [], M = []; this.per = per; list.forEach((m, k) => { tubeIndex(I, k * per, seg, ring, true, false); for (let i = 0; i < per; i++) M.push(m); });
-    const g = new THREE.BufferGeometry(); this.P = new Float32Array(per * this.n * 3); this.N = new Float32Array(per * this.n * 3); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.N, 3)); g.setAttribute('mi', new THREE.Float32BufferAttribute(M, 1)); g.setIndex(I); this.mesh = new THREE.Mesh(g, LITMAT); this.mesh.frustumCulled = false; }
+  constructor(list, seg = 9, ring = 10) { this.n = list.length; this.seg = seg; this.ring = ring; const per = (seg + 7) * ring, I = [], M = []; this.per = per; const RO = [], RN = []; list.forEach((m, k) => { tubeIndex(I, k * per, seg, ring, true, false); for (let i = 0; i < per; i++) { M.push(m); const a = (i % ring) / ring * 6.28318, c = Math.cos(a), q = Math.sin(a); RO.push(c * 1.5 + k * 9, q * 1.5, Math.floor(i / ring) / (seg + 6) * 11); RN.push(c, q, 0); } });
+    const g = new THREE.BufferGeometry(); this.P = new Float32Array(per * this.n * 3); this.N = new Float32Array(per * this.n * 3); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.N, 3)); g.setAttribute('mi', new THREE.Float32BufferAttribute(M, 1)); g.setAttribute('ro', new THREE.Float32BufferAttribute(RO, 3)); g.setAttribute('rn', new THREE.Float32BufferAttribute(RN, 3)); g.setIndex(I); this.mesh = new THREE.Mesh(g, LIMBMAT); this.mesh.frustumCulled = false; }
   set(k, pts, r) { tubeFill(this.P, this.N, k * this.per, pts, r, this.seg, this.ring, true, false); }
   done() { this.mesh.geometry.attributes.position.needsUpdate = this.mesh.geometry.attributes.normal.needsUpdate = true; }
+}
+
+/* ---------- fur: a skin plus thin layers of hair above it. Paint = [colour or (x,y,z,nx,ny,nz) => colour, hair length] ---------- */
+export const SHELLS = 11, HAIRLAYER = 2; let most = SHELLS; export const hairs = n => { most = n; };                       // fewer layers on weaker computers …
+export const hairLod = (L, d) => { const n = d > 210 ? 0 : Math.min(most, d > 120 ? 5 : d > 70 ? 8 : SHELLS); for (const m of L) { m.visible = n > 0; if (n) m.geometry.instanceCount = n; } };   // … and far away
+export const blend = (a, b, u) => { u = Math.max(0, Math.min(1, u)); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
+const FURM = mat('#ffffff', .85);
+function coat(geo) {                                                                       // geometry with fc, ro → skin + hairs in one group
+  const n = geo.attributes.position.count; if (!geo.attributes.mi) geo.setAttribute('mi', new THREE.Float32BufferAttribute(new Array(n).fill(FURM), 1));
+  const h = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'mi', 'fc', 'ro']) h.setAttribute(k, geo.attributes[k]); h.setIndex(geo.index); h.setAttribute('sh', new THREE.InstancedBufferAttribute(Float32Array.from({ length: SHELLS }, (_, i) => (i + 1) / SHELLS), 1)); h.instanceCount = SHELLS;
+  const skin = new THREE.Mesh(geo, FURMAT), hair = new THREE.Mesh(h, SHELLMAT); hair.noShadow = true; hair.layers.set(HAIRLAYER); hair.frustumCulled = false; const g = new THREE.Group(); g.add(skin, hair); return g;
+}
+export function fur(fn) { const g = new G(), P = []; fn(g, (c, l = .5) => { P.push([typeof c === 'string' ? (v => () => v)(lin(c)) : c, l]); return P.length - 1; }); const geo = g.geo(), A = g.a, n = A.M.length, fc = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { const [c, l] = P[A.M[i]], q = [A.P[i * 3], A.P[i * 3 + 1], A.P[i * 3 + 2], A.N[i * 3], A.N[i * 3 + 1], A.N[i * 3 + 2]]; fc.set(c(...q), i * 4); fc[i * 4 + 3] = typeof l === 'function' ? l(...q) : l; }
+  geo.deleteAttribute('mi'); geo.setAttribute('fc', new THREE.BufferAttribute(fc, 4)); geo.setAttribute('ro', new THREE.Float32BufferAttribute(A.P, 3)); return coat(geo); }
+export class FurLimbs extends Limbs {                                                      // list of [(u, angle) => colour, u => hair length]
+  constructor(list, seg = 8, ring = 10) { super(list.map(() => FURM), seg, ring); const g = this.mesh.geometry, fc = new Float32Array(this.per * this.n * 4); list.forEach(([c, l], k) => { for (let i = 0; i < this.per; i++) { const u = Math.max(0, Math.min(1, (Math.floor(i / ring) - 3) / seg)), o = (k * this.per + i) * 4; fc.set(c(u, (i % ring) / ring * 6.28318), o); fc[o + 3] = l(u); } }); g.deleteAttribute('rn'); g.setAttribute('fc', new THREE.BufferAttribute(fc, 4)); const m = coat(g); m.children[0].frustumCulled = false; this.mesh = m; this.g = g; }
+  done() { this.g.attributes.position.needsUpdate = this.g.attributes.normal.needsUpdate = true; }
 }

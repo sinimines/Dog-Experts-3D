@@ -18,8 +18,8 @@ G.torus = lambda s, x, y, z, R, r, m, axis='z', n=48: _to(s, x, y, z, R, r, m, a
 ZS = .865; H = 90.; XW = 130.; YF = -285.                 # wall things are squeezed to the lower ceiling
 WORLD = Matrix.Scale(U, 4); WALLS = WORLD @ Matrix.Diagonal((1, 1, ZS, 1))
 # where everything stands: old screen point → (x, y, scale, turn)
-PLACE = {(150, 148): (-30, -50, .85, 0), (218, 140): (36, -24, .9, 0), (244, 150): (66, -46, 1, 0), (76, 146): (-97, -76, 1, 0), (71, 206): (-107, -158, .85, 0), (100, 205): (-76, -162, .84, .3),
-         (318, 184): (95, -157, .95, 0), (169, 206): (-28, -174, .9, 0), (171, 206): (-28, -174, .9, 0), (130, 206): (-60, -184, .9, 0), (208, 208): (14, -178, .95, 0), (274, 144): (84, -62, .95, 0), (312, 144): (118, -64, .95, 0),
+PLACE = {(150, 148): (-30, -62, .85, 0), (218, 140): (36, -24, .9, 0), (244, 150): (66, -46, 1, 0), (76, 146): (-97, -76, 1, 0), (71, 206): (-107, -158, .85, 0), (100, 205): (-76, -162, .84, .3),
+         (318, 184): (95, -157, .95, 0), (169, 206): (-28, -174, .9, 0), (171, 206): (-28, -174, .9, 0), (130, 206): (-60, -184, .9, 0), (208, 208): (14, -178, .95, 0), (274, 144): (91, -62, .95, 0), (312, 144): (118, -64, .95, 0),
          (264, 157): (76, -88, .95, 0), (304, 171): (118, -110, .95, 0), (278, 170): (92, -114, .95, 0), (276, 212.5): (84, -196, .95, 0), (276, 209): (84, -192, .95, 0), (252, 211.5): (48, -186, 1, 0), (358, 209): (-117, -226, 1.1, 1.4), (292, 152): (101, -86, .78, 0)}
 def at(px, py, layer, state=None, z=0):
     if py == 150 and px != 244: x, y, k, r = 62+(px-237)*.9, -68, .9, 0
@@ -62,7 +62,9 @@ def suit(gr, w, a, z, k, s, m, o=.12):               # ♥ ♦ ♠ ♣ as flat s
         P([(-.5, -1.7), (.5, -1.7), (0, .3)])
 for w in SIDES:
     LG_ = w[0] == 'L'; WP, WP2, WAIN, TRIM, TRIMY = (WPL, WP2L, WAINL, TRIML, TRIMLY) if LG_ else MAINM
-    for a, b, c, d in panels(w): poly2(sh, [wallpt(w, a, c), wallpt(w, b, c), wallpt(w, b, d), wallpt(w, a, d)], WP)
+    for a, b, c, d in panels(w):                   # wallpaper above, dark wood behind the boards
+        for c2, d2, m_ in ((c, min(d, WH), mat('#2c1a14' if LG_ else '#2e1c28', .8)), (max(c, WH), d, WP)):
+            if d2-c2 > .01: poly2(sh, [wallpt(w, a, c2), wallpt(w, b, c2), wallpt(w, b, d2), wallpt(w, a, d2)], m_)
     L = SIDES[w][2]; n = round(L/10)
     for i in range(n):                             # wainscot boards
         a, b = i*L/n+.2, (i+1)*L/n-.2
@@ -232,7 +234,7 @@ def bow():
         c.se(s*2.3, 0, .3, 2.1, 1, 1.5, R, .9, .9); c.tube([(s*.4, .2, -.4), (s*1.2, .2, -2.8), (s*1.7, .1, -5.2)], [.55, .7, .8], R)
     c.ball(0, -.5, .1, .95, fabric('#b02233', 2), 14)
 bow()
-for x_, l_ in ((75, 'bowL'), (157, 'bowR')):
+for x_, l_ in ((79, 'bowL'), (157, 'bowR')):
     for o in [o for o in COL.objects if o.get('layer') == 'bow']: n_ = o.copy(); COL.objects.link(n_); n_['layer'] = l_; n_.matrix_world = WALLS @ Matrix.Translation((x_-116, 0, 0)) @ WALLS.inverted() @ o.matrix_world
 def vase():
     c = wg('vase').sub(94-192, -6, 34); c.lathe(0, 0, [(2.4, 0), (3.1, 4.4), (3.6, 4.6), (3.6, 6), (3, 6), (2.9, 5.2)], mat('#b5613a', .7, kind='noise', scale=6))
@@ -249,7 +251,7 @@ def leaves(c, x, y, z, n, L, w, seed, col=('#5fae70', '#4a9a5e', '#79c487')):
         o = c.add(V, F, mat(col[i % len(col)], .45, coat=.2)); so = o.modifiers.new('t', 'SOLIDIFY'); so.thickness = .15
 vase()
 def catbed():
-    c = wg('catbed').sub(134-192, -8, 34); P = fabric('#8f6cc2', 1.4)
+    c = wg('catbed').sub(126-192, -8, 34); P = fabric('#8f6cc2', 1.4)
     c.se(0, 0, 1.2, 10, 7, 1.6, P, .8); c.torus(0, 0, 2.2, 9.2, 1.9, P) if False else None
     c.tube([(9.4*math.cos(a/24*6.283), 6.4*math.sin(a/24*6.283), 2.3) for a in range(24)], 1.9, P, True); c.se(0, 0, 2.6, 8, 5, 1.1, fabric('#e2d6f2', 1.4))
 catbed()
@@ -408,27 +410,6 @@ for i in range(1):
     q.cyl(0, 0, 2, 8, .9, mat('#8a8a98', .25, 1)); q.se(0, 0, 9.6, 8, 7.6, 1.9, SE, .5, .5); q.tube([(-7, 0, 8), (-9.6, 0, 11), (-9.8, 0, 17)], .7, PL); q.sub(-9.2, 0, 20, ry=-.1).se(0, 0, 0, 1.9, 6.8, 9.2, SE, .55, .55)
 
 
-# ───────── Lisa's suitcase
-LE = mat('#d67a45', .45, kind='leather', scale=14, c2='#b9602f', bump=.12, coat=.15); LD = mat('#8a4a26', .5, kind='leather', scale=14); BR = mat('#efc766', .25, 1)
-q = at(169, 206, 'case', 'shut'); q.box(-9, 9, 0, 7, 1.4, 20, LE, 1.6); q.box(-9.15, 9.15, 3.1, 3.9, 1.3, 20.1, LD, .3); q.tube([(-3, 3.5, 20), (-2.6, 3.5, 23.4), (2.6, 3.5, 23.4), (3, 3.5, 20)], .75, LD)
-for x in (-5.4, 5.4): q.box(x-.8, x+.8, -.2, 7.2, 1.35, 20.1, LD, .2); q.box(x-1, x+1, -.45, 0, 13, 15, BR, .2)
-for x in (-7, 7): q.cyl(x, 3.5, 0, 1.6, 1, mat('#1c1c22', .4))
-q.cyl(1, -.1, 7, 7.1, .1, LD); [q.se(x, -.05, z, 2, .15, 1.5, mat(c, .4), nu=16, nv=8) for x, z, c in ((-1.6, 8, '#7bdff2'), (2, 10.6, '#ffd166'))]
-q = at(171, 206, 'case', 'open'); LN = fabric('#f0c9a4', 2)
-q.box(-13, 13, 0, 13, 0, 6, LE, .9); q.box(-12, 12, 1, 12, 4.8, 6.12, mat('#5e2f18', .9), .2)
-q2 = q.sub(0, 13, 6, rx=-.12); q2.box(-13, 13, 0, 4, 0, 13.6, LE, 1); q2.box(-11.8, 11.8, -.12, .5, 1.1, 12.4, LN, .4)
-for x in (-5.5, 5.5): q2.box(x-.6, x+.6, -.4, 0, .8, 12.6, LD, .15); q.box(x-.9, x+.9, -.4, .1, 3.6, 5.4, BR, .15)
-q = at(171, 206, 'case', 'flat'); q.box(-13.5, 13.5, 0, 14, .6, 12, LE, 1.6); q.box(-13.65, 13.65, -.12, 14.1, 6, 6.8, LD, .2); q.tube([(-3.4, -.2, 5), (-3, -1.4, 3.6), (3, -1.4, 3.6), (3.4, -.2, 5)], .7, LD)
-for x in (-8, 8): q.box(x-1, x+1, -.4, 0, 5.4, 7.6, BR, .2)
-CL = ['#4a80e0', '#f0525e', '#f7d060', '#3a3a50', '#7fe09a', '#ff9fd8', '#f7f4ee']
-for n in range(1, 8):                                                        # the clothes pile grows while she packs
-    q = at(171, 206, 'clothes', 'n%d' % n)
-    for i in range(n): q.sub(-7.8+(i*7) % 17, 6+(i % 2)*2-2, 6.4+(i//3)*1.7, rz=.2*((i*5) % 3-1)).se(0, 0, 0, 5, 3.6, 1.1, fabric(CL[i], 2), .5, .5)
-for i, c in enumerate(CL): at(171, 206, 'cloth%d' % i).sub(0, 0, 3, rz=.2).se(0, 0, 0, 4, 2.4, 1.7, fabric(c, 2), .6, .55)
-q = at(130, 206, 'pile')
-for i in range(5): q.sub(-3+(i % 3)*4.4, 3+(i % 2)*2, 1.2+(i//2)*1.9, rz=.3*((i*3) % 4-1.5)).se(0, 0, 0, 5, 3.4, 1.15, fabric(CL[(i*2) % 7], 2), .5, .5)
-
-
 # ───────── poufs, cushions
 def pouf(gr, c, h=12, r=10, knit=True):
     m = fabric(c, 1.6); gr.se(0, r*.62, h/2, r, r*.72, h/2, m, .62, 1, nu=64)
@@ -477,8 +458,8 @@ FELT = mat('#1f7a4d', .95, kind='fabric', scale=2.6, c2='#1a6a42', bump=.25); LE
 def oval(rx, ry, z, n=72): return [(rx*math.cos(a/n*6.2832), ry*math.sin(a/n*6.2832), z) for a in range(n)]
 q = Gp('prug', PX, PY)
 for i in range(17):
-    k = (17-i-.4)/17; q.tube(oval(66*k, 54*k, .35+.1*(i % 2), 64), 2.0, fabric(['#1f5148', '#c9a45a', '#2a6a5c', '#2a6a5c', '#7a2f3c', '#efe0bd'][(i//2) % 6], 3), True, 2, 'poly')
-q.add([(x, y, .3) for x, y, _ in oval(66, 54, 0)], [tuple(range(72))], fabric('#1f5148'), False)
+    k = (17-i-.4)/17; q.tube(oval(66*k, 49*k, .35+.1*(i % 2), 64), 2.0, fabric(['#1f5148', '#c9a45a', '#2a6a5c', '#2a6a5c', '#7a2f3c', '#efe0bd'][(i//2) % 6], 3), True, 2, 'poly')
+q.add([(x, y, .3) for x, y, _ in oval(66, 49, 0)], [tuple(range(72))], fabric('#1f5148'), False)
 q = Gp('ptable', PX, PY); RY = .66
 q.lathe(0, 0, [(13, 1.5), (13, 3), (6, 5), (5, 8), (6, 11), (15, 14.4), (30, 15.2)], WALZ, 48, RY); q.lathe(0, 0, [(34, 15), (37.5, 15.4), (37.5, 16.8), (35.6, 16.92), (33, 17), (30.5, 17), (28, 17)], WAL, 96, RY)
 q.lathe(0, 0, [(29.5, 16.9), (29.4, 17.05), (26, 17.05), (22, 17.05), (18, 17.05), (14, 17.05), (10, 17.05), (6, 17.05), (3, 17.05), (.6, 17.05)], FELT, 96, RY); q.tube([(x, y, 17.05) for x, y, _ in oval(29.6, 29.6*RY, 0)], .5, WAL, True, 2, 'poly'); q.tube([(x, y, 17.4) for x, y, _ in oval(38.6, 38.6*RY+1, 0)], 2.2, LEA, True, 2, 'poly')
@@ -550,8 +531,8 @@ for zi, z in enumerate((29.4, 44.4, 59.4)):
         if t < .75: q.lathe(x, -99.4, [(r_, z), (r_, z+h*.6), (r_*.36, z+h*.8), (r_*.36, z+h*1.12), (r_*.46, z+h*1.12), (r_*.46, z+h*1.2)], mat(c, .08, coat=1, c2=shade(c, -.2)), 22); q.cyl(x, -99.4, z+h*.15, z+h*.45, r_*1.03, mat('#f4e8d2', .6), n=22)
         else: q.lathe(x, -99.4, [(1.1, z), (.3, z+.3), (.25, z+2.6), (1.5, z+4), (1.7, z+6.4), (1.5, z+6.4), (1.2, z+4.2)], mat('#cfe0ea', .05, coat=1), 22)
         x += rb.uniform(4.4, 5.8)
-for i, x in enumerate((244, 270, 296)):
-    k = Gp('stool%d' % i, x, -147); k.lathe(0, 0, [(5.4, 0), (5.4, .8), (1, 1.6), (.8, 13)], GOLD, 26); k.torus(0, 0, 5, 3.8, .4, GOLD); k.se(0, 0, 14.4, 5.6, 5.6, 1.8, LEA, .7)
+for i, x in enumerate((256, 279, 302)):
+    k = Gp('stool%d' % i, x, -143.6); k.lathe(0, 0, [(4.4, 0), (4.4, .8), (1, 1.6), (.8, 13)], GOLD, 26); k.torus(0, 0, 5, 3.8, .4, GOLD); k.se(0, 0, 14.4, 5.6, 5.6, 1.8, LEA, .7)
 q = Gp('shaker', 292, -130, 23); q.lathe(0, 0, [(1.7, 0), (2.2, 5), (1.8, 6), (1.2, 7.4), (.9, 7.4), (.9, 8.6)], mat('#d4d8e0', .12, 1), 26)
 q = Gp('punch', 262, -130, 23); q.lathe(0, 0, [(2, 0), (4.8, 1.6), (6, 5), (5.6, 5), (4.6, 2.2)], mat('#d8e6ee', .05, coat=1), 34); q.cyl(0, 0, 1.6, 4.2, 5, mat('#c8323f', .1, coat=1), n=34)
 for a in (0, 1.9, 4): q.cyl(2.6*math.cos(a), 2.6*math.sin(a), 4.2, 4.5, 1.3, mat('#ff9a2e', .4)); 
@@ -568,11 +549,26 @@ for i in range(16):
     y, x, h = rb.uniform(-25, 25), rb.uniform(2.5, 9), rb.uniform(7, 16); c = rb.choice(['#3f9a5e', '#5fae70', '#c85a8a', '#8f6cc2'])
     for j in range(4): a = j*1.57+i; q.tube([(x, y, 23), (x+math.cos(a), y+math.sin(a), 23+h*.5), (x+1.8*math.cos(a+.6), y+1.8*math.sin(a+.6), 23+h)], [.5, .45, .1], mat(c, .6))
 q.lathe(6, 12, [(3.4, 23), (3.4, 31), (4, 31), (4, 33)], mat('#b8a8c8', .8, kind='noise', scale=3, bump=.4), 20); q.lathe(6, 6.4, [(2.4, 23), (2.4, 28), (.1, 32)], mat('#c8b4a0', .8, kind='noise', scale=3, bump=.4), 18); q.ball(8, -14, 24, 2.2, mat('#7a7f94', .8), 14); q.ball(6, -18, 24, 3, mat('#8f8aa0', .8), 14)
-q = Gp('love', 200, YF+4, 0, math.pi, .86); LV = mat('#7a4326', .36, kind='leather', scale=9, c2='#5c2f19', bump=.2, coat=.2); LVD = mat('#5c2f19', .4, kind='leather', scale=9, bump=.2)
+q = Gp('love', 200, YF+5, 0, math.pi, .86); LV = mat('#7a4326', .36, kind='leather', scale=9, c2='#5c2f19', bump=.2, coat=.2); LVD = mat('#5c2f19', .4, kind='leather', scale=9, bump=.2)
 q.box(-32, 32, -26, 0, 3, 10, LVD, 1.4); [q.se(s_*15.4, -14.6, 12.4, 15.8, 13, 4.6, LV, .5, .4) for s_ in (-1, 1)]; q.se(0, -2.6, 20, 32.4, 4.6, 14, LV, .4, .35)
 for x in (-35, 35): q.box(x-3.6, x+3.6, -27, 0, 2.6, 18, LV, 1.6); q.sub(x, -13.6, 19.4, rx=0).se(0, 0, 0, 5, 14, 4.2, LV, .8, .4)
 for x in range(-24, 25, 8):
     for z in (19, 26): q.ball(x+(4 if z > 20 else 0), -7, z, .6, LVD, 8)
+# behind the bar: a low cabinet, taps, a rack of glasses; a basket of logs, a basket of toys, a doormat
+q = Gp('barback', 0, 0); q.box(BX0+3, BX1_-3, -104, -95.4, 0, 22, WALX, .4); q.box(BX0+2, BX1_-2, -105, -95.4, 22, 23.6, WAL, .5)
+for i in range(6): x = BX0+5+i*14; q.box(x, x+12.6, -104.8, -103.8, 2.5, 20, mat('#7d4c2f', .4, kind='woodz', scale=8, c2='#5e3520', bump=.2), .5); q.ball(x+(11 if i % 2 else 1.6), -105.2, 12, .6, GOLD, 10)
+q = Gp('taps', 312, -129, 23); q.box(-5, 5, -1.6, 1.6, 0, .8, GOLD, .3); q.cyl(0, 0, .5, 7, 1.1, GOLD); q.limb([(-4.6, 0, 7.4), (4.6, 0, 7.4)], 1.2, GOLD)
+for i, c in enumerate(('#d2303f', '#2f8a58', '#3f78d8')): x = -3.4+i*3.4; q.tube([(x, 1, 7.2), (x, 2.4, 6.6), (x, 2.6, 5.2)], .4, GOLD); q.lathe(x, 0, [(.35, 8.4), (.55, 11.4), (.3, 12)], mat(c, .3, coat=.6), 14)
+q = Gp('cups', 243, -128, 23)
+for i in range(7): q.lathe((i % 4)*3.4, (i//4)*3.2-1.4, [(1.3, 0), (1.45, 3.6), (1.25, 3.6), (1.1, .5)], mat('#d8e6ee', .05, coat=1), 16)
+q = Gp('logs', 325, -236); WK = mat('#a9743f', .7, kind='knit', scale=5, c2='#7d5028')
+q.lathe(0, 0, [(6.4, 0), (7.6, 7), (8, 7.4), (7.2, 7.4), (6.4, 1)], WK, 30); q.torus(0, 0, 7.2, 7.7, .6, WK)
+for i, (x, y, a) in enumerate(((-3, -2, .1), (2.4, -3, .2), (-.4, 2.6, -.1), (3.6, 2.2, .15), (-4, 2.8, -.2))): q.tube([(x*.7, y*.7, 1.4), (x+a*6, y+a*3, 13+i % 3)], 1.9, LGW, spline='poly'); q.cyl(x+a*6, y+a*3, 12.9+i % 3, 13.1+i % 3, 1.8, mat('#d9ab74', .8), n=14)
+q = Gp('toys', -115, -88); q.lathe(0, 0, [(6, 0), (7, 6), (7.4, 6.4), (6.6, 6.4), (6, 1)], fabric('#5cc4b0', 2.4), 30); q.torus(0, 0, 6.2, 7, .7, fabric('#f7f3ea', 3))
+q.ball(-2.4, -2, 6.4, 2.9, mat('#c9e04a', .8, kind='noise', scale=4), 18); q.ball(3, -1.4, 5.8, 2.5, fabric('#e8414f', 2), 16); q.limb([(-1, 3, 5), (2, 3, 9), (4, 2.6, 11)], [1, 1, 1], fabric('#3f78d8', 3)); q.ball(4.4, 2.5, 11.6, 1.7, fabric('#f7f3ea', 3), 12)
+q = Gp('doormat', 0, -265); q.box(-15, 15, -8, 8, 0, .8, mat('#8a6a44', .95, kind='knit', scale=6, c2='#6a4e30'), .3); q.box(-13.6, 13.6, -6.6, 6.6, .7, .95, mat('#a3804f', .95, kind='noise', scale=8, c2='#8a6a44', bump=.6), .1)
+q.se(0, -1.2, 1, 2.6, 2, .22, mat('#3a2618', .95), nu=20, nv=6)
+for x, y in ((-2.8, 1.4), (-1, 2.8), (1, 2.8), (2.8, 1.4)): q.se(x, y, 1, .9, 1.1, .2, mat('#3a2618', .95), nu=12, nv=6)
 # phone table by the arch, and the things by the entrance
 q = Gp('ptab', 119, -194); q.lathe(0, 0, [(6, 0), (5.6, 1), (1.4, 2.4), (1.2, 17), (8.4, 18), (8.6, 19.2), (8.4, 19.4)], WALZ, 36)
 q = Gp('phone', 119, -194, 19.4, -1.2); RDP = mat('#c8323f', .15, coat=1); q.box(-4.6, 4.6, -3.6, 3.6, 0, 1.4, RDP, .6); q.se(0, .4, 2.6, 4, 3, 2.6, RDP, .8, .7); q.sub(0, -2.4, 3.2, rx=.9).cyl(0, 0, 0, .7, 2.3, mat('#f7efe0', .3), n=28)
@@ -590,7 +586,7 @@ for i, x in enumerate((-27, 27)):
     q = Gp('lant%d' % i, x, -277); q.box(-3.6, 3.6, -3.6, 3.6, 0, 1, mat('#2a2430', .4, .7), .2); q.box(-3.6, 3.6, -3.6, 3.6, 11, 12, mat('#2a2430', .4, .7), .2); q.lathe(0, 0, [(4, 12), (1, 15)], mat('#2a2430', .4, .7), 4); q.cyl(0, 0, 1, 6, 1.9, mat('#f7efe0', .5, emit=.5))
     for a in (-1, 1):
         for b in (-1, 1): q.tube([(a*3.2, b*3.2, 1), (a*3.2, b*3.2, 11)], .3, mat('#2a2430', .4, .7), spline='poly')
-q = Gp('monst', 112, -273); q.lathe(0, 0, [(5, 0), (6.6, 9), (7.2, 9.2), (7.2, 11.4), (6, 11.4), (5.8, 10)], mat('#efe6da', .5, coat=.3), 32); q.cyl(0, 0, 9.4, 10.2, 5.9, mat('#3a2618', .95)); leaves(q, 0, 0, 10, 11, 30, 8, 21, ('#2f7a4c', '#3f9a5e', '#27683f'))
+q = Gp('monst', 102, -258); q.lathe(0, 0, [(5, 0), (6.6, 9), (7.2, 9.2), (7.2, 11.4), (6, 11.4), (5.8, 10)], mat('#efe6da', .5, coat=.3), 32); q.cyl(0, 0, 9.4, 10.2, 5.9, mat('#3a2618', .95)); leaves(q, 0, 0, 10, 12, 19, 6.4, 21, ('#2f7a4c', '#3f9a5e', '#27683f'))
 
 # ───────── light, in six groups that the game can switch and tint on their own
 P = lambda x, y, z: (x*U, y*U, z*U)
@@ -607,7 +603,7 @@ LG = {'base': [light('AREA', P(0, -145, 82), 84, '#ffdcb4', 3.6, target=P(0, -14
 S = setup(1280, 720, 48, '#6a5a9a', .05); S.view_settings.exposure = 1.35
 
 # ───────── preview from the entrance
-SHOW = {'monitor': 'on', 'cane': 'c0', 'plant': 'g0', 'case': 'open', 'clothes': None, 'cloth': None}
+SHOW = {'monitor': 'on', 'cane': 'c0', 'plant': 'g0'}
 HIDE = ('clothes', 'cloth')
 STATES = lambda o: (o['layer'], o['state'])
 obs = [o for o in COL.objects if 'layer' in o]
@@ -615,8 +611,7 @@ def rest(o):                                                    # what is in the
     l, s = STATES(o)
     if l.startswith('gift'): return s == 'shut'
     if l.startswith('hc'): return s == 'plain'
-    if l.startswith('cloth'): return False
-    return s == SHOW.get(l, s if l != 'case' else 'open')
+    return s == SHOW.get(l, s)
 if MODE == 'preview':
     cam = bpy.data.cameras.new('cam'); cam.sensor_width = 36; cam.lens = 17; cam.clip_start = .01; co = bpy.data.objects.new('cam', cam); COL.objects.link(co); v_ = json.loads(os.environ.get('VIEW', '[0,-271,38,84,0]')); co.location = P(*v_[:3]); co.rotation_euler = (math.radians(v_[3]), 0, math.radians(v_[4])); S.camera = co
     for l in LG['lamp']+LG['tree']+LG['fire']+LG['pend']: l.data.color = lin('#ffb066')
@@ -631,10 +626,9 @@ def pid(m):
     if m not in pidx: pidx[m] = len(pal); pal.append(keys[m])
     return pidx[m]
 import bmesh
-nodes = {}
+nodes = {}; FINE = {'desk', 'bar', 'barback', 'aqua', 'fire', 'armchair', 'chairarms', 'sofa', 'sofaarms', 'cush0', 'love', 'ptable', 'door', 'fdoor', 'shelf', 'record', 'dogbed', 'monitor-on', 'pc'}
 for o in obs: nodes.setdefault('-'.join(x for x in STATES(o) if x), []).append(o)
 if '--skip' in sys.argv: pass
-SKIPN = lambda n: n.startswith('cloth') and n[5:].isdigit()
 built = {}
 for n, L in nodes.items():
     bm = bmesh.new()
@@ -649,7 +643,7 @@ for n, L in nodes.items():
         e.to_mesh_clear()
     bmesh.ops.triangulate(bm, faces=bm.faces)
     if n != 'shell':                                             # light is kept per vertex: long edges need points in between
-        lim = 9 if n != 'porch' else 14
+        lim = 14 if n == 'porch' else 6 if n in FINE else 9
         for _ in range(5):
             ed = [e for e in bm.edges if e.calc_length() > lim]
             if not ed: break
@@ -734,11 +728,32 @@ for grp in GR:
 # ───────── write: palette + nodes (quantised) + light maps
 def smooth_normals(me):
     n = np.empty(len(me.loops)*3, 'f'); me.corner_normals.foreach_get('vector', n); return n.reshape(-1, 3)
+from mathutils.bvhtree import BVHTree
+_V, _F = [], []
+for n, o in built.items():
+    if isrest(n) and n != 'porch': b_ = len(_V); _V += [v.co.copy() for v in o.data.vertices]; _F += [tuple(b_+k for k in p.vertices) for p in o.data.polygons]
+BV = BVHTree.FromPolygons(_V, _F); DN = {}
+def clean(n, o):
+    me = o.data; nv = len(me.vertices); bad = np.zeros(nv, bool); nn = np.empty(nv*3, 'f'); me.vertex_normals.foreach_get('vector', nn); nn = nn.reshape(-1, 3); ed = np.empty(len(me.edges)*2, int); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+    if isrest(n) and n != 'porch':
+        for i, v in enumerate(me.vertices):
+            d = v.normal; h = BV.ray_cast(v.co+d*.06, d, 14)
+            if h[0] is not None and h[1].dot(d) > .05: bad[i] = True
+    a = np.concatenate([ed[:, 0], ed[:, 1]]); b = np.concatenate([ed[:, 1], ed[:, 0]]); w = np.clip((nn[a]*nn[b]).sum(1), 0, 1)**4+1e-4
+    for g in VL[n]:
+        c = VL[n][g].astype('f8'); ok = ~bad
+        for _ in range(14):
+            if ok.all() or not ok.any(): break
+            m = ok[b]; s_ = np.zeros((nv, 3)); t_ = np.zeros(nv); np.add.at(s_, a[m], c[b[m]]*w[m, None]); np.add.at(t_, a[m], w[m]); f = ~ok & (t_ > 0); c[f] = s_[f]/t_[f, None]; ok = ok | f
+        for _ in range(2):
+            s_ = np.zeros((nv, 3)); t_ = np.zeros(nv); np.add.at(s_, a, c[b]*w[:, None]); np.add.at(t_, a, w); c = c*.45+.55*(s_+c*.5)/(t_+.5)[:, None]
+        VL[n][g] = c
+    return int(bad.sum())
+print('buried points', {n: k for n, o in built.items() if n != 'shell' for k in [clean(n, o)] if k > 30})
 EXP = 2**1.35; ENC = lambda a: np.clip(np.sqrt(np.clip(a*EXP, 0, 4)/4)*255+.5, 0, 255).astype('u1')      # gamma 2, range 0…4
 blob = bytearray(); meta = []
 sW = {w: SIDES[w] for w in SIDES}
 for n, o in built.items():
-    if SKIPN(n) and int(n[5:]) > 6: continue
     me = o.data; V = np.empty(len(me.vertices)*3, 'f'); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); N = smooth_normals(me)
     mi = np.empty(len(me.polygons), int); me.polygons.foreach_get('material_index', mi); lm = np.repeat(mi, 3)
     pos = V[vi]; nq = np.clip(np.round(N*127), -127, 127).astype('i1')
@@ -750,7 +765,7 @@ for n, o in built.items():
                 m = np.repeat((w_ == i) & rm, 3); p = pos[m]
                 if i < 2: a, z = p[:, 0]-x0, p[:, 1]-YF
                 else: (ox, oy), (dx, dy), L, _, _ = SIDES[w]; a, z = (p[:, 0]-ox)*dx+(p[:, 1]-oy)*dy, p[:, 2]
-                z = np.clip(z, .4, (DP if i < 2 else H)-.4); a = np.clip(a, .4, (WD if i < 4 else DP)-.4); uv[m] = np.stack([(AT[w][0]+a)/AW, (AT[w][1]+z)/AH], 1)
+                e_ = 2. if i < 2 else .4; z = np.clip(z, e_, (DP if i < 2 else H)-e_); a = np.clip(a, e_, (WD if i < 4 else DP)-e_); uv[m] = np.stack([(AT[w][0]+a)/AW, (AT[w][1]+z)/AH], 1)
         ex = np.round(uv*65535).astype('u2').view('u1').reshape(len(vi), 4); ex = np.concatenate([ex, np.zeros((len(vi), 4), 'u1')], 1)
     else:
         b = ENC(VL[n]['base']); t = np.stack([VL[n][k].mean(1) for k in ('pend', 'lamp', 'neon', 'tree', 'fire')], 1); ex = np.concatenate([b, ENC(t)], 1)[vi]
@@ -760,14 +775,20 @@ for n, o in built.items():
     meta.append({'n': n, 'v': len(u), 'i': len(ix), 'lo': [round(float(x), 4) for x in lo], 'sc': [round(float(x), 4) for x in sc]}); blob += u.T.tobytes(); dx_ = np.diff(ix.astype('i8'), prepend=0); blob += dx_.astype('i4').view('u1').reshape(-1, 4).T.tobytes()
 import cv2
 def denoise(a):                                    # Intel Open Image Denoise (pip install oidn tbb); a plain filter if it is missing
-    try:
-        import oidn; out = np.zeros_like(a, 'f'); T_, O_ = 512, 32; HH, WW = a.shape[:2]               # in tiles: a whole map needs gigabytes
-        for y in range(0, HH, T_):
-            for x in range(0, WW, T_):
-                y0, x0, y1, x1 = max(0, y-O_), max(0, x-O_), min(HH, y+T_+O_), min(WW, x+T_+O_); src = np.ascontiguousarray(a[y0:y1, x0:x1], 'f'); res = np.zeros_like(src); d = oidn.NewDevice(); oidn.CommitDevice(d); f = oidn.NewFilter(d, 'RT')
-                oidn.SetSharedFilterImage(f, 'color', src, oidn.FORMAT_FLOAT3, src.shape[1], src.shape[0]); oidn.SetSharedFilterImage(f, 'output', res, oidn.FORMAT_FLOAT3, src.shape[1], src.shape[0]); oidn.CommitFilter(f); oidn.ExecuteFilter(f); oidn.ReleaseFilter(f); oidn.ReleaseDevice(d); h_, w_ = min(T_, HH-y), min(T_, WW-x); out[y:y+h_, x:x+w_] = res[y-y0:y-y0+h_, x-x0:x-x0+w_]
-        print('denoised', out.mean(), a.mean()); return out if out.mean() > .2*a.mean() else a
+    try: import oidn
     except Exception as e: print('no oidn', e); a = cv2.bilateralFilter(a, 7, .035, 2.2); return cv2.bilateralFilter(a, 7, .025, 2.2)
+    out = np.zeros_like(a, 'f'); T_, O_ = 512, 32; HH, WW = a.shape[:2]; bad = 0            # in tiles: a whole map needs gigabytes
+    for y in range(0, HH, T_):
+        for x in range(0, WW, T_):
+            y0, x0, y1, x1 = max(0, y-O_), max(0, x-O_), min(HH, y+T_+O_), min(WW, x+T_+O_); src = np.ascontiguousarray(a[y0:y1, x0:x1], 'f').copy(); good = None
+            for _ in range(4):                     # now and then a tile comes back black: look at every one and try again
+                res = np.zeros_like(src); d = oidn.NewDevice(); oidn.CommitDevice(d); f = oidn.NewFilter(d, 'RT')
+                oidn.SetSharedFilterImage(f, 'color', src, oidn.FORMAT_FLOAT3, src.shape[1], src.shape[0]); oidn.SetSharedFilterImage(f, 'output', res, oidn.FORMAT_FLOAT3, src.shape[1], src.shape[0]); oidn.CommitFilter(f); oidn.ExecuteFilter(f); oidn.ReleaseFilter(f); oidn.ReleaseDevice(d)
+                sm = lambda q: cv2.resize(q, (16, 16), interpolation=cv2.INTER_AREA)
+                if np.isfinite(res).all() and np.abs(sm(res)-sm(src)).max() < .03+.25*float(src.max()): good = res; break
+            if good is None: bad += 1; good = cv2.bilateralFilter(src, 7, .035, 2.2)
+            h_, w_ = min(T_, HH-y), min(T_, WW-x); out[y:y+h_, x:x+w_] = good[y-y0:y-y0+h_, x-x0:x-x0+w_]
+    print('denoised', out.mean(), a.mean(), 'tiles done the plain way:', bad); return out
 def enc(a, name):
     a = np.nan_to_num(a).astype('f'); a = np.sqrt(np.clip(a*EXP, 0, 4)/4)
     a = denoise(a); np.save(OUT+'/'+name+'.npy', a); r = np.random.default_rng(1); a = np.clip(a*255+r.random(a.shape), 0, 255).astype('u1'); cv2.imwrite(OUT+'/'+name+'.webp', a[::-1, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 96])
