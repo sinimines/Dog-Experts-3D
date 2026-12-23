@@ -7,9 +7,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { N8AOPass } from 'n8ao';
-import { GFX, hairs, SHELLS } from './mesh.js';
+import { GFX, TORCH, hairs, SHELLS } from './mesh.js';
 const CLR = new THREE.Color(0, 0, 0);
 export const MOVING = 1;                                                     // layer of the things that throw a live shadow
+const SOLID = 3; export const solid = o => { o.traverse(q => { if (q.isMesh) q.layers.enable(SOLID); }); return o; };                    // things that stop the light of the torch
 export const moving = o => { o.traverse(q => { if (q.isMesh && !q.noShadow) q.layers.enable(MOVING); }); return o; };
 export class Picture {
   constructor(R, scene, cam) {
@@ -23,7 +24,9 @@ export class Picture {
        c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.1);c+=(h(v*917.+fract(t))-.5)/255.*1.6;gl_FragColor=vec4(c,1.);}` });
     for (const p of [this.plain, this.ao, this.bloom, this.final]) this.comp.addPass(p);
     /* one picture from above, only of what moves */
-    const X = [-132, 342], Y = [-292, 6]; this.sc = new THREE.OrthographicCamera(-252, 252, 175, -175, 1, 260); this.sc.up.set(0, 1, 0); this.sc.position.set((X[0] + X[1]) / 2 - 24, (Y[0] + Y[1]) / 2 - 30, 180); this.sc.lookAt((X[0] + X[1]) / 2, (Y[0] + Y[1]) / 2, 0); this.sc.layers.set(MOVING); this.sc.updateMatrixWorld(); this.sc.updateProjectionMatrix(); GFX.uShM.value.multiplyMatrices(this.sc.projectionMatrix, this.sc.matrixWorldInverse);
+    this.sc = new THREE.OrthographicCamera(-252, 252, 175, -175, 1, 260); this.sc.up.set(0, 1, 0); this.sc.layers.set(MOVING); this.sc.updateProjectionMatrix(); this.over(0);
+    /* what the torch sees (only while somebody holds one) */
+    this.tc = new THREE.PerspectiveCamera(74, 1, 1, 420); this.tc.up.set(0, 0, 1); this.tc.layers.set(MOVING); this.tc.layers.enable(SOLID); this.tt = new THREE.WebGLRenderTarget(1024, 1024, { depthTexture: new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.tm = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }); TORCH.uTS.value = this.tt.depthTexture;
     /* the picture keeps the height of the highest moving thing (and its square), then it is blurred: soft shadows without grain */
     const W = 2048, Hh = 1424, o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }; this.st = new THREE.WebGLRenderTarget(W, Hh, o); this.s2 = new THREE.WebGLRenderTarget(W, Hh, { ...o, depthBuffer: false }); this.s3 = new THREE.WebGLRenderTarget(W, Hh, { ...o, depthBuffer: false });
     this.sm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=clamp(w.z,0.,60.)/60.;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying float h;void main(){gl_FragColor=vec4(h,h*h,0.,1.);}' });
@@ -31,15 +34,18 @@ export class Picture {
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...hf, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.rc = new THREE.PerspectiveCamera(); this.rc.rotation.order = 'ZXY'; this.clip = [new THREE.Plane(new THREE.Vector3(0, 0, 1), -.4)];
     GFX.uSh.value = this.s3.texture; GFX.uRef.value = this.rt.texture; this.set(2);
   }
+  /* the shadow picture covers the two old rooms; in the kitchen it slides over there */
+  over(x) { const c = 105 + Math.max(-200, Math.min(0, x + 30)), y = -143; if (this.cx === c) return; this.cx = c; this.sc.position.set(c - 24, y - 30, 180); this.sc.lookAt(c, y, 0); this.sc.updateMatrixWorld(); GFX.uShM.value.multiplyMatrices(this.sc.projectionMatrix, this.sc.matrixWorldInverse); }
+  torch() { const c = TORCH.uTC.value; if (c.r + c.g < .002) return; const { R, scene, tc } = this, p = TORCH.uTP.value, d = TORCH.uTD.value; tc.position.copy(p); tc.lookAt(p.x + d.x, p.y + d.y, p.z + d.z); tc.updateMatrixWorld(); TORCH.uTM.value.multiplyMatrices(tc.projectionMatrix, tc.matrixWorldInverse); const bg = scene.background; scene.background = null; scene.overrideMaterial = this.tm; R.setRenderTarget(this.tt); R.clear(); R.render(scene, tc); scene.overrideMaterial = null; scene.background = bg; }
   set(q) { this.q = q; this.ao.enabled = q > 1; this.plain.enabled = q < 2; this.bloom.enabled = q > 0; GFX.uShOn.value = 1; GFX.uRefOn.value = q > 1 ? 1 : 0; hairs(q > 1 ? SHELLS : 6); }
   size(w, h, dpr) { this.comp.setPixelRatio(dpr); this.comp.setSize(w, h); this.ao.setSize(Math.floor(w * dpr), Math.floor(h * dpr)); this.rt.setSize(Math.max(8, w * dpr >> 1), Math.max(8, h * dpr >> 1)); }
   draw(t) {
-    const { R, scene, cam } = this, inside = cam.position.y > -286; scene.updateMatrixWorld();
+    const { R, scene, cam } = this, inside = cam.position.y > -286; scene.updateMatrixWorld(); this.over(cam.position.x); this.torch(); if (this.cut) this.cut();
     const bg = scene.background; scene.background = null; scene.overrideMaterial = this.sm; const cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); R.setClearColor(CLR, 1); R.setRenderTarget(this.st); R.clear(); R.render(scene, this.sc); R.setClearColor(cc, ca); scene.overrideMaterial = null; scene.background = bg;
     const u = this.bl.material.uniforms; u.m.value = this.st.texture; u.d.value.set(1.6 / 2048, 0); R.setRenderTarget(this.s2); this.bl.render(R); u.m.value = this.s2.texture; u.d.value.set(0, 1.6 / 1424); R.setRenderTarget(this.s3); this.bl.render(R);
-    if (this.q > 1 && inside && this.shell) { const c = this.rc, p = cam.position, d = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), u = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.position.set(p.x, p.y, -p.z); c.up.set(u.x, u.y, -u.z); c.lookAt(p.x + d.x, p.y + d.y, -p.z - d.z); c.updateMatrixWorld(); GFX.uRefM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-      const m = this.shell.material; this.shell.material = m.userData.plain; const cp = R.clippingPlanes; R.clippingPlanes = this.clip; const s0 = GFX.uShOn.value; const out = (this.outdoors || []).filter(o => o.visible); for (const o of out) o.visible = false;                                   // the snow outside must not shine through the edge of the floor
-      R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); for (const o of out) o.visible = true; R.clippingPlanes = cp; GFX.uShOn.value = s0; this.shell.material = m; }
+    if (this.q > 1 && inside && this.shells) { const c = this.rc, p = cam.position, d = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), u = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.position.set(p.x, p.y, -p.z); c.up.set(u.x, u.y, -u.z); c.lookAt(p.x + d.x, p.y + d.y, -p.z - d.z); c.updateMatrixWorld(); GFX.uRefM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+      const sh = this.shells, m = sh.map(o => o.material); sh.forEach((o, i) => { o.material = m[i].userData.plain; }); const cp = R.clippingPlanes; R.clippingPlanes = this.clip; const s0 = GFX.uShOn.value; const out = (this.outdoors || []).filter(o => o.visible); for (const o of out) o.visible = false;                                   // the snow outside must not shine through the edge of the floor
+      R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); for (const o of out) o.visible = true; R.clippingPlanes = cp; GFX.uShOn.value = s0; sh.forEach((o, i) => { o.material = m[i]; }); }
     if (this.q > 1) { const s = this.smoky && this.smoky() > 6; if (s !== this.ao.configuration.transparencyAware) this.ao.configuration.transparencyAware = s; }
     R.setRenderTarget(null); this.final.uniforms.t.value = t; this.comp.render();
   }

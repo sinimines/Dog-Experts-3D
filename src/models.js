@@ -14,6 +14,12 @@ const STYLE = {                                              // one material per
   Ukulele_01: () => [wood('#4a2c1c'), wood('#96653f'), wood('#e0b276')],
   tea_set_01: () => [paint('#8fc4c8', .25), paint('#f6efe4', .2)],
 };
+/* one thing out of a set (a cup from the tea set): only the triangles for which inside(x, y) says yes, moved so that (cx, cy) becomes its middle. Numbers are for size 13 */
+export function piece(name, size, inside, cx, cy) {
+  const src = model(name, 13).geometry, P = src.attributes.position, N = src.attributes.normal, M = src.attributes.mi, I = src.index, k = size / 13, p = [], n = [], m = [];
+  for (let i = 0; i < I.count; i += 3) { const t = [0, 1, 2].map(j => I.getX(i + j)); if (!inside(t.reduce((s, v) => s + P.getX(v), 0) / 3, t.reduce((s, v) => s + P.getY(v), 0) / 3)) continue; for (const v of t) { p.push((P.getX(v) - cx) * k, (P.getY(v) - cy) * k, P.getZ(v) * k); n.push(N.getX(v), N.getY(v), N.getZ(v)); m.push(M.getX(v)); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('mi', new THREE.Float32BufferAttribute(m, 1)); return new THREE.Mesh(g, LITMAT);
+}
 /* size: the longest side in game units; the model stands on its own z = 0 */
 export function model(name, size) {
   const d = DATA[name], P = new Int16Array(bytes(d.p).buffer), N = new Int8Array(bytes(d.n).buffer), G = bytes(d.g), I = new Uint16Array(bytes(d.i).buffer), m = STYLE[name]();

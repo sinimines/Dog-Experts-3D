@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { make, mat, LITMAT, G } from './mesh.js';
 import { canvasTex, wallGlow } from './fx.js';
+import { POW } from './power.js';
 import { moving } from './render.js';
 import { tone } from './audio.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -64,8 +65,8 @@ export class Slot {
     this.cntT = canvasTex(256, 96, () => 0); const cn = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 5), new THREE.MeshBasicMaterial({ map: this.cntT })); cn.rotation.x = PI / 2; cn.position.set(0, -3.32, 41.05); root.add(cn); this.count();
     this.plate = new THREE.Group(); this.plate.position.set(0, -13, 14.5); this.plate.visible = false; this.plT = canvasTex(768, 224, () => 0); const pm = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 5.07), new THREE.MeshBasicMaterial({ map: this.plT, color: new THREE.Color(1.45, 1.45, 1.45) })); pm.rotation.x = PI / 2; pm.position.y = -.62; this.plate.add(pm, make(g => g.box(-9.1, 9.1, -.6, .4, -3, 3, GOLD, .4))); root.add(this.plate);
     /* bulbs: twinkle, chase while it spins, flash on a win */
-    { const P = [], n = []; const put = (x, y, z) => { P.push(x, y, z); n.push(n.length); }; for (let i = 0; i <= 8; i++) put(-10.4, -8.35, 17 + i * 2.32); for (let i = 1; i < 11; i++) put(-10.4 + i * 1.89, -8.1, 36.6); for (let i = 8; i >= 0; i--) put(10.4, -8.35, 17 + i * 2.32); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('n', new THREE.Float32BufferAttribute(n, 1)); this.bu = { t: { value: 0 }, mode: { value: 0 }, px: C.px };
-      const o = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.bu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float n;uniform float t,mode,px;varying float k;void main(){k=mode<.5?.45+.45*sin(t*2.6+n*1.9):mode<1.5?(mod(n-floor(t*14.),4.)<1.?1.3:.14):step(0.,sin(t*24.+n*3.1416))*1.3+.08;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(px*3.4/-p.z,2.,90.);}', fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;gl_FragColor=vec4((vec3(1.,.72,.26)*pow(1.-d,2.4)*.6+vec3(1.,.93,.7)*smoothstep(.3,.14,d)*2.)*k,1.);}' })); root.add(o);
+    { const P = [], n = []; const put = (x, y, z) => { P.push(x, y, z); n.push(n.length); }; for (let i = 0; i <= 8; i++) put(-10.4, -8.35, 17 + i * 2.32); for (let i = 1; i < 11; i++) put(-10.4 + i * 1.89, -8.1, 36.6); for (let i = 8; i >= 0; i--) put(10.4, -8.35, 17 + i * 2.32); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('n', new THREE.Float32BufferAttribute(n, 1)); this.bu = { t: { value: 0 }, mode: { value: 0 }, px: C.px, on: POW };
+      const o = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.bu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float n;uniform float t,mode,px;varying float k;void main(){k=mode<.5?.45+.45*sin(t*2.6+n*1.9):mode<1.5?(mod(n-floor(t*14.),4.)<1.?1.3:.14):step(0.,sin(t*24.+n*3.1416))*1.3+.08;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(px*3.4/-p.z,2.,90.);}', fragmentShader: 'varying float k;uniform float on;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;gl_FragColor=vec4((vec3(1.,.72,.26)*pow(1.-d,2.4)*.6+vec3(1.,.93,.7)*smoothstep(.3,.14,d)*2.)*k*on,1.);}' })); root.add(o);
       root.add(make(q => { for (let i = 0; i < P.length; i += 3) q.ball(P[i], P[i + 1] + .28, P[i + 2], .5, GOLD, 8); })); }
     moving(root);
     /* its light on the floor and on both walls */
@@ -117,7 +118,7 @@ export class Slot {
       if (C.follow(p, 30, dt)) { a.go = null; p.speed = 0; } return; }
     a.go = null; if (!mine) a.told = 0; p.speed = 0; p.yawTo = (p.eng || 0) > T ? C.faceMe(p) : mine && a.clear ? FACE + .5 : FACE; p.setPose(this.joy > T ? 'thumb' : 'rest', '');
     if (mine || (p.eng || 0) > T) { if (this.done) { this.busy = 0; this.pull = 0; } if (this.by !== a.n || this.done) { p.reach = [null, null]; return; } }
-    if (this.done && !this.busy && T > this.next && Math.abs(Math.atan2(Math.sin(p.yaw - FACE), Math.cos(p.yaw - FACE))) < .15) { this.busy = T; }
+    if (this.done && !this.busy && T > this.next && !(C.st.power < .5) && Math.abs(Math.atan2(Math.sin(p.yaw - FACE), Math.cos(p.yaw - FACE))) < .15) { this.busy = T; }
     if (this.busy) { const k = T - this.busy, ball = W(13, -9.5 - 10 * Math.sin(this.lever.rotation.x), 11.6 + 10 * Math.cos(this.lever.rotation.x)); this.pull = k > .55 ? 1.12 * Math.sin(Math.min(1, (k - .55) / .5) * PI / 2) : 0; p.reach = [null, k < 1.5 ? ball : null]; if (k > .8 && this.done) { this.spin(a.n); } if (k > 1.5) { this.busy = 0; this.pull = 0; } } else p.reach = [null, null]; }
   /* coins: into the tray on a small win, all over the floor on a jackpot */
   spill(n) { for (let i = 0; i < n; i++) this.coins.push({ w: this.C.T() + i * (n > 9 ? .07 : .12), x: (Math.random() - .5) * 9, y: -9, z: 9, vx: n > 9 ? (Math.random() - .5) * 15 : 0, vy: n > 9 ? -9 - Math.random() * 15 : -1.4, vz: n > 9 ? Math.random() * 5 - 2 : 1, a: Math.random() * 6, b: Math.random() * 6, s: 7 + Math.random() * 6, tray: n < 10, t: 0, i }); }
