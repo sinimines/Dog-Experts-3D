@@ -6,6 +6,9 @@ export function canvasTex(w, h, fn, srgb = true) { const c = document.createElem
 const glowTex = canvasTex(64, 64, (x, w) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.42)'); g.addColorStop(.6, 'rgba(255,255,255,.1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
 export function glow(c, r, a = .5) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, opacity: a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(r * 2); return s; }
 
+/* the same glow lying on a wall: right = direction along the wall, out = direction into the room */
+export function wallGlow(c, r, a, right, out) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: glowTex, color: c, opacity: a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(...right), V(0, 0, 1), V(...out))); m.scale.set(r, r, 1); return m; }
+
 /* ---------- small bulbs: one draw call for all garlands ---------- */
 const BUL = ['#ff4f5c', '#ffd166', '#7bdff2', '#ff8cc4', '#8fe36a'];
 export function bulbs() {
@@ -28,7 +31,7 @@ export function bulbs() {
 export const NEON = [['#ff9fd0', '#ff4f9e'], ['#a6ecff', '#35bdf0'], ['#c4f08a', '#6cc832'], ['#ffe2a0', '#ffab33']];
 export function neonPaw() { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#fff' }), hal = [], toes = []; const E = [[0, -5.6, 6.6, 5.2], [-9.6, 3.2, 2.4, 3.2], [-3.7, 9.4, 2.5, 3.5], [3.7, 9.4, 2.5, 3.5], [9.6, 3.2, 2.4, 3.2]];
   E.forEach(([x, z, rx, rz], i) => { const c = new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, k) => V(rx * Math.cos(k / 16 * 6.283), 0, rz * Math.sin(k / 16 * 6.283))), true), o = new THREE.Mesh(new THREE.TubeGeometry(c, 40, .55, 7, true), m); o.position.set(x, 0, z); g.add(o); if (i) toes.push(o); });
-  for (const [r, a] of [[34, .34], [17, .5]]) { const s = glow('#fff', r, a); s.position.y = -1; g.add(s); hal.push(s); } g.position.set(96, -1.8, 62); return { g, m, hal, toes, set(i) { m.color.set(NEON[i][0]).multiplyScalar(1.7); hal.forEach(h => h.material.color.set(NEON[i][1])); } }; }
+  for (const [r, a] of [[34, .34], [17, .5]]) { const s = wallGlow('#fff', r, a, [1, 0, 0], [0, -1, 0]); s.position.y = 1; g.add(s); hal.push(s); } g.position.set(96, -1.8, 62); return { g, m, hal, toes, set(i) { m.color.set(NEON[i][0]).multiplyScalar(1.7); hal.forEach(h => h.material.color.set(NEON[i][1])); } }; }
 
 /* ---------- outside ---------- */
 export function outside() {

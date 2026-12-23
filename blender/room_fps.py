@@ -590,7 +590,7 @@ q = Gp('monst', 102, -258); q.lathe(0, 0, [(5, 0), (6.6, 9), (7.2, 9.2), (7.2, 1
 
 # ───────── light, in six groups that the game can switch and tint on their own
 P = lambda x, y, z: (x*U, y*U, z*U)
-LG = {'base': [light('AREA', P(0, -145, 82), 84, '#ffdcb4', 3.6, target=P(0, -144.9, 0), size_y=4), light('AREA', P(0, YF+14, 78), 32, '#ffe3cc', 4.6, target=P(0, -60, 20), size_y=.7),
+LG = {'base': [light('AREA', P(0, -145, 82), 84, '#ffdcb4', 3.6, target=P(0, -144.9, 0), size_y=4), light('AREA', P(0, YF+16, 70), 32, '#ffe3cc', 4.6, target=P(0, -60, 20), size_y=1.1),
                light('AREA', P(-76, 7, 54), 20, '#8fb4ff', 1.45, target=P(-62, -70, 0), size_y=1.1), light('POINT', P(-104, -34, 66), 2.2, '#ffcf9a', .3), light('POINT', P(-133, -20, 66), 1.2, '#ffc98a', .1),
                light('POINT', P(24, YF-22, 43), 9, '#ffbe72', .12), light('AREA', P(-60, YF-180, 200), 160, '#7f9cff', 6, target=P(0, YF-20, 0)), light('AREA', P(-230, -60, 150), 60, '#7f9cff', 4, target=P(-180, -110, 0)),
                light('AREA', P(236, -192, 82), 54, '#ffcf9a', 3.4, target=P(236, -191.9, 0), size_y=3), light('AREA', P(273, -112, 70), 7, '#ffc27a', 2, target=P(273, -97, 40), size_y=.3), light('POINT', P(148, -150, 38), 3, '#5ab8ff', .4),
@@ -600,6 +600,7 @@ LG = {'base': [light('AREA', P(0, -145, 82), 84, '#ffdcb4', 3.6, target=P(0, -14
       'lamp': [light('SPOT', P(-107+25*.85, -158, 56), 26, '#ffffff', .1, spot=2.3, target=P(-107+25*.85+.4, -158, 0)), light('POINT', P(-107+25*.85, -158, 60), 2.6, '#ffffff', .16)],
       'neon': [light('POINT', P(96, -7, 62), 3.4, '#ffffff', .25)],
       'tree': [light('POINT', P(66+dx, -36+dy, z), 1.5, '#ffffff', .2) for dx, dy, z in ((-22, -14, 30), (22, -14, 24), (0, -24, 48))]+[light('POINT', P(x, y, 78), .55, '#ffffff', .1) for x, y in ((-90, -8), (-30, -8), (30, -8), (110, -8), (-122, -120), (122, -80), (122, -170), (-122, -200), (122, -250), (-122, -270), (60, -277), (-60, -277))]}
+LG['base'][1].data.spread = 1.9                       # no hard edge on the ceiling above the entrance
 S = setup(1280, 720, 48, '#6a5a9a', .05); S.view_settings.exposure = 1.35
 
 # ───────── preview from the entrance
@@ -705,13 +706,17 @@ for grp in GR:
         ck = np.load(CK); LM[grp] = ck['map']; PV[grp] = ck['probes']
         for n in built:
             if n != 'shell': VL[n][grp] = ck['v_'+n]
-        print(grp, 'from disk', flush=True); continue
+        print(grp, 'from disk', flush=True)
+        if grp not in os.environ.get('REMAP', '').split(','): continue                      # REMAP=base: only the walls, floor and ceiling of that group again
+        ONLYMAP = True
+    else: ONLYMAP = False
     for k, L in LG.items():
         for l in L: l.hide_render = k != grp
     S.world.node_tree.nodes['Background'].inputs[1].default_value = .05 if grp == 'base' else 0
     t0 = time.time(); S.cycles.samples = 24 if fast else (96 if grp == 'base' else 64); S.render.bake.target = 'IMAGE_TEXTURES'; sel(px); px.hide_render = False
     for n, o in built.items(): o.hide_render = n == 'shell' or not isrest(n)
     bpy.ops.object.bake(type='DIFFUSE'); a = np.empty(IW*IH*4, 'f'); im.pixels.foreach_get(a); LM[grp] = a.reshape(IH, IW, 4)[..., :3].copy(); print(grp, 'map', round(time.time()-t0), flush=True)
+    if ONLYMAP: np.savez(CK, map=LM[grp], probes=PV[grp], **{'v_'+n: VL[n][grp].astype('f4') for n in built if n != 'shell'}); continue
     S.render.bake.target = 'VERTEX_COLORS'; VS = 16 if fast else (96 if grp == 'base' else 48)
     probes.hide_render = False; PV[grp] = bake_verts(probes, VS*2); probes.hide_render = True
     for n, o in built.items():
