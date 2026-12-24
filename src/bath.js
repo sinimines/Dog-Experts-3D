@@ -109,6 +109,8 @@ export class Bath {
     this.vm.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(M).multiply(c.matrixWorldInverse); const sh = this.z.shell, m0 = sh.material; sh.material = this.z.plain; this.you.visible = this.inside(); const bg = scene.background; R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); R.setRenderTarget(null); sh.material = m0; this.you.visible = false; scene.background = bg; this.glass.visible = true;
   }
 
+  /* the door opens for people who fetch water (walk.js) and never closes on them */
+  comes() { const { P } = this.C; for (const n of ['Ashlyn', 'Teresa']) { const p = P[n], r = p.root.position, dx = r.x + 135, dy = Math.abs(r.y + 240); if (!p.root.visible || !p.root.parent || dy > 40) continue; if (dx < 14 && dx > -32 && dy < 17) return true; if (Math.abs(dx) < 46 && p.trail && p.trail.some(q => q[0] < -138 && q[1] < -226 !== dx < -3)) return true; } return false; }
   toys() {
     const { C, z } = this, { hit, st, sfx, FX } = C, note = (t, x, y, h, d) => this.note(t, x, y, h, d), next = pick2;
     /* the rubber dachshund */
@@ -162,7 +164,7 @@ export class Bath {
   tick(dt, force) {
     const { C, z } = this, { st, me } = C, T = C.T(), E = k => 1 - Math.exp(-dt * k), ins = this.inside(), o = this.on, M = MOODS[st.bmood];
     /* the door: never shuts on anybody */
-    const between = !me.up && me.x > -150 && me.x < -124 && me.y > DY0 - 4 && me.y < DY1 + 4, to = st.bdoor || (between && this.k > .05) ? 1 : 0; this.k = cl(this.k + (to ? 1.9 : -2.1) * dt); this.leaf.rotation.z = -ez(this.k) * 1.466; this.side.off = this.k < .5; { const a = me.x + 137.7, b = me.y - DY1 + .4, d = Math.hypot(a, b); if (!me.up && me.x < -134 && a < 0 && b < 0 && d < 27 && this.k > .01 && this.k < .97) { const q = Math.min(27 - d, 110 * dt) / d; me.x += a * q; me.y += b * q; } } this.gate.off = this.k > .72 || (this.k > .05 && between); this.outer.material = this.k > .35 ? z.lit : LITMAT; this.plate.material.color.setScalar(this.k > .35 ? .55 : .5);
+    const between = !me.up && me.x > -150 && me.x < -124 && me.y > DY0 - 4 && me.y < DY1 + 4, to = st.bdoor || (between && this.k > .05) || this.comes() ? 1 : 0; this.k = cl(this.k + (to ? 1.9 : -2.1) * dt); this.leaf.rotation.z = -ez(this.k) * 1.466; this.side.off = this.k < .5; { const a = me.x + 137.7, b = me.y - DY1 + .4, d = Math.hypot(a, b); if (!me.up && me.x < -134 && a < 0 && b < 0 && d < 27 && this.k > .01 && this.k < .97) { const q = Math.min(27 - d, 110 * dt) / d; me.x += a * q; me.y += b * q; } } this.gate.off = this.k > .72 || (this.k > .05 && between); this.outer.material = this.k > .35 ? z.lit : LITMAT; this.plate.material.color.setScalar(this.k > .35 ? .55 : .5);
     const pw = st.power ?? 1, see = ins || (this.k > .01 && me.y < 400 && me.x > -137) || force; z.g.visible = see; st.only = ins && this.k < .01; room(ins ? 1 : 0, ins ? mix(1, .35, this.k) : 0);
     if (ins && !this.was) { this.was = 1; if (!this.first) { this.first = 1; C.after(.8, () => C.toast('Ванна. Бордова мрія 🛁')); } this.knockT = T + 38 + Math.random() * 30; } if (!ins) this.was = 0;
     /* sometimes somebody is waiting outside */
