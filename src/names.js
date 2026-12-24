@@ -1,3 +1,3 @@
-/* What the dogs are called on the screen. Olya's dog has no name yet: put it here, in all the cases, and it changes everywhere. */
+/* What the dogs are called on the screen. Olya's dog is Бейліс, a girl, so her name stays the same in all the cases; Песо is what Olya also calls her. */
 export const ARNI = 'Арні';
-export const DOG = { nom: 'Собака Олі', name: 'собака Олі', gen: 'собаки Олі', acc: 'собаку Олі', dat: 'собаці Олі', sack: 'СОБАКА ОЛІ' };
+export const DOG = { nom: 'Бейліс', name: 'Бейліс', gen: 'Бейліс', acc: 'Бейліс', dat: 'Бейліс', sack: 'БЕЙЛІС', nick: 'Песо' };

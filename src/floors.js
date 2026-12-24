@@ -20,7 +20,7 @@ export class Floors {
   away(p) { const r = p.root.position; return r.y > 400 || (r.y < -286 && r.x > 200); }
   clamp(x, y, R) { const l = this.lift.clamp(x, y, R); if (l) return l; if (this.C.me.y < 400) return null; const z = this.zone(floorOf(this.C.me.x, this.C.me.y)); return [Math.max(z.x0 + R, Math.min(z.x1 - R, x)), Math.max(z.y0 + R, Math.min(z.y1 - R, y))]; }
   pose(a, dt) { return a.dest === 'work' ? this.up.pose(a, dt) : a.dest === 'gym' ? this.down.pose(a, dt) : a.dest === 'coffee' ? this.up.coffee.pose(a, dt) : false; }
-  came(f) { if (f < -1) return; const { C } = this, z = this['been' + f]; this['been' + f] = 1; if (z) return; C.after(1.1, () => C.toast(f > 0 ? 'Бібліотека і коворкінг 📚 Клич команду: G → «Працювати»' : f < 0 ? 'Спортзал 💪 Клич команду: G → «У спортзал»' : 'Знову вдома 🏠')); }
+  came(f) { const { C } = this, z = this['been' + f]; this['been' + f] = 1; if (z) return; C.after(1.1, () => C.toast(f > 0 ? 'Бібліотека і коворкінг 📚 Клич команду: G → «Працювати»' : f < 0 ? 'Спортзал 💪 Клич команду: G → «У спортзал»' : 'Знову вдома 🏠')); }
   tick(dt) { this.up.tick(dt); this.down.tick(dt); }
   /* light of one floor: colour and strength of its six baked groups */
   light(z, k) { const T = this.C.T(), t = this.tmp || (this.tmp = new THREE.Color()), pw = this.C.st.power, M = z.moods[z.mood]; GROUPS.forEach((n, i) => { const [c, a] = M[i + 1], on = z.off[n] ? 0 : a * pw; if (c === 'rgb') t.setHSL((T * .09 + i * .13) % 1, .95, .55); else t.set(c); z.level[n].lerp(t.multiplyScalar(on), k); }); if (pw < 1) z.level.base.r += .02 * (1 - pw); }
