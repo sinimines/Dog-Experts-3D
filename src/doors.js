@@ -26,7 +26,7 @@ export class Doors {
     this.C = C; const { N, scene, hit, sfx, say, solidBox, st, note, P } = C; N.door.material = LITMAT;                                   // the leaf swings from one light into the other: lit where it is
     this.front = new Door(C, N.fdoor, [-17, -286.4], 0, 1.62, (x, y) => x > -20 && x < 20 && y > -304 && y < -279); this.kit = new Door(C, N.door, [-131.4, -97], -PI / 2, 1.45, (x, y) => x > -146 && x < -125 && y > -135 && y < -93); this.kit.k = this.kit.want = this.kit.both = 1; this.kit.shut = solidBox(-139, -128, KIT.dy0, KIT.dy1); this.kit.shut.off = true; this.kit.shut.dyn = 1;
     /* walls round the kitchen */
-    for (const b of [[-138, -127, -300, -251], [-138, -127, -229, KIT.dy0], [-138, -127, KIT.dy1, 20], [-420, -138, KIT.y1, 60], [-420, -138, -228, KIT.y0], [-420, KIT.x0, -320, 60]]) solidBox(...b);
+    for (const b of [[-138, -127, -296, -251], [-138, -127, -229, KIT.dy0], [-138, -127, KIT.dy1, 20], [-420, -138, KIT.y1, 60], [-420, -138, -228, KIT.y0], [-420, KIT.x0, -320, 60]]) solidBox(...b);
     const flip = () => { const d = this.kit; d.want = d.want ? 0 : 1; if (!d.want) d.until = 0; sfx.click(); };
     hit({ box: [-137, -128, -131, -97, 0, 58], name: 'Двері на кухню', reach: 110, when: () => this.kit.k < .5, e: ['відчинити', flip] }); hit({ box: () => this.kit.sign > 0 ? [-131, -98, -105, -93, 0, 58] : [-165, -132, -105, -93, 0, 58], name: 'Двері на кухню', when: () => this.kit.k > .5, e: ['зачинити', flip] });
     /* «who is there?»: a snowman or a courier on the doorstep */
