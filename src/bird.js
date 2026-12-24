@@ -22,7 +22,7 @@ export class Bird {
     hit({ when: () => this.s === 'perch', box: [PERCH.x - 3.5, PERCH.x + 3.5, PERCH.y - 3, PERCH.y + 3, PERCH.z - .5, PERCH.z + 6], name: 'Снігур', reach: 110, e: ['посвистіти', () => { this.sing(true); this.stay = Math.min(LONGEST, this.stay + 3); }] });
   }
   /* what the pot's second action does; while he is out it only calls him */
-  call() { if (this.s) { if (this.s === 'perch') this.sing(true); return; } this.curtain(); this.set('rustle'); this.rustle(); }
+  call() { if (this.C.claws.on || this.C.claws.sewing) return this.C.toast(this.C.claws.on ? 'Тихо! Кіт полює на штору 🙀' : 'Спершу дошиємо штору 🪡'); if (this.s) { if (this.s === 'perch') this.sing(true); return; } this.curtain(); this.set('rustle'); this.rustle(); }
   /* he never flies through a closed curtain: it opens first (the cat does the same) */
   curtain() { const { st, sfx } = this.C; if (st.curt) { st.curt = 0; sfx.swoosh(); } return st.curtK < .08; }
   set(s) { this.s = s; this.t = 0; this.n = 0; }

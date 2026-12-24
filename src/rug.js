@@ -60,9 +60,9 @@ export class Rug {
   shoot(p) {
     const { C } = this, { R, P } = C, q = P[p.who], root = q.root, par = root.parent; if (!this.ps) { this.ps = new THREE.Scene(); this.pc = new THREE.PerspectiveCamera(24, 1, 1, 200); this.pc.up.set(0, 0, 1); }
     const pos = root.position.clone(), rz = root.rotation.z, vis = root.visible, L = [LIGHT.base.value, GLOWS.uBase2.value], was = L.map(c => c.clone()), h = V(), beast = !!q.S; this.ps.background = new THREE.Color(beast ? '#8fc4de' : '#f2988c'); this.ps.environment = C.scene.environment; this.ps.environmentIntensity = .8; L.forEach(c => c.setRGB(1, 1, 1));
-    this.ps.add(root); root.visible = true; root.position.set(-10, -200, 6); let state, eo, ec; if (beast) { state = q.state; q.set(p.who === 'cat' ? 'watch' : 'sit'); root.rotation.z = -PI / 2 + (p.who === 'cat' ? 1 : .35); hairLod(q.S[q.state].hair, 0); } else { root.rotation.z = .3; eo = q.eO.visible; ec = q.eC.visible; q.eO.visible = true; q.eC.visible = false; }
+    this.ps.add(root); root.visible = true; root.position.set(-10, -200, 6); let state, eo, ec; if (beast) { state = q.state; q.set(p.who === 'cat' ? 'watch' : 'sit', true); root.rotation.z = -PI / 2 + (p.who === 'cat' ? 1 : .35); hairLod(q.S[q.state].hair, 0); } else { root.rotation.z = .3; eo = q.eO.visible; ec = q.eC.visible; q.eO.visible = true; q.eC.visible = false; }
     this.ps.updateMatrixWorld(true); q.headPos(h); const d = beast ? { gsd: 54, cat: 46, pup: 48 }[p.who] : 47; this.pc.position.set(h.x + 1, h.y - d, h.z + (p.who === 'cat' ? 9 : 3)); this.pc.lookAt(h.x + (p.who === 'cat' ? -4 : 0), h.y, h.z - (p.who === 'cat' ? 2.5 : beast ? 1.5 : 1.2)); const t = R.getRenderTarget(); R.setRenderTarget(p.rt); R.clear(); R.render(this.ps, this.pc); R.setRenderTarget(t);
-    this.ps.remove(root); if (beast) q.set(state); else { q.eO.visible = eo; q.eC.visible = ec; } L.forEach((c, i) => c.copy(was[i])); root.position.copy(pos); root.rotation.z = rz; root.visible = vis; if (par) par.add(root); root.updateMatrixWorld(true);
+    this.ps.remove(root); if (beast) q.set(state, true); else { q.eO.visible = eo; q.eC.visible = ec; } L.forEach((c, i) => c.copy(was[i])); root.position.copy(pos); root.rotation.z = rz; root.visible = vis; if (par) par.add(root); root.updateMatrixWorld(true);
   }
   tick(dt) {
     const { C } = this, { me } = C; if (!this.want && !this.k) return;
