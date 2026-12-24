@@ -1,13 +1,14 @@
 /* The rug in the middle of the room: its left edge rolls up, and photos of the team lie underneath. A photo can be picked up and put back.
    The rug itself comes from Blender in one piece; here its edge is cut finer once, and then really rolls like a carpet, vertex by vertex. */
 import * as THREE from 'three';
+import { ARNI, DOG } from './names.js';
 import { make, fabric, LIGHT, GLOWS, hairLod } from './mesh.js';
 import { canvasTex } from './fx.js';
 import { circles } from './crowd.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ez = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
 const CX = 0, CY = -114, RX = 64, RY = 38, EDGE = -67, FOLD = -21, MID = .35, STEP = 2.4 / (2 * PI), CORE = 1.5, THIN = .7;   // the ellipse of the rug, how far it rolls, the middle of its thickness, how fast the spiral closes, the hole in the roll, how much the wool is pressed
 const W = 8.4, H = 10;
-const PHOTOS = [['Ashlyn', 'Ешлін', 'Dog Expert', -55, -108, .15], ['Teresa', 'Оля', 'Dog Expert', -54.5, -120.6, -.12], ['Ave', 'Соня', 'Dog Expert', -44.6, -102, -.1], ['Lisa', 'Ліза', 'Dog Expert', -44, -114, .14], ['Daimon', 'Даймон', 'Dog Expert', -44.8, -126.3, .08], ['gsd', 'Вівчарка Ешлін', 'найкраща пані', -34.2, -102.4, .12], ['cat', 'Рудий кіт', 'мешканець підвіконня', -33.8, -114.4, -.14], ['pup', 'Цуценя Олі', 'чемпіон із бігу', -34.4, -126.6, .1]];
+const PHOTOS = [['Ashlyn', 'Ешлін', 'Dog Expert', -55, -108, .15], ['Teresa', 'Оля', 'Dog Expert', -54.5, -120.6, -.12], ['Ave', 'Соня', 'Dog Expert', -44.6, -102, -.1], ['Lisa', 'Ліза', 'Dog Expert', -44, -114, .14], ['Daimon', 'Даймон', 'Dog Expert', -44.8, -126.3, .08], ['gsd', ARNI, 'найкращий хлопець Ешлін', -34.2, -102.4, .12], ['cat', 'Рудий кіт', 'мешканець підвіконня', -33.8, -114.4, -.14], ['pup', DOG.nom, 'чемпіонка з бігу', -34.4, -126.6, .1]];
 /* where nobody walks while the edge is rolled up: the photos and the roll (guests.js puts it on the map of taken places every frame) */
 export const TAKEN = [[-49, CY, 18], [-41, -99, 14], [-41, -129, 14], ...[-31, -20.5, -10, 0, 10, 20.5, 31].map(d => [-23, CY + d, 7.5])];
 export class Rug {
@@ -32,7 +33,7 @@ export class Rug {
   drop() { const p = this.held; if (!p) return; p.up = 0; this.held = null; this.C.sfx.pop(); }
   toggle() {
     const { C } = this, { P } = C; if (!this.want && C.pillow.on) return; this.want ^= 1; this.drop(); this.leaving.clear(); if (!this.want) return; if (!this.k) for (const k in P) if (this.on(k)) this.leaving.add(k); if (!this.cut) this.prepare(); if (!this.shots) { this.shots = 1; this.todo = [...this.photos]; }
-    for (const k in P) if (P[k].trail && P[k].trail.length) P[k].replan = true; if (P.Teresa.s === 'chase' && !C.guests.free('Teresa')) C.say('Teresa', 'Ой, під килимом щось є! Відбігаємо! 🏃‍♀️');
+    for (const k in P) if (P[k].trail && P[k].trail.length) P[k].replan = true; if (['chase', 'caught'].includes(P.Teresa.s) && !C.guests.free('Teresa')) C.say('Teresa', 'Ой, під килимом щось є! Відбігаємо! 🏃‍♀️');
   }
   /* does this one stand on the edge? */
   on(k) { const p = this.C.P[k], r = p.root.position; return p.root.visible && !!p.root.parent && !(p.S && r.z > 9) && circles(k, p).some(([x, y, q]) => x - q < FOLD + 8 && x + q > EDGE && Math.abs(y - CY) < RY + q); }
@@ -60,7 +61,7 @@ export class Rug {
     const { C } = this, { R, P } = C, q = P[p.who], root = q.root, par = root.parent; if (!this.ps) { this.ps = new THREE.Scene(); this.pc = new THREE.PerspectiveCamera(24, 1, 1, 200); this.pc.up.set(0, 0, 1); }
     const pos = root.position.clone(), rz = root.rotation.z, vis = root.visible, L = [LIGHT.base.value, GLOWS.uBase2.value], was = L.map(c => c.clone()), h = V(), beast = !!q.S; this.ps.background = new THREE.Color(beast ? '#8fc4de' : '#f2988c'); this.ps.environment = C.scene.environment; this.ps.environmentIntensity = .8; L.forEach(c => c.setRGB(1, 1, 1));
     this.ps.add(root); root.visible = true; root.position.set(-10, -200, 6); let state, eo, ec; if (beast) { state = q.state; q.set(p.who === 'cat' ? 'watch' : 'sit'); root.rotation.z = -PI / 2 + (p.who === 'cat' ? 1 : .35); hairLod(q.S[q.state].hair, 0); } else { root.rotation.z = .3; eo = q.eO.visible; ec = q.eC.visible; q.eO.visible = true; q.eC.visible = false; }
-    this.ps.updateMatrixWorld(true); q.headPos(h); const d = beast ? { gsd: 54, cat: 46, pup: 36 }[p.who] : 47; this.pc.position.set(h.x + 1, h.y - d, h.z + (p.who === 'cat' ? 9 : 3)); this.pc.lookAt(h.x + (p.who === 'cat' ? -4 : 0), h.y, h.z - (p.who === 'cat' ? 2.5 : beast ? 1.5 : 1.2)); const t = R.getRenderTarget(); R.setRenderTarget(p.rt); R.clear(); R.render(this.ps, this.pc); R.setRenderTarget(t);
+    this.ps.updateMatrixWorld(true); q.headPos(h); const d = beast ? { gsd: 54, cat: 46, pup: 48 }[p.who] : 47; this.pc.position.set(h.x + 1, h.y - d, h.z + (p.who === 'cat' ? 9 : 3)); this.pc.lookAt(h.x + (p.who === 'cat' ? -4 : 0), h.y, h.z - (p.who === 'cat' ? 2.5 : beast ? 1.5 : 1.2)); const t = R.getRenderTarget(); R.setRenderTarget(p.rt); R.clear(); R.render(this.ps, this.pc); R.setRenderTarget(t);
     this.ps.remove(root); if (beast) q.set(state); else { q.eO.visible = eo; q.eC.visible = ec; } L.forEach((c, i) => c.copy(was[i])); root.position.copy(pos); root.rotation.z = rz; root.visible = vis; if (par) par.add(root); root.updateMatrixWorld(true);
   }
   tick(dt) {
