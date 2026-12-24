@@ -122,8 +122,15 @@ const TRACKS=[
 const VOL=.85,ELS={};
 function fadeOut(el){const v0=el.volume,t=performance.now(),iv=setInterval(()=>{const k=(performance.now()-t)/250;if(k>=1){clearInterval(iv);el.pause();el.volume=VOL}else el.volume=v0*(1-k)},16)}
 function musicStop(){if(AU.el){fadeOut(AU.el);AU.el=null}AU.tr=-1;ST.music=-1;ST.lastN=null}
+/* a track that does not start as a stream is fetched whole and played from memory; if that fails too, the reason is shown over the buttons */
+const WHOLE={};
+async function sing(i,el){const mine=()=>AU.el===el&&run;
+  try{await el.play();return}catch(e){if(!mine()||e.name==='AbortError')return;console.warn('track',TRACKS[i].file,e.name,e.message)}
+  try{if(!WHOLE[i]){const r=await fetch(TRACKS[i].file);if(!r.ok)throw new Error('HTTP '+r.status);WHOLE[i]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'audio/mpeg'}))}
+    if(!mine())return;el.src=WHOLE[i];el.volume=VOL;await el.play()}
+  catch(e){if(!mine()||e.name==='AbortError')return;console.warn('track',TRACKS[i].file,e.name,e.message);musicStop();say('не грає: '+(e.message||e.name).slice(0,28))}}
 function musicPlay(i){audioInit();if(!AU.on&&!AU.muted)setSound(true);if(ST.music===i)return;musicStop();sClick();
-  const tr=TRACKS[i],el=ELS[i]||(ELS[i]=new Audio(tr.file));el.loop=true;el.volume=VOL;el.muted=!AU.on;el.currentTime=0;el.play().catch(()=>{});
+  const tr=TRACKS[i],el=ELS[i]||(ELS[i]=new Audio(tr.file));el.loop=true;el.volume=VOL;el.muted=!AU.on;el.currentTime=0;sing(i,el);
   AU.el=el;AU.tr=i;ST.music=i;ST.lastN=null;say(tr.title)}
 // the beat clock the whips follow: the track's own beat when one plays, otherwise a quiet 90 bpm of our own
 function beatClock(){const tr=ST.music>=0?TRACKS[ST.music]:null;
@@ -288,7 +295,7 @@ function frame(now){if(!run)return;const dt=Math.min(.05,(now-last)/1000);last=n
 /* ---------- input ---------- */
 const BT={i:-1,t:0,id:0};
 function hitAt(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
-  for(let i=0;i<4;i++){const b=BTN[i];if(Math.abs(x-b.x)<5&&Math.abs(y-b.y)<6)return{k:'btn',i}}
+  for(let i=0;i<4;i++){const b=BTN[i];if(Math.abs(x-b.x)<4.8&&y>b.y-7&&y<b.y+14)return{k:'btn',i}}
   for(const p of ST.P)if(p.vis&&Math.abs(x-p.x)<12&&y<p.y+3&&y>p.y-54)return{k:'person',p};
   const G=cageGeo();if(x>G.x0-2&&x<G.x1+6&&y>G.top-8&&y<G.fy+3)return{k:'dog'};
   return null}
