@@ -1,7 +1,7 @@
 /* Nobody steps on anybody. Everyone takes up real circles on the floor; a step that would bring two circles into each other is simply not made.
    A walker looks half a second ahead, goes round the others, waits, finds another way, or steps aside and lets the other one pass. */
 import { room, clear, pocket, route, BODY, ground, KIT } from './nav.js';
-const PI = Math.PI, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHAPE = { gsd: { sit: [[10, 6], [2, 7.5], [-5, 6]], paw: [[10, 7], [2, 7.5], [-5, 6]], roll: [[7, 8], [-6, 8]], run: [[13, 6], [3, 6.5], [-8, 6.5]] }, pup: { sit: [[9, 5.6], [2, 7], [-4.6, 5.6]], paw: [[9, 6.4], [2, 7], [-4.6, 5.6]], run: [[12, 5.6], [3, 6], [-7.4, 6]] }, cat: { _: [[0, 7]] } };
+const PI = Math.PI, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHAPE = { gsd: { sit: [[10, 6], [2, 7.5], [-6.2, 6]], paw: [[10, 7], [2, 7.5], [-5, 6]], roll: [[7, 8], [-6, 8]], run: [[13, 6], [3, 6.5], [-8, 6.5]] }, pup: { sit: [[9, 5.6], [2, 7], [-6.4, 5.8]], paw: [[9, 6.4], [2, 7], [-4.6, 5.6]], run: [[12, 5.6], [3, 6], [-7.4, 6]] }, cat: { _: [[0, 7]] } };
 /* things that move and are not in the map: pulled out chairs = [x, y, r, whose]; whose = a name, or a set of names */
 export const extra = []; const own = (who, p) => who === p.key || (who instanceof Set && who.has(p.key));
 let P = {}, me = null, now = () => 0; export function crowd(people, player, time) { P = people; me = player; now = time; }
