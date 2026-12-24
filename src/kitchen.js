@@ -8,6 +8,7 @@ import { moving } from './render.js';
 import { SND } from './audio.js';
 import { model } from './models.js';
 import { Meal } from './meal.js';
+import { Sink } from './sink.js';
 import { TEA, EAT, TEAS } from './guests.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, S2 = [-1, 1], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, pick = a => a[Math.floor(Math.random() * a.length)], back = u => { u = cl(u); return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; };
 export const CT = 15.4, WALLY = -46;
@@ -50,7 +51,7 @@ export class Kitchen {
   light(k) { const T = this.T(), { st } = this.C, tmp = this.tmp || (this.tmp = new THREE.Color()); GROUPS.forEach((n, i) => { const [c, a] = this.level3(i); let s = this.off[n] ? 0 : a * (st.kfull ? [1.25, 1.2, 1.1, 1.1, .8, 1][i] : 1); if (n === 'tree') s *= .93 + .07 * Math.sin(T * 7.3) * Math.sin(T * 3.1); this.level[n].lerp(tmp.set(c).multiplyScalar(s), k); KLIGHT[n].value.copy(this.level[n]); }); }
   /* the lamps themselves glow as much as they light; p = is there electricity, c = are the candles burning */
   shine(p, c) {
-    if (!this.tmp) return; { const l = this.level, a = this.C.doors.kit.k * .5; GLOWS.uNC.value[this.spill].copy(l.lamp).add(l.neon).add(l.pend).multiplyScalar(a * .5 * p); }
+    if (!this.tmp) return; if (this.sink) this.sink.shine(); { const l = this.level, a = this.C.doors.kit.k * .5; GLOWS.uNC.value[this.spill].copy(l.lamp).add(l.neon).add(l.pend).multiplyScalar(a * .5 * p); }
     const T = this.T(), K = this.tmp, L = n => this.level[n], W = this.W || (this.W = new THREE.Color('#fff')), show = (m, l, a, b, top = 9) => { m.color.copy(l).lerp(W, .12).multiplyScalar(a * p); const c = m.color, q = Math.max(c.r, c.g, c.b); if (q > top) c.multiplyScalar(top / q); c.add(K.setScalar(b)); };
     /* white glass and paper that are not lit still catch the light of the room */
     const A = (this.amb || (this.amb = new THREE.Color())).setRGB(0, 0, 0); for (const [n, k] of [['base', .5], ['tree', .06], ['lamp', .1], ['pend', .08]]) A.add(W.copy(KLIGHT[n].value).multiplyScalar(k)); W.set('#fff');
@@ -103,8 +104,7 @@ export class Kitchen {
     /* cookies: they appear when the oven rings */
     this.make(q => q.lathe(0, 0, [[2.4, 0], [4.4, .7], [4.2, .8], [2.2, .3]], mat('#8fa88c', .25), 34), -272.4, -53, CT); this.cook = [[0, 0, .6], [2.3, .4, .7], [-2.2, .7, .7], [.6, 2.3, .7], [-.4, -2.2, .7], [1, .6, 1.5], [-.9, -.3, 1.5]].map(([x, y, z], i) => { const o = this.make(q => { q.lathe(0, 0, [[1.1, 0], [1.4, .3], [1.2, .65], [.4, .8]], mat('#c98f4e', .8, { kind: 'noise', scale: 4, c2: '#a86c34' }), 18); for (let k = 0; k < 4; k++) q.ball(Math.cos(k * 1.7 + i) * .7, Math.sin(k * 1.7 + i) * .7, .7, .2, mat('#3a2012', .5), 6); }, -272.4 + x, -53 + y, CT + z); return o; }); this.cookies = 7;
     this.oven = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 4.4), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.oven.rotation.x = PI / 2; this.oven.position.set(-251, -61.66, 6.2); this.put(this.oven); this.ot = 0;
-    /* water in the sink */
-    this.water = new THREE.Mesh(new THREE.CylinderGeometry(.34, .26, 1, 10).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#cfe6f2', transparent: true, opacity: .5, depthWrite: false })); this.water.position.set(-290, -53, CT + 1.2); this.water.scale.z = 13; this.water.visible = false; this.put(this.water);
+    this.sink = new Sink(C, this);
     /* a little wooden radio */
     this.make(q => { q.box(-4.4, 4.4, -2.2, 2.2, 0, 5.4, mat('#9a6a40', .4, { kind: 'woodx', scale: 8 }), .8); const f = q.sub(0, 2.2, 2.7, { rx: -PI / 2 }); f.cyl(-1.8, 0, 0, .25, 1.9, mat('#e9dcc4', .8), 1.9, 28); for (let i = 0; i < 5; i++) f.box(-3.3, -.3, -1.1 + i * .55, -.95 + i * .55, .2, .34, mat('#7a5a3a', .7), .04); f.cyl(2.4, .9, 0, .5, .75, mat('#dcb468', .3, { metal: .35 }), .7, 18); f.cyl(2.4, -1.1, 0, .5, .45, mat('#2b2622', .4), .4, 14); }, -193, -215.4, 15);
   }
@@ -133,7 +133,7 @@ export class Kitchen {
     hit({ box: [-171, -150, -67, -46, 0, 46], name: 'Холодильник', e: () => [this.open ? 'зачинити' : 'відчинити', () => { this.open ^= 1; this.oT = this.T() + 9; this.open ? sfx.pop() : sfx.thud(); }], f: () => this.open ? ['що смачненького?', () => { this.oT = this.T() + 6; sfx.pop(); this.say('fr', -160, -62, 50)(snack()); }] : ['роздивитися магнітики', () => { sfx.click(); this.say('fr', -160, -66, 46)(magnet()); }] }); const snack = nxt(['Торт! Напис: «НЕ ЧІПАТИ. Ешлін» 🎂', 'Йогурт Олі. Підписаний тричі 😅', 'Банка огірків. Бабуся передала 🥒', 'Мандаринки про запас 🍊', 'Сир. Дірок більше, ніж сиру 🧀']), magnet = nxt(['Список: молоко, корм, терпіння 📝', 'Магнітик з Одеси ⚓', '«Хто останній, той миє» 🧽']);
     hit({ box: [-261, -241, -63, -58, 1, 13], name: 'Духовка', e: () => this.ot ? ['печеться…', () => { }] : ['спекти печиво', () => { this.ot = this.T(); sfx.click(); sfx.whoosh(); this.say('ov', -251, -64, 20)('Шість секунд терпіння… 🍪'); this.run(6, u => { const k = Math.min(1, u * 5) * (1 - cl((u - .94) * 16)); this.oven.material.color.setRGB(1.25 * k, .5 * k, .12 * k); }, () => { this.ot = 0; this.oven.material.color.set('#000'); sfx.chime(); this.cookies = 7; this.cook.forEach((o, i) => { o.visible = true; this.run(.3 + i * .06, u => o.scale.setScalar(Math.max(.01, back(u)))); }); this.say('ov', -272, -54, 26)('Дзинь! Печиво готове 🍪'); }); }] });
     hit({ box: [-277, -268, -58, -48, CT, CT + 4], name: 'Печиво', e: () => this.cookies ? ['взяти печиво', () => { this.cook[--this.cookies].visible = false; sfx.crunch(); this.say('ck', -272, -54, 24)(this.cookies ? pick(['Хрум! 🍪', 'Ще тепле! 😋', 'Останнє. Чесно 🙃']) : 'Усе з’їли! Час пекти ще 👩‍🍳'); }] : ['порожньо. Спекти в духовці', () => sfx.click()] });
-    hit({ box: [-298, -282, -61, -47, CT - 2, CT + 12], name: 'Мийка', e: () => [this.water.visible ? 'закрутити кран' : 'помити руки', () => { this.water.visible = !this.water.visible; this.wT = this.T() + 6; sfx.click(); if (this.water.visible) { sfx.pour(); this.say('sk', -290, -54, 30)('Чисті руки, смачний борщ 🧼'); } }] });
+    hit({ box: [-298, -282, -61, -47, CT - 2, CT + 12], name: 'Мийка', e: () => [this.sink.on ? 'закрутити кран' : 'помити руки', () => this.sink.turn()] });
     /* small things */
     hit({ box: [-236, -220, -58, -49, CT, CT + 4], name: 'Дошка', e: ['нарізати буряк', () => { this.run(1.3, u => { this.knife.position.z = CT + .9 + Math.abs(Math.sin(u * PI * 5)) * 2; this.knife.position.x = -226.4 + u * 2; this.knife.rotation.z = 0; }, () => { this.knife.position.set(-224.8, -55, CT + .9); this.knife.rotation.z = .5; }); for (let i = 0; i < 5; i++) C.after(i * .26 + .1, () => sfx.tap()); this.say('bo', -228, -54, 25)(pick(['Чик-чик-чик! Руки рожеві 💗', 'Буряк підкорився 🔪', 'Соломкою, як вчила бабуся 👵'])); }] });
     let m = 7; hit({ box: [-218, -209, -58, -48, CT, CT + 7], name: 'Мандаринки', e: () => [m ? 'з’їсти одну' : 'досипати', () => { if (m) { this.mand[--m].visible = false; sfx.crunch(); this.say('ma', -213, -53, 27)(pick(['Солодка! 🍊', 'Пахне святом 🎄'])); } else { m = 7; this.mand.forEach(o => { o.visible = true; }); sfx.pop(); } }] });
@@ -156,7 +156,7 @@ export class Kitchen {
   tick(dt) {
     const { C } = this, T = this.T(), { N, FX } = C; this.light(1 - Math.exp(-dt * 4)); for (const f of this.anim) f(); for (const j of this.jobs.slice()) { j.t += dt; const u = cl(j.t / j.d); j.f(u); if (u >= 1) { this.jobs.splice(this.jobs.indexOf(j), 1); if (j.end) j.end(); } }
     if (this.open && T > this.oT) { this.open = 0; C.sfx.thud(); } this.fk += (this.open - this.fk) * (1 - Math.exp(-dt * 6)); N.kfrdoor.rotation.z = -this.fk * 1.75; this.inside.visible = this.fk > .02; this.fl.material.opacity = .34 * this.fk * (C.st.power ?? 1);
-    if (this.water.visible) { this.water.scale.x = this.water.scale.y = 1 + .12 * Math.sin(T * 31); if (T > this.wT) this.water.visible = false; } const w = this.sway > T ? Math.sin((this.sway - T) * 2.4) * .1 * (this.sway - T) / 5 : Math.sin(T * .5) * .004; this.lantern.position.x = -264 + w * 26; this.lh.position.x = this.lantern.position.x;
+    this.sink.tick(dt); const w = this.sway > T ? Math.sin((this.sway - T) * 2.4) * .1 * (this.sway - T) / 5 : Math.sin(T * .5) * .004; this.lantern.position.x = -264 + w * 26; this.lh.position.x = this.lantern.position.x;
     if (this.ready != null && Math.random() < dt * 3) FX.add('puff', V(-189, -56.2, CT + 5), { size: 1.2, a: .2, v: V(0, 0, 4), life: 1.4, grow: 1.4 }); this.meal.tick(dt);
   }
 }
