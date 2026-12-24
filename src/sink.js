@@ -8,7 +8,9 @@ const X = -290, Y = -53.1, TAPY = -53, SPOUT = 23.1, RIM = 15.27, FLOOR = 8, FUL
 const TOP = [7.6, 3.28, 1.3], LOW = [6.9, 2.7, 1.5];                                                            // half width, half depth, radius of the corners: at the rim and at the bottom
 const FILL = 6.5, WAIT = 1.5, DRAIN = 4.2;                                                                      // seconds
 /* the usual live light, but gathered just above the worktop: the room keeps no light inside the cupboard, and there the bowl would be black. The deeper, the darker, like the lining of the suitcase */
-const BOWL = LITMAT.clone(); BOWL.onBeforeCompile = s => { LITMAT.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('probe(vW+wn*4.,', 'probe(vec3(vW.xy,max(vW.z,19.))+wn*4.,').replace('diffuseColor.rgb*=baseC;', `baseC*=mix(.6,1.,smoothstep(${FLOOR}.,${RIM},vW.z));diffuseColor.rgb*=baseC;`); }; BOWL.customProgramCacheKey = () => 'dxbowl';
+// Рядки шейдера з src/mesh.js. Якщо їх там змінять, мийка втратить глибину, тож попереджаємо в консолі.
+const patch = (src, from, to) => { if (!src.includes(from)) console.warn(`Мийка (src/sink.js): у шейдері з src/mesh.js немає рядка «${from}». Онови його в sink.js, інакше раковина виглядатиме не так.`); return src.replace(from, to); };
+const BOWL = LITMAT.clone(); BOWL.onBeforeCompile = s => { LITMAT.onBeforeCompile(s); s.fragmentShader = patch(patch(s.fragmentShader, 'probe(vW+wn*4.,', 'probe(vec3(vW.xy,max(vW.z,19.))+wn*4.,'), 'diffuseColor.rgb*=baseC;', `baseC*=mix(.6,1.,smoothstep(${FLOOR}.,${RIM},vW.z));diffuseColor.rgb*=baseC;`); }; BOWL.customProgramCacheKey = () => 'dxbowl';
 /* a rectangle with round corners, n points */
 const outline = (a, b, r, n = 72) => Array.from({ length: n }, (_, i) => { const q = Math.floor(i / n * 4), u = (i - q * n / 4) / (n / 4 - 1), t = (q + u) * PI / 2, sx = q === 0 || q === 3 ? 1 : -1, sy = q < 2 ? 1 : -1; return [sx * (a - r) + Math.cos(t) * r, sy * (b - r) + Math.sin(t) * r]; });
 const WAVE = `uniform float t,flow,lvl,out_;uniform vec3 uL;varying vec3 w;
