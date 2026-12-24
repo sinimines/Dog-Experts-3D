@@ -2,7 +2,7 @@
    While closed it costs nothing: no timers, no DOM, no counters. */
 const N = 2400, WINDOW = 10000, EVERY = 500, HOLD = 800;
 /* the video card as the browser names it; some browsers hide it */
-function gpuName(R) { try { const gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 90); } catch (e) { return 'невідома'; } }
+export function gpuName(R) { try { const gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 90); } catch (e) { return 'невідома'; } }
 export class Perf {
   /* state() = { mode, level, pic }: chosen quality, how many steps «auto» went down, picture step 0–2 */
   constructor(R, btn, state) {
