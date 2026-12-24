@@ -1,6 +1,6 @@
 /* The things that hang, lie and stand in the wardrobe (wardrobe.js): clothes on hangers, dogs' overalls, leashes, collars, beds, sacks of food.
    Every function draws into a builder `g` of make(). What hangs, hangs from (0, 0, 0) down, with its front towards −y. */
-import { mat, fabric, shade } from './mesh.js';
+import { mat, fabric, shade, make } from './mesh.js';
 const PI = Math.PI;
 export const OAK = () => mat('#a87440', .5, { kind: 'woodx', scale: 7, c2: '#7d5128', bump: .2 }), OAKZ = () => mat('#a87440', .5, { kind: 'woodz', scale: 7, c2: '#7d5128', bump: .2 }), BR = () => mat('#dcaa58', .3, { metal: .35, emit: .06 }), DK = () => mat('#2b2530', .45), WHT = () => mat('#f4ecdf', .5);
 
@@ -29,3 +29,22 @@ export function bed(g, c, c2, r = 11) { const F = fabric(c, 1.6), I = fabric(c2,
 export function sack(g, c, c2, s = 1) { g = g.sub(0, 0, 0, { sc: s }); const F = mat(c, .75, { kind: 'noise', scale: 1.2, c2: shade(c, -.12), bump: .25 }), T = mat(c2, .6); g.se(0, 0, 8.6, 6.6, 3.9, 8.8, F, .42, .5, 30, 18); g.box(-5.6, 5.6, -.9, .9, 16.4, 19.2, F, .5); g.box(-5.7, 5.7, -1.05, 1.05, 16.9, 17.6, T, .2); }
 /* a boxing glove: cuff up, fist down; s = -1 or 1, on which side the thumb is */
 export function glove(g, c, s = 1, k = 1) { g = g.sub(0, 0, 0, { sc: k }); const L = mat(c, .3, { kind: 'leather', scale: 6, c2: shade(c, -.2), bump: .15 }), W = WHT(); g.lathe(0, 0, [[1.7, 0], [1.9, -.5], [1.75, -2.4], [1.9, -3.6]], L, 20); g.lathe(0, 0, [[1.86, -.7], [2, -1], [1.92, -2], [1.8, -2.3]], W, 20); g.se(0, -.2, -5.7, 2.55, 2.4, 2.8, L, .85, .9, 22, 14); g.limb([[s * -1.9, -1, -4], [s * -2.4, -1.9, -5.6], [s * -1.8, -2.3, -7]], [.9, 1.05, .85], L); }
+/* the same clothes on a person: { body, skirt, arm (material of the sleeves), sleeve (how far down the arm it goes), r (how thick) }. The body stands on z = 0 … 10, its front towards −y; own = what the person is made of */
+export function attire({ kind: k, c, c2 }, own) {
+  const wool = k === 'fur', F = wool ? mat(c, .95, { kind: 'noise', scale: 2.6, c2, bump: .9 }) : fabric(c, k === 'knit' ? 2.6 : 1.4), D = fabric(shade(c, -.28), 1.6), T = fabric(c2, 1.8), M = BR(), long = { coat: 5.4, fur: 5.6, dress: 6.4, kimono: 5.2 }[k], S = k === 'scarf';
+  const body = make(b => { b.lathe(0, 0, [[.2, -.2], [3.4, 0], [4.45, .9], [4.4, 3.4], [4.2, 6.2], [3.7, 8.4], [2.4, 9.8], [1.5, 10.2]], S ? own.coat : F, 28, .76); b.cyl(0, 0, 9.4, 12.6, 1.6, own.skin); if (own.neck) b.ball(0, -3.6, 8.5, .42, mat(own.neck, .2, { metal: .8 }), 8);
+    const team = fabric(own.scarf, 2.2), wrap = (m, w = 1.05) => { b.torus(0, 0, 9.8, 2.35, w, m); b.limb([[1.6, -2.4, 9.4], [1.9, -3.8, 7.6], [2, -4.1, S ? 2.6 : 5]], [.8, 1, 1.05], m); };
+    if (k === 'puffer') for (const z of [1.3, 3.4, 5.5, 7.5]) b.sub(0, 0, z).lathe(0, 0, [[z > 7 ? 3.4 : 4.2, -1.05], [z > 7 ? 4.35 : 4.95, -.45], [z > 7 ? 4.25 : 4.95, .45], [z > 7 ? 3.1 : 4.1, 1.05]], F, 28, .78);
+    if (k === 'puffer' || k === 'jacket') { b.tube([[0, -3.5, .3], [0, -3.85, 1.4], [0, -3.9, 5.4], [0, -3.1, 8.3]], .24, M); for (const q of [-1, 1]) b.box(q * 2.5 - .9, q * 2.5 + .9, -3.7, -2.6, 1.4, 3.2, D, .25); }
+    if (k === 'coat') { for (const q of [-1, 1]) b.sub(q * 1.3, -3.2, 6.9, { rz: q * .35, ry: q * .35, rx: -.18 }).box(-.8, .8, -.35, .25, -2, 1.7, D, .2); for (const z of [1, 3.6]) for (const q of [-1, 1]) b.ball(q, -3.45, z, .4, DK(), 8); }
+    if (wool) { for (let j = 0; j < 4; j++) for (let i = 0; i < 14; i++) { const a = (i + j % 2 / 2) / 14 * 2 * PI, r = [4.1, 4.1, 3.9, 3.3][j]; b.se(Math.cos(a) * r, Math.sin(a) * r * .76, 1.2 + j * 2.1, 1.35, 1.15, 1.5, F, 1, 1, 10, 7); } for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * PI; b.ball(Math.cos(a) * 2.5, Math.sin(a) * 2.3, 9.7, 1.25, F, 9); } for (const z of [2.2, 5.6]) b.ball(0, -4.3, z, .5, M, 8); }
+    if (k === 'hoodie') { b.se(0, 2.4, 9.2, 3, 1.7, 1.9, D); b.box(-2.4, 2.4, -3.75, -2.6, 1, 3.6, D, .5); for (const q of [-1, 1]) b.tube([[q * .9, -2.9, 8.4], [q * 1.1, -3.75, 5.6]], .14, WHT()); }
+    if (k === 'knit') for (const z of [2.4, 5.2]) for (let i = 0; i < 22; i++) { const a = i / 22 * 2 * PI; b.ball(4.4 * Math.cos(a), 4.4 * .76 * Math.sin(a), z + (i % 2 ? .4 : -.4), .4, T, 8); }
+    if (k === 'shirt') { b.tube([[0, -3.45, .5], [0, -3.5, 5], [0, -2.9, 8.4]], .14, D); for (const z of [2, 4.4, 6.8]) b.ball(.1, -3.55, z, .3, WHT(), 8); b.se(-2, -3.3, 5.4, 1.1, .4, 1, T, 1, 1, 14, 8); }
+    if (k === 'dress') { b.torus(0, 0, 9.2, 2.6, .3, T); }
+    if (k === 'kimono') for (const q of [-1, 1]) b.limb([[q * 2.1, -1.4, 9.6], [q * 1, -3.2, 7.6], [q * -.7, -3.7, 4.2]], [.55, .6, .55], WHT());
+    if (k === 'dress' || k === 'kimono') b.sub(0, 0, k === 'dress' ? 1.6 : 2.6).lathe(0, 0, [[4.2, k === 'dress' ? -.5 : -1.7], [4.75, k === 'dress' ? -.4 : -1.5], [4.75, k === 'dress' ? .4 : 1.5], [4.2, k === 'dress' ? .5 : 1.7]], T, 28, .77);
+    if (S) { wrap(F, 1.25); for (const z of [7.4, 5.4, 3.6]) b.torus(2, -4, z, 1.02, .2, T, 'z', 14); } else if (!wool && !['dress', 'kimono', 'hoodie'].includes(k)) wrap(team); }).geometry;
+  const skirt = long ? make(b => { b.lathe(0, 0, [[long - .5, -3.5], [long, -3.4], [(long + 4.5) / 2, -1], [4.5, 1], [4, 1.3]], F, 32, .84); if (k === 'dress') { b.sub(0, 0, -3).lathe(0, 0, [[long - .1, -.35], [long + .14, -.25], [long - .1, .35]], T, 32, .84); } if (wool) for (let j = 0; j < 2; j++) for (let i = 0; i < 16; i++) { const a = (i + j / 2) / 16 * 2 * PI, r = 4.9 - j * .5; b.se(Math.cos(a) * r, Math.sin(a) * r * .84, -2.3 + j * 2, 1.35, 1.2, 1.5, F, 1, 1, 10, 7); } if (k === 'coat') b.tube([[0, -3.8, .8], [0, -4.6, -3.3]], .14, D); if (k === 'kimono') b.tube([[.6, -3.8, .8], [1.3, -4.45, -3.3]], .22, WHT()); }).geometry : null;
+  return { body, skirt, arm: S ? own.coat : F, sleeve: k === 'shirt' || k === 'dress' ? .52 : 2, r: { puffer: [1.95, 1.85, 1.55], fur: [2, 2.05, 1.9], kimono: [1.7, 1.9, 2.2], coat: [1.65, 1.55, 1.45] }[k] || [1.6, 1.45, 1.3] };
+}
