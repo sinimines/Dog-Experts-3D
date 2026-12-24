@@ -38,13 +38,16 @@ function unstick(p, x, y) { const T = now(), r = p.root.position; p.stuck = 0; p
   other.aside = { x: spot[0], y: spot[1], until: T + 6, min: T + .5, done: () => !first.trail || !first.trail.length || !first.root.visible || dist2(first, other) > 26 || !(first.trail.some(w => Math.hypot(w[0] - e.x, w[1] - e.y) < 40)) }; }
 const dist2 = (a, b) => Math.hypot(a.root.position.x - b.root.position.x, a.root.position.y - b.root.position.y);
 /* the doorway to the kitchen is as wide as two people, but two do not go through it side by side: one after another, and those who go the other way wait a little way off */
-let through = []; const DY = (KIT.dy0 + KIT.dy1) / 2;
-function waits(p) {
-  const r = p.root.position, d = Math.abs(r.x - KIT.dx); if (d > 40 || Math.abs(r.y - DY) > 62) return false; const T = now(), side = r.x > KIT.dx ? 1 : -1;
-  through = through.filter(e => { const q = e.p.root.position, u = (q.x - KIT.dx) * e.side; return P[e.p.key] === e.p && e.p.trail && e.p.trail.length && u > -19 && u < 44 && (T - e.t < 9 || Math.abs(u) < 13); });
-  if (through.some(e => e.p === p)) return false; if (!p.trail.slice(0, 3).some(q => (q[0] - KIT.dx) * side < 0)) return false;
-  const free = through.every(e => e.side === side && (e.p.root.position.x - KIT.dx) * side < 5), first = Object.values(P).every(q => q === p || !q.gate || T - q.gate[0] > .15 || q.gate[1] > d - .5);
-  if (d < 13 || (free && first)) { p.gate = null; through.push({ p, side, t: T }); return false; } p.gate = [T, d]; return true; }
+const DY = (KIT.dy0 + KIT.dy1) / 2;
+/* narrow doors: c = where the wall is, m = the middle of the opening, ax = 1 when the wall runs along x */
+const GATES = [{ c: KIT.dx, m: DY, far: 62, ax: 0, in: [] }, { c: -291, m: -79, far: 40, ax: 1, in: [] }, { c: -134, m: -240, far: 34, ax: 0, in: [] }];
+function waits(p) { return GATES.some(g => queue(p, g)); }
+function queue(p, g) {
+  const r = p.root.position, A = q => g.ax ? q.y : q.x, d = Math.abs(A(r) - g.c); if (d > 40 || Math.abs((g.ax ? r.x : r.y) - g.m) > g.far) return false; const T = now(), side = A(r) > g.c ? 1 : -1, tow = q => q.tow || 0;                 // tow = the length of the dog on the leash behind
+  g.in = g.in.filter(e => { const q = e.p.root.position, u = (A(q) - g.c) * e.side; return P[e.p.key] === e.p && (e.p.trail && e.p.trail.length || tow(e.p)) && u > -19 - tow(e.p) && u < 44 && (T - e.t < 9 || Math.abs(u) < 13 + tow(e.p)); });
+  if (g.in.some(e => e.p === p)) return false; if (!p.trail.slice(0, 3).some(q => (q[g.ax] - g.c) * side < 0 && Math.abs(q[1 - g.ax] - g.m) < 60)) return false;
+  const free = g.in.every(e => e.side === side && (A(e.p.root.position) - g.c) * side < 5 - tow(e.p)), first = Object.values(P).every(q => q === p || !q.gate || q.gate[2] !== g || T - q.gate[0] > .15 || q.gate[1] > d - .5);
+  if (d < 13 || (free && first)) { p.gate = null; g.in.push({ p, side, t: T }); return false; } p.gate = [T, d, g]; return true; }
 /* walk along p.trail; corners are cut as soon as the way is clear */
 export function follow(p, sp, dt) { const L = p.trail, r = p.root.position; if (!L || !L.length) { p.speed = 0; return true; } if (!p.fixed && !p.aside && waits(p)) { p.speed = 0; p.pace = 8; p.stuck = 0; p.wd = null; return false; } { const t = now(), w = p.wd; if (!w || t - w.t > 3.5) { if (w && t - w.t < 5 && !p.aside && !p.fixed && Math.hypot(w.x - r.x, w.y - r.y) < 9) p.replan = true; p.wd = { t, x: r.x, y: r.y }; } }   /* going to and fro on one spot: look for a new way */ if (p.replan) { p.replan = false; const g = L[L.length - 1]; const w = route(r.x, r.y, g[0], g[1], size(p), still(p)); p.fit = w.fit; L.splice(0, L.length, ...w); } const S = L.length > 1 ? still(p) : null;
   while (!p.aside && !p.fixed && L.length > 1 && (Math.hypot(L[0][0] - r.x, L[0][1] - r.y) < 3 || (Math.hypot(L[0][0] - r.x, L[0][1] - r.y) < 14 && clear(r.x, r.y, L[1][0], L[1][1], Math.min(size(p), p.fit || 99) - .1) && passes(S, r.x, r.y, L[1][0], L[1][1])))) L.shift(); if (go(p, L[0][0], L[0][1], sp, dt)) { L.shift(); if (!L.length) { p.speed = 0; p.trail = null; return true; } } return false; }

@@ -1,9 +1,13 @@
 /* Rooms that were added later (blender/bath_fps.py → bath-data.js). Each one has its own file of baked light, its own lamps, its own air
    and its own reflections, so nothing in the old rooms has to be baked again. Doorways into the old walls: cutHole() in mesh.js. */
 import * as THREE from 'three';
-import { mat, patch, inflate, probeGrid, make, NL, NS } from './mesh.js';
+import { mat, patch, inflate, probeGrid, make, NL, NS, LITMAT, LIMBMAT, FURMAT, SHELLMAT } from './mesh.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), col = () => ({ value: new THREE.Color(0, 0, 0) }), v4 = () => ({ value: Array.from({ length: NL }, () => new THREE.Vector4(0, 0, -999, 1)) });
 export const INSIDE = 5;                                              // the layer of everything that belongs to such a room: with the door shut only this layer is drawn, and mirrors see only it
+/* whoever walks into such a room is lit by its lamps: the four materials of people and animals are swapped for those of the room (z = null: back to the big room) */
+const KIND = new Map([[LITMAT, 'lit'], [LIMBMAT, 'limb'], [FURMAT, 'fur'], [SHELLMAT, 'shell']]), HOUSE = { lit: LITMAT, limb: LIMBMAT, fur: FURMAT, shell: SHELLMAT };
+export function skins(z) { if (!z) return HOUSE; if (!z.skins) { z.skins = { lit: z.lit }; KIND.set(z.lit, 'lit'); for (const k of ['limb', 'fur', 'shell']) { const m = z.skins[k] = z.material(k); if (k === 'shell') m.alphaToCoverage = true; m.envMap = z.lit.envMap; m.envMapIntensity = z.lit.envMapIntensity; KIND.set(m, k); } } return z.skins; }
+export function relight(o, z) { const S = skins(z); o.traverse(q => { if (z) q.layers.enable(INSIDE); else q.layers.disable(INSIDE); const k = KIND.get(q.material); if (k) q.material = S[k]; }); return o; }
 export const LAMPS = ['base', 'lamp', 'neon', 'tree', 'fire', 'pend'];
 export class Zone {
   /* box = [x0, x1, y0, y1, z0, z1], eye = the spot where the picture for the reflections is taken */
