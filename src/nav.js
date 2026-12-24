@@ -3,7 +3,7 @@
 /* the kitchen: inner walls, and the doorway in the wall between it and the main room */
 export const KIT = { x0: -330, x1: -138, y0: -222, y1: -46, dy0: -131, dy1: -97, dx: -134 };
 /* the floors the lift goes to stand far away on the same map, in a second strip of rows (y from 672): f = floor, dx = how far the lift there is shifted from the one at home (dy is always 1000) */
-export const ANNEX = [{ f: 1, x0: 40, x1: 336, y0: 715, y1: 886, h: 90, dx: 0 }, { f: -1, x0: -326, x1: -86, y0: 715, y1: 885, h: 82, dx: -360 }], floorOf = (x, y) => y < 400 ? 0 : x > -10 ? 1 : -1;
+export const ANNEX = [{ f: 1, x0: 40, x1: 336, y0: 715, y1: 886, h: 90, dx: 0 }, { f: -1, x0: -326, x1: -86, y0: 715, y1: 885, h: 82, dx: -360 }], floorOf = (x, y) => y < 400 ? 0 : x > 1000 ? 2 : x > -10 ? 1 : -1;
 const PI = Math.PI, X0 = -342, Y0 = -428, S = 2, W = 340, H1 = (2 - Y0) / S, H = H1 + 110, SKIP = 670, N = W * H, low_ = y => y > 400 ? y - SKIP : Math.min(y, Y0 + H1 * S - .01), FAR = 1e6; let LO = null, HI = null, C = null, G = null, UP = null;
 export const MAP = { X0, Y0, S, W, H, row: low_ };                                                      // the same grid, for jump.js
 const LOWMAX = 9.7, cell = (x, y) => [Math.max(0, Math.min(W - 1, Math.floor((x - X0) / S))), Math.max(0, Math.min(H - 1, Math.floor((low_(y) - Y0) / S)))], id = (x, y) => { const [i, j] = cell(x, y); return j * W + i; }, mid = i => { const j = i / W | 0; return [X0 + (i % W + .5) * S, Y0 + (j + .5) * S + (j < H1 ? 0 : SKIP)]; };

@@ -6,9 +6,10 @@ import { canvasTex, glow } from './fx.js';
 import { moving } from './render.js';
 import { floorOf, ANNEX } from './nav.js';
 import { setPath } from './crowd.js';
+import { OX, OY, LIFT } from './course.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a, b) => Math.max(a, Math.min(b, v));
-export const LX = 256, WALL = -285, STOPS = { 0: { x: LX, w: WALL }, 1: { x: LX, w: WALL + 1000 }, [-1]: { x: LX - 360, w: WALL + 1000 } };
-const NAME = { 0: '1', 1: '2', [-1]: '−1' }, GO = { 0: 'додому 🏠', 1: 'на 2 поверх: бібліотека і коворкінг 📚', [-1]: 'у підвал: спортзал 💪' }, NEXT = { 0: [1, -1], 1: [0, -1], [-1]: [0, 1] };
+export const LX = 256, WALL = -285, STOPS = { 0: { x: LX, w: WALL }, 1: { x: LX, w: WALL + 1000 }, [-1]: { x: LX - 360, w: WALL + 1000 }, 2: { x: OX + LIFT.x, w: OY + LIFT.y } };
+const NAME = { 0: '1', 1: '2', [-1]: '−1', 2: '3' }, GO = { 0: 'додому 🏠', 1: 'на 2 поверх: бібліотека і коворкінг 📚', [-1]: 'у підвал: спортзал 💪', 2: 'на дах: паркур до місяця 🌙' }, NEXT = { 0: [1, -1, 2], 1: [0, -1, 2], [-1]: [0, 1, 2], 2: [0, 1, -1] };
 /* where people wait, from the middle of the door: at the sides, so that the way out stays free. At home the way to the lift is one person wide (between the poker table and the sofa),
    so those who come from the other rooms wait in the main one until the way is free; only two spots, past the lift, are in the lounge */
 export const WAIT = { 0: [[50, 18], [30, 15], [-153, 71], [-172, 41], [-190, 49], [-192, 75]], 1: [[25, 30], [-26, 30], [-44, 36], [44, 34], [-66, 34]], [-1]: [[-28, 28], [-50, 48], [-34, 66], [-12, 84], [-70, 62]] };
@@ -18,7 +19,7 @@ export class Lift {
     this.C = C; this.f = 0; this.k = 0; this.to = null; this.until = 0; this.ride = 0; this.q = []; this.job = null; this.doors = {};
     for (const n of ['shell', 'trim']) cutHole(N[n], [LX - 14, LX + 14, WALL - 12, WALL + 9, -.3, 56]); cutHole(N.porch, [LX - 19, LX + 19, WALL - 60, WALL - .4, -3, 66]);                                     // the log wall outside
     this.tex = canvasTex(96, 48, () => { }); this.show('1'); const LED = new THREE.MeshBasicMaterial({ map: this.tex }); LED.userData.dim = 1; this.lamp = new THREE.MeshBasicMaterial({ color: '#fff1da' }); this.ring = new THREE.MeshBasicMaterial({ color: '#ff8cc4' });
-    for (const f of [0, 1, -1]) { const g = this.cabin(LED), s = STOPS[f]; g.position.set(s.x, s.w, 0); groups[f].add(g); this.stops(f, s); }
+    for (const f of [0, 1, -1, 2]) { const g = this.cabin(LED), s = STOPS[f]; g.position.set(s.x, s.w, 0); groups[f].add(g); this.stops(f, s); }
     this.home = groups[0];
   }
   cabin(LED) {
@@ -35,7 +36,7 @@ export class Lift {
   stops(f, s) { const { C } = this, i = this.leaves.length - 1; this.doors[f] = this.leaves[i];
     C.hit({ box: [s.x - 14, s.x + 23, s.w - 3, s.w + 1.4, 0, 56], name: 'Ліфт', reach: 95, when: () => !this.inside() && !(this.f === f && this.k > .5), e: ['викликати', () => { C.sfx.click(); if (this.f === f || this.to === f) { this.until = C.T() + 6; return; } if (this.to == null && !(this.job && this.job.ph === 'ride')) this.to = f; else this.call = f; }] });
     C.hit({ box: [s.x - 13, s.x + 13, s.w - 30, s.w - 4, 0, 56], name: 'Ліфт', reach: 95, when: () => !this.inside() && this.f === f && this.k > .5, e: ['зайти', () => { this.pull = 2; this.until = C.T() + 6; }] });
-    const b = [s.x - HALF, s.x + HALF, s.w - DEEP, s.w - 3, 0, 62], go = j => () => { const t = NEXT[f][j]; return [GO[t], () => { C.sfx.click(); if (this.to == null) this.to = t; else C.toast('Уже їдемо 🛗'); }]; }; C.hit({ box: b, name: 'Ліфт', low: 1, when: () => this.inside(), e: go(0), f: go(1) }); }
+    const b = [s.x - HALF, s.x + HALF, s.w - DEEP, s.w - 3, 0, 62], go = j => () => { const t = NEXT[f][j]; return [GO[t], () => { C.sfx.click(); if (this.to == null) this.to = t; else C.toast('Уже їдемо 🛗'); }]; }; C.hit({ box: b, name: 'Ліфт', low: 1, when: () => this.inside(), e: go(0), f: go(1), r: go(2) }); }
   show(t) { if (t === this.sk) return; this.sk = t; const x = this.tex.userData.c.getContext('2d'); x.fillStyle = '#160d18'; x.fillRect(0, 0, 96, 48); x.fillStyle = '#ffb35c'; x.font = '700 36px Rubik,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 48, 26); this.tex.needsUpdate = true; }
   /* is a spot in the cabin or in its doorway? */
   at(x, y, lim = 8.2) { const s = STOPS[floorOf(x, y)]; return y - s.w < lim && y - s.w > -DEEP - 2 && Math.abs(x - s.x) < HALF; }
@@ -71,7 +72,7 @@ export class Lift {
     if (go && inn && me.y - s.w > -9.4) me.y = Math.max(s.w - 9.4, me.y - dt * 26);
     if (open) this.k = Math.min(1, this.k + dt * 1.7); else if (!block) this.k = Math.max(0, this.k - dt * 1.9);
     const near = here && Math.hypot(me.x - s.x, me.y - s.w) < 130; if (near && ((was === 0 && this.k > 0) || (was === 1 && this.k < 1))) sfx.swoosh();
-    if (go && this.k === 0) { if (!this.ride && inn) { C.tone(70, 1.7, 'sawtooth', .035, 0, 92); C.shake(.5); } this.ride += dt; const up = this.to > this.f; this.show((up ? '▲' : '▼') + ' ' + NAME[this.f]); if (this.ride > (inn ? 1.9 : .9)) this.arrive(); }
+    if (go && this.k === 0) { if (!this.ride && this.to === 2) C.floors.roof.build(); if (!this.ride && inn) { C.tone(70, 1.7, 'sawtooth', .035, 0, 92); C.shake(.5); } this.ride += dt; const up = this.to > this.f; this.show((up ? '▲' : '▼') + ' ' + NAME[this.f]); if (this.ride > (inn ? 1.9 : .9)) this.arrive(); }
     this.ring.color.set(go ? '#ffd166' : '#ff8cc4').multiplyScalar(1.3); this.lamp.color.set('#fff1da').multiplyScalar(.12 + 1.05 * C.st.power); this.leavesTo();
   }
   /* «зайти»: a few steps into the cabin, then turn to the door */

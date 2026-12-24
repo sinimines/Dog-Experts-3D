@@ -88,7 +88,7 @@ export class Plants {
     for (let r = 0; r <= 20; r += 2) for (let i = 0, n = r ? Math.ceil(r * 1.6) : 1; i < n; i++) { const a = i / n * 2 * PI, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r; if (Math.hypot(x - me.x, y - me.y) >= near && this.fits(p, x, y, w)) return { x, y, z: w ? 0 : C.floorZ(x, y), ok: true }; } return no();
   }
   fits(p, x, y, w) {
-    const { C } = this, { me } = C, { r } = p, far = (a, b, m) => Math.hypot(a - x, b - y) >= m; if ((inWard(x, y) ? 'w' : x < -138 && y < -227 && y > -316 ? 'b' : '') !== w || floorOf(x, y) !== floorOf(me.x, me.y)) return false;
+    const { C } = this, { me } = C, { r } = p, far = (a, b, m) => Math.hypot(a - x, b - y) >= m; if (x > 1000 /* the roof is for jumping */ || (inWard(x, y) ? 'w' : x < -138 && y < -227 && y > -316 ? 'b' : '') !== w || floorOf(x, y) !== floorOf(me.x, me.y)) return false;
     if ((w === 'b' ? bathSpace(x, y) : room(x, y)) < Math.max(r + 1, p.R * .9)) return false; if (!w && y < 400 && !C.doors.sees(me.x, me.y, x, y)) return false;
     /* doors, the lift, the arch, the stairs, the lid of the hatch */
     const inn = (a, b, c, d) => x > a - r && x < b + r && y > c - r && y < d + r; if (w === 'w' ? inn(-98, -60, -318, -285) : w === 'b' ? inn(-170, -134, -256, -224) : y > 400 ? Object.values(STOPS).some(s => inn(s.x - 22, s.x + 22, 700, 762)) || inn(205, 240, 842, 890) : inn(-96, 24, -300, -245) || inn(-170, -98, -140, -84) || inn(-131, -100, -262, -222) || inn(112, 154, -272, -196) || inn(136, 282, -290, -228) || inn(164, 214, -132, -90) || inn(110, 130, -285, -264)) return false;
