@@ -5,6 +5,7 @@ import { canvasTex, glow, wallGlow } from './fx.js';
 import { moving } from './render.js';
 import { WORK } from './guests.js';
 import { HotSign } from './hot.js';
+import { Vinyl } from './vinyl.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, pick = a => a[Math.floor(Math.random() * a.length)], Y0 = 715, S2 = [-1, 1];
 /* letters for neon signs: strokes in a box 7 wide and 11 high */
 const ABC = { Р: [[[0, 0], [0, 11], [4.6, 11], [6.4, 9.6], [6.4, 7], [4.6, 5.4], [0, 5.4]]], А: [[[0, 0], [3.4, 11], [6.8, 0]], [[1.2, 3.8], [5.6, 3.8]]], З: [[[0, 9.6], [1.8, 11], [4.8, 11], [6.2, 9.4], [6, 7], [4, 5.8], [2.2, 5.8]], [[4, 5.8], [6.4, 4.4], [6.4, 1.6], [4.8, 0], [1.6, 0], [0, 1.4]]], О: [[[3.4, 0], [1, 1], [0, 3.4], [0, 7.6], [1, 10], [3.4, 11], [5.8, 10], [6.8, 7.6], [6.8, 3.4], [5.8, 1], [3.4, 0]]], М: [[[0, 0], [0.4, 11], [3.8, 4.4], [7.2, 11], [7.6, 0]]], Щ: [[[0, 11], [0, 0], [7.4, 0], [7.4, 11]], [[3.7, 0], [3.7, 11]], [[7.4, 0], [8.6, 0], [8.6, -2]]], Е: [[[6, 11], [0, 11], [0, 0], [6, 0]], [[0, 5.6], [5, 5.6]]] };
@@ -18,7 +19,7 @@ export class Library {
   constructor(C, z) {
     this.C = C; this.z = z; this.done = 0; this.g = z.g; this.board = { L: TASKS.slice(0, 6).map((t, i) => ({ t, c: i < 3 ? 0 : i < 5 ? 1 : 2, k: i })) };
     this.moods = [['Лоу-фай 🎧', ['#e2d4ff', .3], ['#ffb066', 1.5], ['#ffc98c', .95], ['#ff4f9e', 1.5], ['#ffa860', 1.5], ['#ffb050', 1.7]], ['Фокус 💡', ['#fff4e8', .95], ['#ffd2a0', 1.2], ['#ffe6c4', 1.25], ['#7ab8ff', .7], ['#ffc890', 1.3], ['#ffc680', .8]], ['Тихе читання 📖', ['#b8b0ff', .16], ['#ffa050', 2], ['#ffb870', .22], ['#8f5bff', .6], ['#ff9a4a', 2], ['#ffb050', 1.9]], ['Північне сяйво 🌌', ['#9fd8ff', .26], ['#7affc8', .9], ['#8fb4ff', .9], ['#21d98a', 1.7], ['#7a4bff', 1.7], ['#9affc0', 1.6]]];
-    this.build(); this.hits(); this.hot = new HotSign(this);
+    this.build(); this.hits(); this.hot = new HotSign(this); this.vinyl = new Vinyl(this);
   }
   put(o, x = 0, y = 0, zz = 0) { o.position.set(x, y + Y0, zz); this.g.add(o); return o; }
   build() {
@@ -73,6 +74,6 @@ export class Library {
   shine() { const L = this.z.level, W = this.W || (this.W = new THREE.Color('#fff')), T = this.C.T(), show = (m, l, a, b = .04) => { m.color.copy(l).lerp(W.setScalar(Math.max(l.r, l.g, l.b)), .22).multiplyScalar(a); const q = Math.max(m.color.r, m.color.g, m.color.b); if (q > 2.4) m.color.multiplyScalar(2.4 / q); m.color.addScalar(b); };
     for (const o of this.pend) { show(o.material, L.pend, 2.2); o.h.material.color.copy(L.pend); o.h.material.opacity = .26; } show(this.arc.material, L.lamp, 1.5); this.arc.h.material.color.copy(L.lamp); show(this.fairy.material, L.tree, 1.5); for (const h of this.halos) h.material.color.copy(L.tree).multiplyScalar(.55 + .12 * Math.sin(T * 2 + h.position.x + h.position.y));
     show(this.sign.material, L.neon, 1.5, .06); this.sg.material.color.copy(L.neon).multiplyScalar(.5); if (this.lc) this.lc.copy(L.neon).multiplyScalar(.5); const k = Math.min(1, .34 + L.base.g * .5 + L.pend.g * .22) * this.C.st.power; this.bm.color.setScalar(.04 + .86 * k); this.pm.color.setScalar(.05 + .6 * k); this.view.color.setScalar(.8); for (const m of this.scrM) m.color.setScalar(.95 * this.C.st.power); if (this.hot) this.hot.shine(); }
-  tick() { if (this.C.st.floor !== 1) return; this.snow.t.value = this.C.T(); this.screens(); this.moods[0][4][0] = ['#ff4f9e', '#35bdf0', '#8f5bff', '#ffab33', '#5fd86a'][this.pal]; this.shine(); }
+  tick(dt) { this.vinyl.tick(dt); if (this.C.st.floor !== 1) return; this.snow.t.value = this.C.T(); this.screens(); this.moods[0][4][0] = ['#ff4f9e', '#35bdf0', '#8f5bff', '#ffab33', '#5fd86a'][this.pal]; this.shine(); }
 }
 void moving;
