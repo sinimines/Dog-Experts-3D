@@ -238,7 +238,7 @@ export class Wardrobe {
 
   tick(dt, force) {
     const { C, z } = this, { st, me } = C, T = C.T(), E = k => 1 - Math.exp(-dt * k), ins = this.inside(), pw = st.power ?? 1, M = MOODS[this.mood];
-    const between = !me.up && me.x > GAP[0] - 4 && me.x < GAP[1] + 4 && me.y < -284 && me.y > -306, to = st.wdoor || between && this.k > .05 || this.comes() ? 1 : 0; this.dress(); this.k = cl(this.k + (to ? 1.7 : -1.7) * dt); this.leaf.position.x = -27.4 * ez(this.k); this.gate.off = this.k > .8 || between && this.k > .05; this.outer.material = this.k > .3 ? z.lit : LITMAT;
+    const between = !me.up && me.x > GAP[0] - 4 && me.x < GAP[1] + 4 && me.y < -284 && me.y > -306, to = st.wdoor || between && this.k > .05 || this.comes() ? 1 : 0; this.dress(); { const v = this.show; if (v && (C.guests.A[v.n] !== v.a || v.a.dest !== 'ward' || v.a.mode === 'leave')) this.leave(); }   /* called somewhere else in the middle of it */ this.k = cl(this.k + (to ? 1.7 : -1.7) * dt); this.leaf.position.x = -27.4 * ez(this.k); this.gate.off = this.k > .8 || between && this.k > .05; this.outer.material = this.k > .3 ? z.lit : LITMAT;
     if (ins) st.only = this.k < .01; if (ins && !this.first && C.playing()) { this.first = 1; C.after(.6, () => C.toast('Гардеробна: одяг команди й собаче спорядження 🧥🦮')); }
     if (this.hold) { const b = this.hold, d = b.r + 9, x = me.x - Math.sin(me.yaw) * d, y = me.y + Math.cos(me.yaw) * d; b.o.position.set(x, y, me.z - 24 + Math.sin(T * 3) * .3); b.o.rotation.set(0, 0, me.yaw + PI); this.lit(b); if (me.ride || me.y > 400) { this.drop(b, ...b.home); C.toast('Лежак лишився в гардеробній'); } }
     if (!(ins || this.k > .01 || force)) return;
