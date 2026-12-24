@@ -9,7 +9,7 @@ import { SND, tone, noise, loop, room } from './audio.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ez = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2, pick = a => a[Math.floor(Math.random() * a.length)], S2 = [-1, 1];
 const X0 = -330, X1 = -138, Y0 = -315, Y1 = -228, H = 90, DY0 = -251, DY1 = -229, DZ = 58, TX = -296, TY = -252, WL = 14.2, MIR = { x0: -201, x1: -157, z0: 35, z1: 64, y: Y0 + 1.45 }, LAMP = [-163, Y0 + 13], CAND = [[-193.4, Y0 + 10.5, 21.2, .9], [-160, Y0 + 14, 22.2, 1.1], [-303, TY - 6, 23.2, .9]], SCO = [[TX - 18, Y1 - 4, 46.5], [TX + 18, Y1 - 4, 46.5], [-196, Y1 - 4, 48.5], [X1 - 4, -286, 48.5]];
 /* what the switch by the door goes through: base, lamp, strips, candles, wall lamps, spots, colour of the strips */
-export const MOODS = [['Вечір у спа 🛁', .5, 1, 1.05, 1.1, 1, 1.25, '#ff7f8c'], ['Тільки свічки 🕯️', .16, 0, 0, 2.3, 0, 0, '#ff7f8c'], ['Неон 💜', .2, 0, 2.1, .9, 0, .12, '#c23cff'], ['Яскраве світло 💡', 2, 1.25, .5, .7, 1.2, 1.6, '#ff8f8a']];
+export const MOODS = [['Вечір у спа 🛁', .5, 1, 1.05, 1.1, 1, 1.25, '#ff7f8c'], ['Тільки свічки 🕯️', .34, 0, 0, 2.6, 0, 0, '#ff7f8c'], ['Неон 💜', .2, 0, 2.1, .9, 0, .12, '#c23cff'], ['Яскраве світло 💡', 2, 1.25, .5, .7, 1.2, 1.6, '#ff8f8a']];
 const BOMBS = [['рожева', '#ff9ec4', '#ff5fa2', 'Пахне полуницею 🍓'], ['лавандова', '#b79bff', '#7f63e8', 'Лаванда. Уже хочеться спати 💤'], ['мʼятна', '#7fd9cf', '#27b3a6', 'Мʼята! Бадьорить 🌿'], ['золота', '#ffd27a', '#e8a62c', 'З блискітками. Тепер ти зірка ✨']];
 export class Bath {
   constructor(C, zone) {
@@ -17,7 +17,7 @@ export class Bath {
     scene.add(zone.g); this.sp = [[LAMP[0], LAMP[1], 58, 2.6], ...SCO.map(([x, y, h]) => [x, y, h + 3.6, 3]), [-234, Y0 + 19, 87, 2.4], [TX + 2, TY - 3, 86, 2.6], [X0 - 40, TY + 30, 90, 9]].map(a => a); this.sc = this.sp.map((a, i) => zone.spark(i, ...a)); this.door(); this.lights(); this.water(); this.mirror(); this.toys(); this.walls(); this.things();
   }
   /* who is where: is the player inside, may one look in */
-  inside() { const { me } = this.C; return !me.up && me.x < -134 && me.y < -226.5 && me.y > -330; }
+  inside() { const { me } = this.C; return !me.up && me.x < -134 && me.y < -226.5 && me.y > -318; }
   get open() { return this.k > .02; }
 
   door() {
