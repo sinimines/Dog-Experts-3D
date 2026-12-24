@@ -29,5 +29,7 @@ const Q = window.PROBE = {
   self(p) { const L = prep(p), o = []; if (p.S) return o; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (L[i].n === L[j].n || JOIN.has(L[i].n + '|' + L[j].n)) continue; const r = depth(L[i], L[j], true); if (r) o.push([L[i].n, 'сам:' + L[j].n, ...r]); } return o; },
   roomList() { const C = new Set(Object.values(DX.P).map(p => p.root)), L = [], hose = new Set(Object.values(DX.hookah.hose).map(h => h.mesh)); DX.scene.updateMatrixWorld(true); const walk = (q, nm) => { if (!q.visible || C.has(q)) return; nm = q.name || nm; if (okMesh(q) && !hose.has(q)) L.push({ n: nm || '?' + Math.round(q.matrixWorld.elements[12]) + ',' + Math.round(q.matrixWorld.elements[13]), m: q.matrixWorld.clone(), at: () => thin(q.geometry, 0) }); q.children.forEach(c => walk(c, nm)); }; walk(DX.scene, ''); return L; },
   room(p, R, skip = []) { const L = prep(p), o = []; for (const a of L) for (const b of R) { if (skip.includes(b.n)) continue; const B = b.at(); if (!B) continue; const r = depth(a, b, false); if (r) o.push([a.n, b.n, ...r]); } return o; },
+  /* a sheet that changes its shape, such as the curtain: g = a fresh copy of it */
+  sheet(p, g, m) { const B = { at: () => thin(g, 0), m }, o = []; for (const a of prep(p)) { const r = depth(a, B, false); if (r) o.push([a.n, 'полотно', ...r]); } return o; },
   pair(p, q) { const A = prep(p), B = prep(q), o = []; for (const a of A) for (const b of B) { const r = depth(a, b, true); if (r) o.push([a.n, b.n, ...r]); } return o; },
 };

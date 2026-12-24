@@ -21,7 +21,7 @@ export class Pillow {
     const { C } = this, T = C.T(); if (this.on || T - this.hop < .45) return; this.hop = T; C.sfx.psh(); C.sfx.pat(); const say = C.note('pillow', -31, -40, 36);
     if (++this.n < 3) { say('Плюх! 🛋️', 1.2); return; }
     if (C.rug.open) { this.n = 2; say('Плюх! Спершу розгорни килим: собаці ніде бігти 🐶', 2.4); return; }     // the dog grabs the cushion right where the photos lie
-    if (C.walk && C.walk.naps('pup')) { this.n = 2; C.walk.wake('pup'); say(`Плюх! ${DOG.nom} почула й прокинулась 🐶`, 2.4); return; } this.n = 0; if (C.guests.free('Teresa')) { say('Плюх! Собака чекає, поки Оля звільниться 🐶', 2.4); return; }
+    if (C.walk && C.walk.naps('pup')) { this.n = 2; C.walk.wake('pup'); say(`Плюх! ${DOG.nom} почула й прокинулась 🐶`, 2.4); return; } this.n = 0; if (C.guests.free('Teresa')) { say(`Плюх! ${DOG.nom} чекає, поки Оля звільниться 🐶`, 2.4); return; }
     this.sat = C.P.Teresa.s === 'sit' || C.P.Teresa.s === 'home'; this.total = 0; this.set('ready'); C.P.pup.trail = C.P.pup.way = null; if (C.P.Teresa.s !== 'sit') C.P.Teresa.trail = C.P.Teresa.way = null; if (C.P.cat.on === 'sofa' || C.P.cat.jump) C.say('cat', 'Мяу?! Я тут сиджу! 😾');
   }
   set(s) { this.on = s; this.t = 0; this.k = 0; }
@@ -44,7 +44,7 @@ export class Pillow {
     else if (this.on === 'fall') { const u = cl(t / .7), f = u; m.position.lerpVectors(HOME, FLOOR, f); m.position.z += Math.sin(u * PI) * 16; m.quaternion.setFromAxisAngle(X, ez(u) * (PI / 2 + this.lean)); m.scale.setScalar(1); if (u >= 1) { sfx.psh(); sfx.thud(); C.note('pillow', FLOOR.x, FLOOR.y, 16)('Плюх! Подушка впала 🛋️', 1.8); this.set('lie'); } }
     else if (this.on === 'lie') { const s = t < .3 ? Math.sin(t / .3 * PI) * .18 : 0; m.scale.set(1 + s * .4, 1 - s, 1 + s * .4); m.position.z = FLOOR.z * (1 - s); this.rest(o, o.legs === 'sit' ? null : FLOOR);
       if (t < .45) this.rest(d, FLOOR); else { if (!this.k) { this.k = 1; sfx.bark(1.25); d.happy = T + 9; say('pup', 'Гав! Моє! 🐶', null, 1.4); } if (run(d, GRAB, 78)) { d.speed = 0; d.yawTo = PI / 2; if (Math.abs(Math.atan2(Math.sin(PI / 2 - d.yaw), Math.cos(PI / 2 - d.yaw))) < .12) { this.from = [m.position.clone(), m.quaternion.clone()]; this.held = 'pup'; this.set('grab'); } } } }
-    else if (this.on === 'grab') { this.rest(d, FLOOR); this.rest(o, o.legs === 'sit' ? null : FLOOR); if (t > .4) { this.set('flee'); this.go = 0; this.a = this.b = false; say('Teresa', 'Ей, віддай подушку! 😅', null, 2.4); sfx.swoosh(); } }
+    else if (this.on === 'grab') { this.rest(d, FLOOR); this.rest(o, o.legs === 'sit' ? null : FLOOR); if (t > .4) { this.set('flee'); this.go = 0; this.a = this.b = false; say('Teresa', DOG.nick + ', віддай подушку! 😅', null, 2.4); sfx.swoosh(); } }
     else if (this.on === 'flee') {
       const L = p => Math.hypot(p.root.position.x - DEN[0], p.root.position.y - DEN[1]); if (!this.a) { const r = d.root.position, busy = Object.values(P).some(p => p !== o && p !== d && p.root.visible && p.root.parent && (q => { const x = q.x - r.x, y = q.y - r.y, f = x * Math.cos(d.yaw) + y * Math.sin(d.yaw); return Math.abs(q.z - r.z) < 20 && f > 0 && f < 46 && Math.abs(x * Math.sin(d.yaw) - y * Math.cos(d.yaw)) < 20; })(p.root.position)); this.v = mix(this.v || 72, busy ? 34 : 72, Math.min(1, dt * 6)); this.a = run(d, DEN, this.v); }     // slower past people else this.rest(d, o.root.position);
       if (!this.go && (L(d) < L(o) - 14 || t > 1.6)) { this.go = 1; if (o.legs === 'sit') C.glide(o, -12.5, -72, 0, 0, '', .5); }                       // she only ever runs behind the dog

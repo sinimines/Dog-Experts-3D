@@ -22,7 +22,7 @@ export default function addItems({ scene, N, hit, solidDisc, say, sfx, moving })
   touch(put('boombox', 17, -104, -181, .7, 0), 'Бумбокс', 'послухати', next(['📻 Шшш… лоу-фай!', '📻 «З Новим роком!»'])); solidDisc(-104, -181, 8);
   const otto = put('Ottoman_01', 17, -108, -199, .2, 0); touch(otto, 'Шкіряний пуф', 'поплескати', next(['Пуф! 💨', 'М’якенький'])); solidDisc(-108, -199, 9);
   touch(put('throw_pillows_01', 17, -46, -275, .1, 0), 'Подушки', 'збити', next(['Пух-пух! 🪶', 'Зручно!'])); solidDisc(-46, -275, 9);
-  touch(put('potted_plant_04', 18, 122, -76), 'Сукулент', 'полити', next(['💧 Дякую!', '🌵 Не перелий']));
+  put('potted_plant_04', 18, 122, -76);   // it can be carried: plants.js
   touch(put('cassette_player', 7, 121, -179, -1.3), 'Касетник', 'натиснути play', next(['▶️ Клац!', '📼 Перемотую…']));
   const uke = put('Ukulele_01', 22, 124, -92, -1.57, 0); uke.rotation.y = .12; touch(uke, 'Укулеле', 'побриньчати', next(['🎵 Брінь-брінь', '🎶 Ля-ля-ля'])); solidDisc(124, -92, 5);
 }
