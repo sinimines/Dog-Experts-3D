@@ -2,6 +2,7 @@
    Local axes: x side, −y forward, z up. A new colleague: new Person('Dana'). */
 import * as THREE from 'three';
 import { CatRig } from './cat.js';
+import { attire, glove } from './clothes.js';
 import { hairLod, G, Limbs, FurLimbs, fur, blend, lin, mat, fabric, shade, make, LITMAT } from './mesh.js';
 import DATA from './people-data.json';
 export const SCALE = 1.15;
@@ -57,7 +58,7 @@ export class Person {
     const col = DATA.teams[a.team] || '#f25c54', skin = mat(a.skin, .5, { kind: 'noise', scale: .5, c2: shade(a.skin, -.05), bump: .001 }), coat = fabric(a.coat, 1.8), pants = fabric(a.pants || '#3a3658', 2), shoe = mat(a.shoe || '#2a2430', .45), scarf = fabric(col, 2.2);
     this.root = new THREE.Group(); this.root.rotation.order = 'ZYX'; this.root.scale.setScalar(SCALE); this.b = new THREE.Group(); this.h = new THREE.Group(); this.h.position.set(0, 0, 15.5); this.h.scale.setScalar(1.1); this.root.add(this.b); this.b.add(this.h);
     /* torso */
-    this.b.add(make(b => { b.lathe(0, 0, [[.2, -.2], [3.2, 0], [4.25, .9], [4.2, 3.4], [4, 6.2], [3.5, 8.4], [2.2, 9.8], [1.5, 10.2]], coat, 26, .74);
+    this.b.add(this.torso = make(b => { b.lathe(0, 0, [[.2, -.2], [3.2, 0], [4.25, .9], [4.2, 3.4], [4, 6.2], [3.5, 8.4], [2.2, 9.8], [1.5, 10.2]], coat, 26, .74);
       if (a.inner) { b.se(0, -2.35, 4.6, 1.5, 1, 4.6, fabric(a.inner, 2), .7, .8); for (const s of [-1, 1]) b.tube([[s * 1.6, -3.2, .5], [s * 1.7, -3.3, 5], [s * 1.5, -2.7, 8.4]], .36, fabric(shade(a.coat, .12), 2)); }
       else { b.tube([[0, -3.3, .4], [0, -3.35, 4.5], [0, -2.8, 8.4]], .14, mat(shade(a.coat, -.4), .5)); for (const z of [2, 4.4, 6.8]) b.ball(.75, -3.25, z, .32, mat(shade(a.coat, .45), .3), 8); }
       if (a.pat === 1 || a.pat === 3) for (const z of [2, 5]) b.tube(Array.from({ length: 24 }, (_, t) => [4.33 * Math.cos(t / 24 * 6.283), 4.33 * .76 * Math.sin(t / 24 * 6.283), z]), .22, fabric(shade(a.coat, a.pat === 1 ? .3 : -.35), 2), { closed: true });
@@ -65,6 +66,7 @@ export class Person {
       if (a.neck) b.ball(0, -3.5, 8.5, .42, mat(a.neck, .2, { metal: .8 }), 8); b.cyl(0, 0, 9.4, 12.6, 1.6, skin); }));
     this.head(a, skin, col, scarf);
     const HR = this.hairM, LK = this.locks || (this.locks = []); this.limbs = new Limbs([coat, coat, pants, pants, ...LK.map(() => HR[0])]); this.root.add(this.limbs.mesh); if (HR[1] !== HR[0]) { const mi = this.limbs.mesh.geometry.attributes.mi, per = this.limbs.per; for (let k = 0; k < LK.length; k++) for (let i = 0; i < per; i++) if (Math.floor(i / 10) > 9) mi.setX((4 + k) * per + i, HR[1]); }
+    this.own = { geo: this.torso.geometry, coat, pants, skin, neck: a.neck, scarf: col }; this.fits = {};
     this.hands = [0, 1].map(() => { const m = make(g => g.ball(0, 0, 0, 1.25, skin, 12)); this.b.add(m); return m; });
     this.feet = [0, 1].map(() => { const m = make(g => { g.se(0, 0, 0, 1.6, 2.5, 1.15, shoe, .8); if (a.boots) g.cyl(0, .9, 0, 2.2, 1.6, shoe); }); this.root.add(m); return m; });
     this.cur = target(this, 0, new Float32Array(39)); this.tgt = new Float32Array(39); this.items = {}; this.update(.05, 0);
@@ -101,6 +103,11 @@ export class Person {
     this.mN = part(g => g.tube([[-1, -4.28, -2.25], [0, -4.38, -2.65], [1, -4.28, -2.25]], a.m ? .2 : .26, LIP)); this.mO = part(g => { g.se(0, -4.3, -2.55, .95, .42, .75, mat('#7a2c30', .5), 1, 1, 14, 8); g.se(0, -4.5, -2.9, .55, .3, .3, mat('#e8808a', .5), 1, 1, 10, 6); });
     if (a.gl === 'sun') { const m = new THREE.MeshBasicMaterial({ color: '#f09a48', transparent: true, opacity: .28, depthWrite: false }); for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), m); o.rotation.x = PI / 2; o.position.set(s * 1.98, -5, -.15); h.add(o); } }
   }
+  /* put on something from the wardrobe: o = { kind, c, c2 }, null = back into one's own things. The body, the sleeves and (when sitting) the thighs change; a skirt hangs only while the legs are straight */
+  wear(o) { this.worn = o || null; const w = o ? this.fits[o.kind + o.c] || (this.fits[o.kind + o.c] = attire(o, this.own)) : null; this.garb = w; this.torso.geometry = w ? w.body : this.own.geo; if (this.skirt) { this.b.remove(this.skirt); this.skirt = null; } if (w && w.skirt) { this.skirt = new THREE.Mesh(w.skirt, this.torso.material); this.skirt.layers.mask = this.torso.layers.mask; this.b.add(this.skirt); } this.paint(); }
+  paint() { const { mesh, per, ring } = this.limbs, mi = mesh.geometry.attributes.mi, w = this.garb, o = this.own, lap = this.lap = !!(w && w.skirt && this.legs); for (let k = 0; k < 4; k++) for (let i = 0; i < per; i++) { const u = Math.floor(i / ring) / (this.limbs.seg + 6); mi.setX(k * per + i, k < 2 ? (w ? (u > w.sleeve ? o.skin : w.arm) : o.coat) : lap && u < .6 ? w.arm : o.pants); } mi.needsUpdate = true; if (this.skirt) this.skirt.visible = !this.legs; }
+  /* boxing gloves instead of bare hands */
+  gloves(on) { if (!!on === !!this.mitts) return; this.mitts = !!on; this.hands.forEach((m, i) => { if (!m.bare) { m.bare = m.geometry; m.mitt = make(g => glove(g.sub(0, 4, .3, { rx: -PI / 2 }), '#c4283a', i ? -1 : 1, .82)).geometry; } m.geometry = on ? m.mitt : m.bare; }); }
   /* things in the hands: 'book', 'cup', 'phone' or nothing */
   hold(kind) { if (this.item === kind) return; this.item = kind; for (const k in this.items) this.items[k].visible = k === kind; if (!kind || this.items[kind]) return;
     this.items[kind] = make(b => { if (kind === 'cup' || kind === 'paper') { const pc = kind === 'paper'; b.lathe(0, 0, [[1.1, -1.6], [1.5, 1.9], [1.35, 1.9]], mat('#fbf7ee', .4)); b.cyl(0, 0, 1.6, 1.96, 1.35, mat(pc ? '#ffffff' : '#6e432a', .3)); b.lathe(0, 0, [[1.24, -.6], [1.44, .8]], mat(pc ? '#c08650' : '#e8414f', .7)); }
@@ -135,7 +142,7 @@ export class Person {
   place(x, y, z = 0, yaw = this.yawTo) { this.root.position.set(x, y, z); this.yaw = this.yawTo = yaw; return this; }
   headPos(v = new THREE.Vector3()) { return this.h.getWorldPosition(v); }
   update(dt, t) {
-    this.poseT += dt; this.waveT -= dt; this.talkT -= dt; { const r = this.root.position, moved = this.last ? Math.hypot(r.x - this.last[0], r.y - this.last[1]) : 0; this.last = [r.x, r.y]; this.step += this.speed > 1 && this.legs !== 'skate' ? Math.min(moved, 6) * .41 : dt * (4 + this.speed * .16); } const T = target(this, t, this.tgt), c = this.cur; let far = 0; for (let s = 0; s < 2; s++) { const w = this.reach[s]; if (!w) continue; far = 1; const p = this.root.position, x = (w.x - p.x) / SCALE, y = (w.y - p.y) / SCALE, z = (w.z - p.z) / SCALE - c[0], cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), ly = -x * sy + y * cy, cl = Math.cos(c[1]), sl = Math.sin(c[1]); T[33 + s * 3] = x * cy + y * sy; T[34 + s * 3] = ly * cl + z * sl; T[35 + s * 3] = -ly * sl + z * cl; }
+    if (this.garb && this.garb.skirt && this.lap !== !!this.legs) this.paint(); this.poseT += dt; this.waveT -= dt; this.talkT -= dt; { const r = this.root.position, moved = this.last ? Math.hypot(r.x - this.last[0], r.y - this.last[1]) : 0; this.last = [r.x, r.y]; this.step += this.speed > 1 && this.legs !== 'skate' ? Math.min(moved, 6) * .41 : dt * (4 + this.speed * .16); } const T = target(this, t, this.tgt), c = this.cur; let far = 0; for (let s = 0; s < 2; s++) { const w = this.reach[s]; if (!w) continue; far = 1; const p = this.root.position, x = (w.x - p.x) / SCALE, y = (w.y - p.y) / SCALE, z = (w.z - p.z) / SCALE - c[0], cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), ly = -x * sy + y * cy, cl = Math.cos(c[1]), sl = Math.sin(c[1]); T[33 + s * 3] = x * cy + y * sy; T[34 + s * 3] = ly * cl + z * sl; T[35 + s * 3] = -ly * sl + z * cl; }
     const k = 1 - Math.exp(-dt * (this.speed > 1 ? 22 : 11)); const kh = far ? 1 - Math.exp(-dt * 26) : k; for (let i = 0; i < 39; i++) c[i] += (T[i] - c[i]) * (i > 32 ? kh : k);
     let dy = (this.yawTo - this.yaw + PI) % (2 * PI); if (dy < 0) dy += 2 * PI; this.yaw += (dy - PI) * (1 - Math.exp(-dt * 7)); this.root.rotation.z = this.yaw; this.root.rotation.y = this.bank || (this.speed > 1 && !this.legs ? Math.sin(this.step) * .025 : 0);
     const br = Math.sin(t * 2.2 + this.ph), hip = c[0] + br * .06, le = c[1], cl = Math.cos(le), sl = Math.sin(le); this.b.position.z = hip; this.b.rotation.x = le;
@@ -145,7 +152,7 @@ export class Person {
     const bl = this.eyes === 'closed' || (t * .37 + this.ph) % 1 < .035; this.eO.visible = !bl; this.eC.visible = bl; this.mO.visible = this.pose === 'party' || (talk && Math.sin(t * 19) + Math.sin(t * 11.3) > -.3); this.mN.visible = !this.mO.visible; this.bA.visible = this.mood === 'angry'; this.bN.visible = !this.bA.visible;
     /* arms */ this.arm = this.arm || [];
     for (let s = 0; s < 2; s++) { const S = s ? 1 : -1, hd = outside([c[33 + s * 3], c[34 + s * 3], c[35 + s * 3]], S), sh = [S * 3.7, .2, 7.9], d = Math.hypot(hd[0] - sh[0], hd[1] - sh[1], hd[2] - sh[2]), bu = Math.max(0, 7.6 - d) * .42, el = [(sh[0] + hd[0]) / 2 + S * (bu * .75 + .35), (sh[1] + hd[1]) / 2 + bu * .35, (sh[2] + hd[2]) / 2 - bu * .55], l = Math.hypot(el[0] - hd[0], el[1] - hd[1], el[2] - hd[2]) || 1, wr = el.map((v, i) => hd[i] + (v - hd[i]) / l * .7);
-      this.arm[s] = [sh, el, wr].map(p => [p[0], p[1] * cl - p[2] * sl, p[1] * sl + p[2] * cl + hip]); this.limbs.set(s, this.arm[s], [1.55, 1.4, 1.25]); this.hands[s].position.set(...hd); const o = 3 + s * 12; this.limbs.set(2 + s, [0, 3, 6, 9].map(q => [c[o + q], c[o + q + 1], c[o + q + 2]]), [1.9, 1.75, 1.6, 1.4]); this.feet[s].position.set(c[27 + s * 3], c[28 + s * 3], c[29 + s * 3]); this.feet[s].rotation.z += ((this.legs === 'lotus' ? -S * PI / 2 : 0) - this.feet[s].rotation.z) * k; }
+      this.arm[s] = [sh, el, wr].map(p => [p[0], p[1] * cl - p[2] * sl, p[1] * sl + p[2] * cl + hip]); this.limbs.set(s, this.arm[s], this.garb ? this.garb.r : [1.55, 1.4, 1.25]); this.hands[s].position.set(...hd); const o = 3 + s * 12; this.limbs.set(2 + s, [0, 3, 6, 9].map(q => [c[o + q], c[o + q + 1], c[o + q + 2]]), [1.9, 1.75, 1.6, 1.4]); this.feet[s].position.set(c[27 + s * 3], c[28 + s * 3], c[29 + s * 3]); this.feet[s].rotation.z += ((this.legs === 'lotus' ? -S * PI / 2 : 0) - this.feet[s].rotation.z) * k; }
     if (Person.floor && (this.legs === '' || this.legs === 'low') && !this.gl && !this.onSkates && !this.deck && this.root.position.z < 5) { const q = this.root.position, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); this.fz = this.fz || [0, 0]; for (let s = 0; s < 2; s++) { const f = this.feet[s].position, x = q.x + (f.x * cy - f.y * sy) * SCALE, y = q.y + (f.x * sy + f.y * cy) * SCALE, z = (under(Person.floor, x, y) - q.z) / SCALE; this.fz[s] += (clamp(z, -3, 3) - this.fz[s]) * (1 - Math.exp(-dt * 30)); const d = this.fz[s], o = 3 + s * 12; if (Math.abs(d) < .02) continue; f.z += d; this.limbs.set(2 + s, [0, 3, 6, 9].map((e, i) => [c[o + e], c[o + e + 1], c[o + e + 2] + d * [0, .3, .7, 1][i]]), [1.9, 1.75, 1.6, 1.4]); } }
     if (this.onSkates) this.boots(dt);
     this.hair(dt, t, hip, cl, sl); this.limbs.done();
