@@ -70,7 +70,7 @@ export class Slot {
       root.add(make(q => { for (let i = 0; i < P.length; i += 3) q.ball(P[i], P[i + 1] + .28, P[i + 2], .5, GOLD, 8); })); }
     moving(root);
     /* its light on the floor and on both walls */
-    const f = wallGlow('#ff4a4a', 34, .3, [1, 0, 0], [0, 0, 1]); f.quaternion.identity(); f.position.set(...at(0, -14), .5); const w1 = wallGlow('#ff5a5a', 27, .3, [0, 1, 0], [1, 0, 0]), w2 = wallGlow('#ff5a5a', 27, .3, [1, 0, 0], [0, 1, 0]); w1.position.set(-128.4, -262, 30); w2.position.set(-107, -283.4, 30); this.glows = [f, w1, w2]; for (const o of this.glows) o.a = o.material.opacity; scene.add(f, w1, w2);
+    const f = wallGlow('#ff4a4a', 34, .3, [1, 0, 0], [0, 0, 1]); f.quaternion.identity(); f.position.set(...at(0, -14), .5); const w1 = wallGlow('#ff5a5a', 20, .3, [0, 1, 0], [1, 0, 0]), w2 = wallGlow('#ff5a5a', 27, .3, [1, 0, 0], [0, 1, 0]); w1.position.set(-128.4, -272, 30); w2.position.set(-107, -283.4, 30); this.glows = [f, w1, w2]; for (const o of this.glows) o.a = o.material.opacity; scene.add(f, w1, w2);
     /* coins */
     this.gold = new THREE.InstancedMesh(make(g => { g.cyl(0, 0, -.16, .16, .95, GOLD, .95, 16); g.cyl(0, 0, -.2, .2, .55, mat('#fff0b0', .3, { metal: .7 }), .55, 12); }).geometry, LITMAT, 36); this.gold.count = 0; this.gold.frustumCulled = false; scene.add(this.gold); this.coins = [];
     solidDisc(SLOT.x, SLOT.y, 12.5);
