@@ -102,7 +102,7 @@ function tone(t,{type='sine',f0=440,f1=null,dur=.1,vol=.3,lp=null,a=.003,bus=AU.
   let n=o;if(lp){const f=C.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;o.connect(f);n=f}
   const g=C.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.05)}
 // a whip crack: a very short bright noise snap + a low thump; each one a little different (pitch, length, loudness)
-function sCrack(lvl){if(!ok())return;const t=AU.ctx.currentTime+.005,r=rnd(.88,1.15);
+function sCrack(lvl,wait=.005){if(!ok())return;const t=AU.ctx.currentTime+wait,r=rnd(.88,1.15);
   noiseHit(t,{hp:1500*r,bp:3200*r,q:.7,dur:rnd(.05,.08)+lvl*.01,vol:rnd(.55,.7)+lvl*.08,rate:r});noiseHit(t+.012,{hp:4000,dur:.03,vol:.25,rate:r});
   tone(t,{f0:110*r,f1:45,dur:.09,vol:.22+lvl*.05})}
 // the little dog: two quick high yips; never twice the same
@@ -112,13 +112,13 @@ function sCreak(){if(!ok())return;const t=AU.ctx.currentTime;tone(t,{type:'sawto
 function sClick(){if(!ok())return;const t=AU.ctx.currentTime;tone(t,{type:'square',f0:300,f1:180,dur:.05,vol:.06,lp:1500})}
 /* music: four buttons on the wall, one of the owner's own tracks on each (basement/audio/).
    A click plays that button's track (another one playing switches over; the same one keeps playing),
-   a double click on any button stops the music altogether. bpm and phase (time of the first beat) keep the whips on the beat.
+   a double click on any button stops the music altogether. bpm and phase keep the whips on the beat: phase = time of the first strong beat, measured on the files themselves (kick and snare, ±10 ms).
    Plain <audio> elements, not Web Audio sources: Chrome silences media from file:// inside Web Audio. */
 const TRACKS=[
-  {title:'ГОП ГОП ГОП',file:'audio/gop-gop-gop.mp3',bpm:89,phase:.09},
-  {title:'SICK BITCH', file:'audio/sick-bitch.mp3', bpm:74,phase:.72},
-  {title:'Reflection', file:'audio/reflection.mp3', bpm:114,phase:.49},
-  {title:'ONE GIRL',   file:'audio/one-girl.mp3',   bpm:87.5,phase:.6}];
+  {title:'ГОП ГОП ГОП',file:'audio/gop-gop-gop.mp3',bpm:89,phase:.18},
+  {title:'SICK BITCH', file:'audio/sick-bitch.mp3', bpm:74,phase:.82},
+  {title:'Reflection', file:'audio/reflection.mp3', bpm:114,phase:1.11},
+  {title:'ONE GIRL',   file:'audio/one-girl.mp3',   bpm:87.5,phase:1.38}];
 const VOL=.85,ELS={};
 function fadeOut(el){const v0=el.volume,t=performance.now(),iv=setInterval(()=>{const k=(performance.now()-t)/250;if(k>=1){clearInterval(iv);el.pause();el.volume=VOL}else el.volume=v0*(1-k)},16)}
 function musicStop(){if(AU.el){fadeOut(AU.el);AU.el=null}AU.tr=-1;ST.music=-1;ST.lastN=null}
@@ -219,7 +219,7 @@ function bubble(b,fixed){const k=fixed!=null?0:T-b.t,a=fixed!=null?fixed:k<.08?k
 /* ---------- the scene: intro, whips, intensity ---------- */
 const LVL_BEATS=[2,1,.5,.5],LVL_TRAUMA=[.16,.24,.34,.46];
 function setLvl(n){ST.lvl=cl(n,0,3);ST.lvlT=T;ST.lastN=null}
-function crack(p){p.lastCrack=T;const [tx,ty]=p.target,l=ST.lvl;sCrack(l);
+function crack(p){p.lastCrack=T;const [tx,ty]=p.target,l=ST.lvl;if(!ST.pre)sCrack(l);
   if(!REDUCED)ST.trauma=Math.min(1,ST.trauma+LVL_TRAUMA[l]);ST.pulse=Math.min(.35,ST.pulse+.1+l*.05);
   for(let i=0;i<6+l*6;i++){const a=rnd(Math.PI*1.05,Math.PI*1.95),v=rnd(30,70)*(1+l*.25);ST.sparks.push({x:tx,y:ty,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.7,t:T,life:rnd(.22,.42)})}
   for(let i=0;i<3+l;i++)ST.dust.push({x:tx+rnd(-6,6),y:ty+rnd(-1,2),r:rnd(2,4),t:T,life:rnd(.5,.9),vx:rnd(-8,8)})}
@@ -231,9 +231,11 @@ function sceneStep(dt){const k=T-t0;
     p.in=u>=1});
   const ready=ST.P.every(p=>p.in)&&k>4.4;
   if(ST.lvl>0&&T-ST.lvlT>4)setLvl(ST.lvl-1);                                                               // calms down without clicks
-  if(ready){const c=beatClock(),ib=LVL_BEATS[ST.lvl]*c.spb,n=Math.floor(c.now/ib);
+  if(ready){const c=beatClock(),ib=LVL_BEATS[ST.lvl]*c.spb,n=Math.floor(c.now/ib);if(ST.lastN===null)ST.armed=null;ST.pre=ST.armed===n;
     if(ST.lastN!==null&&n===ST.lastN+1&&c.now>=0){if(ST.lvl===3)ST.P.forEach(crack);else crack(ST.P[n&1])}ST.lastN=n;
-    ST.toNext=(n+1)*ib-c.now;ST.ib=ib;ST.nextWho=ST.lvl===3?-1:(n+1)&1}
+    ST.toNext=(n+1)*ib-c.now;ST.ib=ib;ST.nextWho=ST.lvl===3?-1:(n+1)&1;
+    // the sound of the crack is ordered a little ahead, minus the delay of the speakers or headphones, so that it is heard exactly on the beat
+    const late=ok()?AU.ctx.outputLatency||AU.ctx.baseLatency||0:0;if(ok()&&n>=-1&&ST.armed!==n+1&&ST.toNext<late+.07){ST.armed=n+1;for(let i=ST.lvl===3?2:1;i--;)sCrack(ST.lvl,Math.max(0,ST.toNext-late))}}
   ST.trauma=Math.max(0,ST.trauma-dt*1.5);ST.pulse=Math.max(0,ST.pulse-dt*2.2);
   ST.sparks=ST.sparks.filter(s=>T-s.t<s.life);ST.dust=ST.dust.filter(d=>T-d.t<d.life)}
 // the whip arm: wind-up before the crack, the snap onto the floor, then the whip lies slack
