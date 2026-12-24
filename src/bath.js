@@ -17,7 +17,7 @@ export class Bath {
     scene.add(zone.g); this.sp = [[LAMP[0], LAMP[1], 58, 2.6], ...SCO.map(([x, y, h]) => [x, y, h + 3.6, 3]), [-234, Y0 + 19, 87, 2.4], [TX + 2, TY - 3, 86, 2.6], [X0 - 40, TY + 30, 90, 9]].map(a => a); this.sc = this.sp.map((a, i) => zone.spark(i, ...a)); this.door(); this.lights(); this.water(); this.mirror(); this.toys(); this.walls(); this.things();
   }
   /* who is where: is the player inside, may one look in */
-  inside() { const { me } = this.C; return !me.up && me.x < -134 && me.y < -226.5 && me.y > -330; }
+  inside() { const { me } = this.C; return !me.up && me.x < -134 && me.y < -226.5 && me.y > -318; }
   get open() { return this.k > .02; }
 
   door() {
