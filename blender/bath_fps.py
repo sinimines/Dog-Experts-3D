@@ -135,8 +135,8 @@ g.limb([(bx-3.5, Y+1, 30.2), (bx-3.5, Y+3.5, 30.2), (bx-3.5, Y+3.7, 32.8)], .55,
 g.box(-202.6, -191.4, Y+6, Y+14, 18.2, 18.8, WIN, .2)
 for x, y, h, c in ((-200, 10, 5.5, '#4a0d19'), (-196.4, 9, 4.2, '#d9a6a4')): g.lathe(x, Y+y, [(1.5, 18.8), (1.5, 18.8+h*.75), (.5, 18.8+h*.85), (.5, 18.8+h)], mat(c, .25), 18)
 def candle(g, x, y, z, r=1.1, h=3): g.cyl(x, y, z, z+h, r, mat('#f7e6db', .5), n=18)
-CAND = [(-193.4, Y+10.5, 18.8, 1, 2.4), (-160, Y+14, 18.2, 1.3, 4), (-252, -264, 0, 1.5, 5), (-256, -266.6, 0, 1.5, 3)]
-for c in CAND[:2]: candle(g, *c)
+CAND = [(-193.4, Y+10.5, 18.8, 1, 2.4), (-160, Y+14, 18.2, 1.3, 4)]
+for c in CAND: candle(g, *c)
 MX0, MX1, MZ0, MZ1 = -201., -157., 35., 64.; g = Gp('bmir')
 for a, b, c, d in ((MX0-1, MX1+1, MZ0-1, MZ0), (MX0-1, MX1+1, MZ1, MZ1+1), (MX0-1, MX0, MZ0, MZ1), (MX1, MX1+1, MZ0, MZ1)): g.box(a, b, Y+.9, Y+2, c, d, BRA, .3)
 g.box(MX0, MX1, Y+.9, Y+1.4, MZ0, MZ1, BLK, 0)
@@ -237,11 +237,10 @@ def monstera(n, x, y, sc, bad):
         e = (x+cos(a)*R, y+sin(a)*R, h); g.tube([(x, y, 8*sc), (x+cos(a)*R*.4, y+sin(a)*R*.4, h*.7), e], .4, LF[1], False, 4); blade(g, e, (cos(a), sin(a), .15), 10*sc, 4.6*sc, LF[f % 3], True)
 palm('bpalm', -147, -304, 8.6, 13, 11, 15, [(-400, 400, -400, BY0+1.5), (BX1-1.5, 400, -400, 400), (V0-2, V1+1.5, -400, Y+22)])
 monstera('bmon', -252, -238, .86, [(-400, 400, BY1-1.5, 400), (BB0-1.5, BB1, -400, 400), (-400, tx+RXT+3.5, -400, 400), (-280, -245, -262, -247)])
-# rug, stool with towels, candles on the floor
+# rug, stool with towels
 g = Gp('brug', -222, -262); g.lathe(0, 0, [(17, .1), (17.6, .6), (17, 1.2)], TERRY('#7a2438'), 56, .62); g.lathe(0, 0, [(12, 1.1), (12.2, 1.45), (11.8, 1.5)], TERRY('#c98a90'), 56, .62)
 SXT, SYT = -263., -250.; g = Gp('bstool'); g.cyl(SXT, SYT, 13, 14.4, 5, WOOD); [g.limb([(SXT+3.2*cos(a), SYT+3.2*sin(a), 13), (SXT+4.4*cos(a), SYT+4.4*sin(a), .6)], .6, WOODZ) for a in (.5, 2.6, 4.7)]
 for i, c in enumerate((TOW, TOW2, TOW)): g.se(SXT, SYT, 15.3+i*1.7, 3.7, 2.8, .9, c, .4, .35)
-for c in CAND[2:4]: candle(g, *c)
 
 # ═════════ the stairs: twelve steps up, a landing with a round window, twelve steps back, a door that is not ready yet
 ST = mat('#8a5432', .4, kind='woodx', scale=8, c2='#633920', bump=.22); RI = mat('#6a3f26', .5, kind='woodx', scale=8, c2='#4c2a18', bump=.2); RUN = fabric('#7d1f38', .9); RUN2 = fabric('#c9a45a', .9); PAN = mat('#5a3423', .42, kind='woodz', scale=9, c2='#43251a', bump=.25); RAIL = mat('#7d4c2f', .35, kind='wood', scale=8, c2='#5e3520', bump=.2)
