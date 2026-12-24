@@ -2,15 +2,15 @@
    A walker looks half a second ahead, goes round the others, waits, finds another way, or steps aside and lets the other one pass. */
 import { room, clear, pocket, route, BODY, ground } from './nav.js';
 const PI = Math.PI, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SHAPE = { gsd: { sit: [[10, 6], [2, 7.5], [-5, 6]], paw: [[10, 7], [2, 7.5], [-5, 6]], roll: [[7, 8], [-6, 8]], run: [[13, 6], [3, 6.5], [-8, 6.5]] }, pup: { sit: [[3, 5], [-2, 5.5]], run: [[7, 4.6], [0, 5], [-7, 4.6]] }, cat: { _: [[0, 7]] } };
-/* things that move and are not in the map: pulled out chairs = [x, y, r, whose] */
-export const extra = [];
+/* things that move and are not in the map: pulled out chairs = [x, y, r, whose]; whose = a name, or a set of names */
+export const extra = []; const own = (who, p) => who === p.key || (who instanceof Set && who.has(p.key));
 let P = {}, me = null, now = () => 0; export function crowd(people, player, time) { P = people; me = player; now = time; }
 /* the circles of a character at x, y looking along a */
 export function circles(k, p, x = p.root.position.x, y = p.root.position.y, a = p.yaw) { if (p.S) { const s = SHAPE[k] || SHAPE.cat, L = s[p.state] || s.run || s._; return L.map(([d, r]) => [x + Math.cos(a) * d, y + Math.sin(a) * d, r]); } const o = [[x, y, BODY]]; if (p.legs === 'sit' || p.legs === 'lotus') { const f = p.pose === 'read' ? 8 : 6; o.push([x + Math.sin(a) * f, y - Math.cos(a) * f, 5.2]); } else if (p.pose === 'party') { const c = Math.cos(a) * 9, s = Math.sin(a) * 9; o.push([x + c, y + s, 4.4], [x - c, y - s, 4.4]); } else if (p.legs === 'low') o.push([x + Math.sin(a) * 9, y - Math.cos(a) * 9, 7.5]); return o; }
 const pairOk = (a, b) => { if (b === P.Teresa) [a, b] = [b, a]; return a === P.Teresa && (b === P.cat || (b === P.pup && a.s === 'chase')); };
 /* the smallest gap between p standing at x, y and everybody else (negative = inside); t = look that many seconds ahead */
 export function gap(p, x, y, a = p.yaw, t = 0, player = true) { let g = 99; const A = circles(p.key, p, x, y, a); for (const k in P) { const q = P[k]; if (q === p || !q.root.visible || !q.root.parent || pairOk(p, q) || (q.S && q.root.position.z > 9)) continue; const r = q.root.position; if (Math.abs(r.x - x) > 60 || Math.abs(r.y - y) > 60) continue; const mv = t && q.speed > 1 && !q.gl ? t * q.speed : 0, qa = q.S ? q.yawTo : q.yawTo - PI / 2, B = circles(k, q, r.x + Math.cos(qa) * mv, r.y + Math.sin(qa) * mv); if (q.gl) B.push([q.gl.b.x, q.gl.b.y, BODY]); for (const m of A) for (const n of B) g = Math.min(g, Math.hypot(m[0] - n[0], m[1] - n[1]) - m[2] - n[2]); }
-  for (const [ex, ey, er, who] of extra) if (who !== p.key) for (const m of A) g = Math.min(g, Math.hypot(m[0] - ex, m[1] - ey) - m[2] - er);
+  for (const [ex, ey, er, who] of extra) if (!own(who, p)) for (const m of A) g = Math.min(g, Math.hypot(m[0] - ex, m[1] - ey) - m[2] - er);
   if (player && me && !me.seat) for (const m of A) g = Math.min(g, Math.hypot(m[0] - me.x, m[1] - me.y) - m[2] - 4.5); return g; }
 const size = p => p.S ? (p.key === 'gsd' ? 6 : 4.6) : BODY;
 /* one step towards x, y. true when there */
@@ -25,7 +25,7 @@ export function go(p, x, y, sp, dt) {
   const won = d - Math.hypot(x - r.x, y - r.y); p.stuck = Math.max(0, (p.stuck || 0) + (won < sp * dt * .3 ? dt : -dt * 1.5)); if (!p.aside && p.stuck > (p.wait || .7)) unstick(p, x, y); void x0; void y0; return false;
 }
 /* everybody who is not walking, as discs a body of p must stay out of */
-function still(p) { const o = [], R = size(p) + .5; for (const k in P) { const q = P[k]; if (q === p || !q.root.visible || !q.root.parent || pairOk(p, q) || (q.S && q.root.position.z > 9) || q.speed > 1 || (q.trail && q.trail.length) || q.key === 'Teresa' && q.s === 'chase' || k === 'pup' && q.state === 'run') continue; for (const c of circles(k, q)) o.push([c[0], c[1], c[2] + R]); } for (const [x, y, r, who] of extra) if (who !== p.key) o.push([x, y, r + R]); return o; }
+function still(p) { const o = [], R = size(p) + .5; for (const k in P) { const q = P[k]; if (q === p || !q.root.visible || !q.root.parent || pairOk(p, q) || (q.S && q.root.position.z > 9) || q.speed > 1 || (q.trail && q.trail.length) || q.key === 'Teresa' && q.s === 'chase' || k === 'pup' && q.state === 'run') continue; for (const c of circles(k, q)) o.push([c[0], c[1], c[2] + R]); } for (const [x, y, r, who] of extra) if (!own(who, p)) o.push([x, y, r + R]); return o; }
 const passes = (L, x0, y0, x1, y1) => L.every(([a, b, r]) => { const ux = x1 - x0, uy = y1 - y0, u = Math.max(0, Math.min(1, ((a - x0) * ux + (b - y0) * uy) / (ux * ux + uy * uy || 1))), d = Math.hypot(a - x0 - ux * u, b - y0 - uy * u); return d >= r - .6 || d >= Math.hypot(a - x0, b - y0) - .1; });
 /* another way round those who stand still; if there is none, somebody steps aside */
 function unstick(p, x, y) { const T = now(), r = p.root.position; p.stuck = 0; p.wait = .6 + Math.random() * .5; const goal = p.trail && p.trail.length ? p.trail[p.trail.length - 1] : [x, y], block = still(p), near = []; for (const k in P) { const q = P[k]; if (q === p || !q.root.visible || !q.root.parent || pairOk(p, q) || (q.S && q.root.position.z > 9)) continue; const e = q.root.position, d = Math.hypot(e.x - r.x, e.y - r.y); if (d < 45 && q.trail && q.trail.length && !(q.speed > 1)) for (const c of circles(k, q)) block.push([c[0], c[1], c[2] + size(p) + .5]); if (d < 30 && q.trail && q.trail.length && !q.aside) near.push(q); }

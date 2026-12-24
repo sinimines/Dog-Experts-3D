@@ -35,3 +35,9 @@ body.touch #pk kbd{display:none}@media(max-height:480px){#pk .mine{flex-wrap:now
 #slotfx i:first-child{top:7px}#slotfx i:last-child{bottom:7px}#slotfx.on{opacity:1}#slotfx.jack i{animation-duration:.18s;filter:brightness(1.4)}
 @keyframes chase{to{background-position-x:72px}}@media(prefers-reduced-motion:reduce){#slotfx i{animation:none}}
 body:has(#slotfx.on) #dot{opacity:0}
+
+/* hidden numbers panel (P or a long press on ✨), see src/perf.js */
+#perf{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:270px;background:#1a0f30eb;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.35;pointer-events:none;z-index:7;font-variant-numeric:tabular-nums}
+#perf p{margin:0;display:flex;justify-content:space-between;gap:10px;color:#d9cdf0}#perf b{color:#fff;font-weight:600;text-align:right}#perf .big{font-size:16px}#perf .big b{color:#ffd166;font-weight:700}#perf small{display:block;margin-top:5px;font-size:12px;color:#cbbcec;overflow-wrap:anywhere}
+#hud button{-webkit-touch-callout:none}
+@media(max-width:700px){#perf{top:calc(66px + env(safe-area-inset-top))}}@media(max-height:480px){#perf{padding:7px 12px;font-size:13px;line-height:1.25}#perf .big{font-size:14px}}
