@@ -24,7 +24,9 @@ export class Jump {
   }
   cell(x, y) { return cl(Math.floor((row(y) - Y0) / S), 3, H - 4) * W + cl(Math.floor((x - X0) / S), 3, W - 4); }
   /* the highest thing under the feet that is not above z; 0 = nothing but the floor */
-  under(x, y, z) { const { top } = this, c = this.cell(x, y), hi = Math.min(TALL - 1, Math.floor(z / BIN)); let best = 0; for (const o of FEET) for (let h = hi; h >= 0 && (h + 1) * BIN > best; h--) { const v = top[(c + o) * TALL + h]; if (!v) continue; const q = (h + (v - 1) / 254) * BIN; if (q <= z) { if (q > best) best = q; break; } } return best; }
+  under(x, y, z) { const { top } = this, c = this.cell(x, y), hi = Math.min(TALL - 1, Math.floor(z / BIN)); let best = 0; for (const o of FEET) if (!this.wallAt(c + o, z)) for (let h = hi; h >= 0 && (h + 1) * BIN > best; h--) { const v = top[(c + o) * TALL + h]; if (!v) continue; const q = (h + (v - 1) / 254) * BIN; if (q <= z) { if (q > best) best = q; break; } } return best; }
+  /* does the thing in this spot go on upwards from z? then it is a side of something, not a top, and nobody climbs it like a ladder */
+  wallAt(c, z) { const { top } = this, h0 = Math.floor(z / BIN); if (z > CEIL + LEDGE) return true; for (let h = h0; h <= h0 + 2 && h < TALL; h++) { const v = top[c * TALL + h]; if (v && (h + (v - 1) / 254) * BIN > z) return true; } return false; }
   /* how much of the body, from a to b above the floor, is inside of something */
   inside(x, y, a, b) { const { top } = this, c = this.cell(x, y), lo = Math.max(0, Math.floor(a / BIN)), hi = Math.min(TALL - 1, Math.floor(b / BIN)); let n = 0; for (const o of BODY) for (let h = lo; h <= hi; h++) { const v = top[(c + o) * TALL + h]; if (v && (h + (v - 1) / 254) * BIN > a) n++; } return n; }
   /* a wall from the usual list counts here only if there is no shape behind it (a shut door), or if it moves (a dog); low = how high a thing that moves is, when one may jump over it (a dog's bed) */
@@ -37,7 +39,7 @@ export class Jump {
   tick(dt, x, y, base, flat) {
     const T = this.C.T(), under = z => Math.max(base, flat ? this.under(x, y, z) : 0); if (!this.high) this.z = base;
     if (this.on) { const s = under(this.z + STEP); if (s < this.z - STEP) { this.on = false; this.air = true; this.v = 0; this.edge = T; } else { this.z = s; if (s <= base + .6) this.on = false; } }
-    if (T - this.want < EARLY && (!this.air || T - this.edge < LATE)) { this.want = this.edge = -9; this.air = true; this.on = false; this.v = SPEED; this.used = true; this.C.noise2(.11, .1, 'bandpass', 480, .8, 0, 900); }
+    if (T - this.want < EARLY && (!this.air || T - this.edge < LATE)) { this.want = this.edge = -9; this.air = true; this.on = false; this.v = flat ? SPEED : SPEED * .7; this.used = true; this.C.noise2(.11, .1, 'bandpass', 480, .8, 0, 900); }
     if (this.air) {
       const from = this.z; this.v -= FALL * dt; let z = this.z + this.v * dt; if (this.v > 0 && flat) { if (z > CEIL || this.inside(x, y, from + HEAD, z + HEAD) > this.inside(x, y, from + HEAD, from + HEAD)) { z = Math.min(from, CEIL); this.v = 0; } }
       const s = under(from + (this.v > 0 ? 0 : LEDGE)); if (this.v <= 0 && z <= s && !(s > from && s > base && this.inside(x, y, s + STEP, s + HEAD) > this.inside(x, y, from + LEDGE, from + HEAD))) this.land(x, y, s, s > base + .6); else this.z = z;
