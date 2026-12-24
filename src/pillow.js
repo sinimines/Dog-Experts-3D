@@ -20,7 +20,7 @@ export class Pillow {
     const { C } = this, T = C.T(); if (this.on || T - this.hop < .45) return; this.hop = T; C.sfx.psh(); C.sfx.pat(); const say = C.note('pillow', -31, -40, 36);
     if (++this.n < 3) { say('Плюх! 🛋️', 1.2); return; }
     if (C.rug.open) { this.n = 2; say('Плюх! Спершу розгорни килим: цуценяті ніде бігти 🐶', 2.4); return; }     // the puppy grabs the cushion right where the photos lie
-    this.n = 0; if (C.guests.free('Teresa')) { say('Плюх! Цуценя чекає, поки Оля звільниться 🐶', 2.4); return; }
+    if (C.walk && C.walk.naps('pup')) { this.n = 2; C.walk.wake('pup'); say('Плюх! Цуценя почуло й прокинулось 🐶', 2.4); return; } this.n = 0; if (C.guests.free('Teresa')) { say('Плюх! Цуценя чекає, поки Оля звільниться 🐶', 2.4); return; }
     this.sat = C.P.Teresa.s === 'sit' || C.P.Teresa.s === 'home'; this.total = 0; this.set('ready'); C.P.pup.trail = C.P.pup.way = null; if (C.P.Teresa.s !== 'sit') C.P.Teresa.trail = C.P.Teresa.way = null; if (C.P.cat.on === 'sofa' || C.P.cat.jump) C.say('cat', 'Мяу?! Я тут сиджу! 😾');
   }
   set(s) { this.on = s; this.t = 0; this.k = 0; }
