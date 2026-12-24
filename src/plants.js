@@ -43,7 +43,7 @@ export class Plants {
     this.add({ name: 'Вазонок', m: [N.vase], at: [-98, -6, 29.4], r: 3.2, R: 4, h: 9, small: 1, box: [-103, -93, -11, -3, 28, 40], e: p => ['понюхати', () => { sfx.pop(); p.say('Пахне мʼятою 🌿'); }], extra: p => p.home ? ['хто там шурхотить?', () => bird.call()] : null, busy: () => bird.s ? 'Зачекай, снігур ще гуляє 🐦' : '' });
     this.add({ name: 'Рослина', m: [0, 1, 2, 3, 4, 5].map(i => N['plant-g' + i]), at: [113, -24, 0], r: 6, R: 12, h: 21, reach: 100, box: [103, 123, -34, -14, 0, 34], tall: () => 21 + (st.plant > 4 ? 24 : st.plant), e: p => ['полити', () => { sfx.pour(); drops(p); after(.8, () => { if (st.plant < 5) { st.plant++; show('plant', 'g' + st.plant); this.same(p); } p.say(st.plant >= 5 ? 'Розквітла! 🌸' : 'Росте… 🌱 ' + st.plant + '/5'); }); }] });
     this.add({ name: 'Сукулент', m: [suc], at: [122, -76, suc.position.z], r: 5, R: 6, h: 18, small: 1, e: p => ['полити', () => water(p, ['💧 Дякую!', '🌵 Не перелий'])] });
-    this.add({ name: 'Монстера', m: [N.monst], at: [102, -258, 0], r: 7.2, R: 14, h: 26, box: [92, 112, -268, -248, 0, 34], e: p => ['полити', () => { if (p.home) C.lounge.shake('monst', 1.6); water(p, 'Випустила новий листочок! 🌿'); }] });
+    this.add({ name: 'Монстера', m: [N.monst], at: [102, -258, 0], r: 7.2, R: 16, h: 26, box: [92, 112, -268, -248, 0, 34], e: p => ['полити', () => { if (p.home) C.lounge.shake('monst', 1.6); water(p, 'Випустила новий листочок! 🌿'); }] });
     this.add({ name: 'Плющ', m: [ivy], wall: [-277, 36, 16, -46], at: [-277, -50, 34.5], r: 3, R: 7, h: 9, small: 1, flat: 1, box: [-283, -271, -56, -46, 18, 42], e: p => ['полити', () => water(p, p.home ? 'Росте просто в борщ 🌿' : 'Тут теж непогано плестися 🌿')] });
     this.add({ name: 'Оливка', m: [N.kplant], at: [-151, -207, 0], r: 7, R: 11, h: 57, e: p => ['полити', () => water(p, 'Обіцяє оливки у 2031 році 🫒')] });
     [[322, 867, 'uplant0', 16], [168, 871, 'uplant1', 14]].forEach(([x, y, n, R]) => this.add({ name: 'Монстера', m: [lib[n]], at: [x, y, 0], r: 8, R, h: 44, box: [x - 9, x + 9, y - 9, y + 9, 0, 44], e: p => ['полити', () => water(p, ['Дякую! Новий листок скоро 🌿', 'Буль-буль 💧'])] }));
@@ -125,11 +125,11 @@ export class Plants {
     return this.alone(x, y, 2);
   }
   /* people and animals go round it (crowd.js) */
-  block(extra) { for (const p of this.L) if (p !== this.held && !p.s.off) extra.push([p.x, p.y, Math.max(p.r, p.R * .75), '']); }
+  block(extra) { for (const p of this.L) if (p !== this.held && p.z < 3) extra.push([p.x, p.y, Math.max(p.r, p.R * .75), '']); }
   /* it lands softly: a small squash */
   up(p, t) { p.pop = t; }
   tick(dt) {
-    const { C } = this, { me } = C, p = this.held; for (const q of this.L) { if (q !== p) { const here = floorOf(q.x, q.y) === floorOf(me.x, me.y); if (!q.home) q.o.visible = here; q.sh.visible = here && (!q.home || !!(q.floor && q.clean)); } if (q.pop) { q.pop += dt; const u = Math.min(1, q.pop / .4), k = Math.sin(u * PI * 2) * .06 * (1 - u); q.o.scale.set(1 + k, 1 + k, 1 - k); if (u >= 1) { q.pop = 0; q.o.scale.setScalar(1); } } }
+    const { C } = this, { me } = C, p = this.held; const J = C.jump; for (const q of this.L) { /* a pot on furniture stands in the way only of somebody who has jumped up there */ if (q !== p && q.z > 3) q.s.off = !(J && J.high && J.z > q.z - 3 && J.z < q.z + q.h); if (q !== p) { const here = floorOf(q.x, q.y) === floorOf(me.x, me.y); if (!q.home) q.o.visible = here; q.sh.visible = here && (!q.home || !!(q.floor && q.clean)); } if (q.pop) { q.pop += dt; const u = Math.min(1, q.pop / .4), k = Math.sin(u * PI * 2) * .06 * (1 - u); q.o.scale.set(1 + k, 1 + k, 1 - k); if (u >= 1) { q.pop = 0; q.o.scale.setScalar(1); } } }
     if (!p) return; if (!C.playing()) return this.back(p);
     /* in the hands, a little to the right; made smaller and nearer by the same factor, so that it looks its size and does not go into walls */
     this.t = Math.min(1, this.t + dt * 4); const h = p.tall ? p.tall() : p.h, big = Math.min(1, 24 / h), k = .3, e = this.t * (2 - this.t), sway = Math.sin(me.bob) * .5; p.o.scale.setScalar(k * big); p.o.position.set((p.small ? 7 : 13) * k, ((p.small ? -11 : -23) - (1 - e) * 14 + sway) * k, (p.small ? -22 : -34) * k); p.o.rotation.set(-PI / 2 + .1, 0, 0); this.light(p, C.place()); p.o.traverse(q => q.layers.enable(6));
