@@ -100,14 +100,14 @@ class G:
         for i in range(nu): F.append((a, (i+1) % nu, i)); F.append((a+1, (nv-2)*nu+i, (nv-2)*nu+(i+1) % nu))
         return s.add(V, F, m)
     def ball(s, x, y, z, r, m, n=20): return s.se(x, y, z, r, r, r, m, nu=n, nv=max(6, n//2))
-    def lathe(s, x, y, prof, m, n=40, ry=1):
-        """prof: [(radius, z)…] from bottom to top"""
+    def lathe(s, x, y, prof, m, n=40, ry=1, cap=True):
+        """prof: [(radius, z)…] from bottom to top; cap=False leaves it open, like a lamp shade"""
         V = []; F = []
         for r, z in prof:
             for i in range(n): a = 2*math.pi*i/n; V.append((x+r*math.cos(a), y+r*ry*math.sin(a), z))
         for j in range(len(prof)-1):
             for i in range(n): F.append((j*n+i, j*n+(i+1) % n, (j+1)*n+(i+1) % n, (j+1)*n+i))
-        F.append(tuple(range(n-1, -1, -1))); F.append(tuple((len(prof)-1)*n+i for i in range(n)))
+        if cap: F.append(tuple(range(n-1, -1, -1))); F.append(tuple((len(prof)-1)*n+i for i in range(n)))
         o = s.add(V, F, m); e = o.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = math.radians(50); return o
     def cyl(s, x, y, z0, z1, r, m, r2=None, n=28): return s.lathe(x, y, [(r, z0), (r2 if r2 is not None else r, z1)], m, n)
     def tube(s, pts, r, m, closed=False, res=8, spline='smooth'):

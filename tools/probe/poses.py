@@ -1,5 +1,5 @@
 from base import *
-b,pg=open_(); js=open('poses.js').read()
+b,pg=open_(); js=open(HERE/'poses.js').read()
 names=sys.argv[1:] or pg.evaluate("Object.keys(DX.guests.cards)")
 R=[]
 import time

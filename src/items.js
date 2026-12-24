@@ -20,11 +20,9 @@ export default function addItems({ scene, N, hit, solidDisc, say, sfx, moving })
   const next = list => { let i = 0; return () => list[i++ % list.length]; };
   put('mid_century_lounge_chair', 36, -98, -42, .6, 1.1);   // in the reading corner, on its rug; measured so that Sonya's home seat (game.js, HOME.Ave) is on its cushion
   touch(put('boombox', 17, -104, -181, .7, 0), 'Бумбокс', 'послухати', next(['📻 Шшш… лоу-фай!', '📻 «З Новим роком!»'])); solidDisc(-104, -181, 8);
-  const otto = put('Ottoman_01', 17, -108, -199, .2, 0); otto.userData.ottoman = true; touch(otto, 'Шкіряний пуф', 'поплескати', next(['Пуф! 💨', 'М’якенький'])); solidDisc(-108, -199, 9);
+  const otto = put('Ottoman_01', 17, -108, -199, .2, 0); touch(otto, 'Шкіряний пуф', 'поплескати', next(['Пуф! 💨', 'М’якенький'])); solidDisc(-108, -199, 9);
   touch(put('throw_pillows_01', 17, -61, -275, .1, 0), 'Подушки', 'збити', next(['Пух-пух! 🪶', 'Зручно!'])); solidDisc(-61, -275, 9);
   touch(put('potted_plant_04', 18, 122, -76), 'Сукулент', 'полити', next(['💧 Дякую!', '🌵 Не перелий']));
   touch(put('cassette_player', 7, 121, -179, -1.3), 'Касетник', 'натиснути play', next(['▶️ Клац!', '📼 Перемотую…']));
   const uke = put('Ukulele_01', 22, 124, -92, -1.57, 0); uke.rotation.y = .12; touch(uke, 'Укулеле', 'побриньчати', next(['🎵 Брінь-брінь', '🎶 Ля-ля-ля'])); solidDisc(124, -92, 5);
-  solids.push(scene.children.find(m => m.userData.ottoman));
-  touch(put('tea_set_01', 13, -108, -199, .5), 'Чайний сервіз', 'налити чаю', next(['🫖 Ромашковий', '☕ Ще горнятко?']));
 }
