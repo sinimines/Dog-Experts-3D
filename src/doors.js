@@ -1,7 +1,7 @@
 /* The two doors. Everybody who is called comes in through the front one (where the game begins); the left one leads to the kitchen.
    A door never opens into somebody and never closes on anybody; the leaf itself is solid, it moves you aside. */
 import * as THREE from 'three';
-import { KIT } from './nav.js';
+import { KIT, floorOf } from './nav.js';
 import { LITMAT } from './mesh.js';
 import { snowman, Person } from './people.js';
 import { moving } from './render.js';
@@ -37,7 +37,7 @@ export class Doors {
   intro(op) { this.op = op; }
   openFront(d) { this.front.until = Math.max(this.front.until, this.C.T() + d); }
   /* is there a free line between the main room and the kitchen? (a, b = [x, y] or points with z) */
-  sees(ax, ay, bx, by, z = 0, arch = true) { const at = x => ay + (by - ay) * (x - ax) / (bx - ax); if (ax > KIT.dx !== bx > KIT.dx) { const y = at(KIT.dx); if (!(this.kit.k > .3 && y > KIT.dy0 && y < KIT.dy1 && z < 58)) return false; } if (arch && ax > 133 !== bx > 133) { const y = at(133); if (!(y > -262 && y < -206 && z < 70)) return false; } return true; }
+  sees(ax, ay, bx, by, z = 0, arch = true) { if (ay > 400 || by > 400) return floorOf(ax, ay) === floorOf(bx, by); const at = x => ay + (by - ay) * (x - ax) / (bx - ax); if (ax > KIT.dx !== bx > KIT.dx) { const y = at(KIT.dx); if (!(this.kit.k > .3 && y > KIT.dy0 && y < KIT.dy1 && z < 58)) return false; } if (arch && ax > 133 !== bx > 133) { const y = at(133); if (!(y > -262 && y < -206 && z < 70)) return false; } return true; }
   tick(dt) { const { C } = this, T = C.T(), v = this.v, u = v.on ? T - v.on : -1;
     /* the kitchen door opens by itself for those who walk through it */
     if (!this.kit.want && this.kit.people((r, p) => (p.speed > 1 || (p.trail && p.trail.length)) && Math.abs(r.x + 134) < 46 && Math.abs(r.y + 114) < 34 && p.trail && p.trail.some(q => q[0] > KIT.dx !== r.x > KIT.dx))) this.kit.until = T + 1.2;

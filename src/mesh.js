@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };            // three keeps colours linear inside
 export const shade = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(n >> 16) << 16) | (f(n >> 8 & 255) << 8) | f(n & 255)).toString(16).slice(1); };
 const KIND = { null: 0, fabric: 1, noise: 2, wood: 3, woodx: 4, woodz: 5, knit: 6, leather: 7, wood45: 8, wood135: 9 };
-const PALN = 1024, palData = new Float32Array(PALN * 3 * 4), palTex = new THREE.DataTexture(palData, 3, PALN, THREE.RGBAFormat, THREE.FloatType); let palCount = 0; const palKeys = {};
+const PALN = 2048, palData = new Float32Array(PALN * 3 * 4), palTex = new THREE.DataTexture(palData, 3, PALN, THREE.RGBAFormat, THREE.FloatType); let palCount = 0; const palKeys = {};
 export function mat(c, rough = .6, o = {}) {
   const key = c + rough + JSON.stringify(o); if (key in palKeys) return palKeys[key];
   const i = palCount++, a = lin(c), b = lin(o.c2 || shade(c, -.32)); palData.set([...a, KIND[o.kind || null], ...b, o.scale || 1, rough, o.metal || 0, o.emit || 0, o.kind ? (o.bump ?? .3) : 0], i * 12); palTex.needsUpdate = true; return palKeys[key] = i;
@@ -118,13 +118,15 @@ export const LITMAT = patch(std(), 'lit'), BAKEDMAT = patch(std(), 'vert');
 function mapMat(a, b, c, ref) { const m = std(); m.userData = { lm0: { value: a }, lm1: { value: b }, lm2: { value: c } }; return patch(m, ref ? 'mapref' : 'map'); }
 async function inflate(b64) { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); return new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); }
 /* light probes → two small 3D textures; probes that ended up inside furniture borrow the light of their neighbours */
-async function loadProbes(...grids) {
+async function loadProbes(...grids) { useProbes(await probeGrid(...grids)); }
+export const useProbes = p => { GFX.uPA.value = p.t[0]; GFX.uPB.value = p.t[1]; GFX.uPlo.value.fromArray(p.lo); GFX.uPst.value.fromArray(p.st); GFX.uPn.value.fromArray(p.n); }, probesNow = () => ({ t: [GFX.uPA.value, GFX.uPB.value], lo: GFX.uPlo.value.toArray(), st: GFX.uPst.value.toArray(), n: GFX.uPn.value.toArray() });
+async function probeGrid(...grids) {
   const [A] = grids, st = A.st, lo = [0, 1, 2].map(a => Math.min(...grids.map(g => g.lo[a]))), [nx, ny, nz] = [0, 1, 2].map(a => Math.max(...grids.map(g => Math.round((g.lo[a] - lo[a]) / st[a]) + g.n[a]))), n = nx * ny * nz, T = [0, 1].map(() => new Uint8Array(n * 6 * 4)), ok = new Uint8Array(n), v = new Float32Array(n * 48);
   for (const p of grids) { const d = await inflate(p.d), [mx, my, mz] = p.n, m = mx * my * mz, o = [0, 1, 2].map(a => Math.round((p.lo[a] - lo[a]) / st[a])), at = (c, i, k) => d[c * m * 6 + i * 6 + k];                    // every room has its own grid on the same raster; here they become one
     for (let z = 0; z < mz; z++) for (let y = 0; y < my; y++) for (let x = 0; x < mx; x++) { const i = (z * my + y) * mx + x, j = ((z + o[2]) * ny + y + o[1]) * nx + x + o[0]; let s = 0; for (let k = 0; k < 6; k++) { for (let c = 0; c < 8; c++) v[j * 48 + k * 8 + c] = at(c, i, k); s += at(0, i, k) + at(1, i, k) + at(2, i, k); } ok[j] = s > 18 * 16; } }
   for (let it = 0; it < 6; it++) { const add = []; for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = (z * ny + y) * nx + x; if (ok[i]) continue; let c = 0; const a = new Float32Array(48); for (const [X, Y, Z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const q = x + X, w = y + Y, e = z + Z; if (q < 0 || w < 0 || e < 0 || q >= nx || w >= ny || e >= nz) continue; const j = (e * ny + w) * nx + q; if (ok[j]) { c++; for (let t = 0; t < 48; t++) a[t] += v[j * 48 + t]; } } if (c) add.push([i, a, c]); } for (const [i, a, c] of add) { ok[i] = 1; for (let t = 0; t < 48; t++) v[i * 48 + t] = a[t] / c; } }
   for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) for (let c = 0; c < 8; c++) T[c >> 2][(k * n + i) * 4 + (c & 3)] = v[i * 48 + k * 8 + c];
-  [GFX.uPA, GFX.uPB].forEach((u, j) => { const t = new THREE.Data3DTexture(T[j], nx, ny, nz * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; u.value = t; }); GFX.uPlo.value.fromArray(lo); GFX.uPst.value.fromArray(st); GFX.uPn.value.set(nx, ny, nz);
+  return { t: T.map(d => { const t = new THREE.Data3DTexture(d, nx, ny, nz * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; }), lo, st, n: [nx, ny, nz] };
 }
 
 /* ---------- the room file written by Blender ---------- */
@@ -144,6 +146,17 @@ async function loadFile(R) {
     p += 19 * v; const ix = new Uint32Array(i); let run = 0; for (let q = 0; q < i; q++) { run += (buf[p + q] | buf[p + i + q] << 8 | buf[p + 2 * i + q] << 16 | buf[p + 3 * i + q] << 24); ix[q] = run; } p += 4 * i;
     g.setIndex(new THREE.BufferAttribute(ix, 1)); const o = new THREE.Mesh(g, sh ? mm : BAKEDMAT); o.name = n; nodes[n] = o;
   } for (const n of ['trim', 'porch']) if (nodes[n]) chunks(nodes[n]); return nodes;
+}
+/* a floor of its own (floors.js): its meshes and its light, nothing is joined with the house */
+export async function loadAnnex(R) { return { N: await loadFile(R), probes: await probeGrid(R.probes) }; }
+/* a hole for a doorway: what is inside the box [x0, x1, y0, y1, z0, z1] is cut out of the mesh, triangles on its edge are divided */
+export function cutHole(mesh, box) {
+  const g = mesh.geometry, A = Object.entries(g.attributes), I = g.index.array, P = g.attributes.position.array, out = A.map(() => []), ix = [], n0 = g.attributes.position.count; let extra = 0, hit = false; const lo = [box[0], box[2], box[4]], hi = [box[1], box[3], box[5]];
+  const val = v => v < n0 ? A.map(([, a]) => Array.from(a.array.subarray(v * a.itemSize, (v + 1) * a.itemSize))) : new Error();
+  for (let i = 0; i < I.length; i += 3) { const T = [I[i], I[i + 1], I[i + 2]]; let away = false; for (let a = 0; a < 3 && !away; a++) { const q = T.map(v => P[v * 3 + a]); if (Math.max(...q) <= lo[a] + 1e-3 || Math.min(...q) >= hi[a] - 1e-3) away = true; } if (away) { ix.push(...T); continue; }
+    hit = true; const pi = A.findIndex(([k]) => k === 'position'); let poly = T.map(val); const keep = L => { if (L.length < 3) return; const b = n0 + extra; for (const v of L) { v.forEach((d, k) => out[k].push(...d)); extra++; } for (let k = 1; k < L.length - 1; k++) ix.push(b, b + k, b + k + 1); };
+    for (let a = 0; a < 3 && poly.length > 2; a++) for (const [lim, s] of [[lo[a], 1], [hi[a], -1]]) { const inn = [], off = []; for (let k = 0; k < poly.length; k++) { const u = poly[k], v = poly[(k + 1) % poly.length], du = (u[pi][a] - lim) * s, dv = (v[pi][a] - lim) * s; (du >= 0 ? inn : off).push(u); if (du >= 0 !== dv >= 0) { const t = du / (du - dv), m = u.map((d, j) => A[j][0] === 'mi' ? d : d.map((x, c) => x + (v[j][c] - x) * t)); inn.push(m); off.push(m); } } keep(off); poly = inn; } }
+  if (hit) { A.forEach(([k, a], j) => { const D = new a.array.constructor(a.array.length + out[j].length); D.set(a.array); D.set(out[j].map(v => a.array instanceof Float32Array ? v : Math.round(v)), a.array.length); g.setAttribute(k, new THREE.BufferAttribute(D, a.itemSize, a.normalized)); }); g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix), 1)); } for (const c of mesh.children) if (c.isMesh) cutHole(c, box);
 }
 /* One mesh that surrounds the player is always drawn whole. Cut it into compact pieces, so that those behind the camera are skipped.
    The first piece stays in the mesh, the rest become its children: they hide and move together with it. No triangle changes. */
