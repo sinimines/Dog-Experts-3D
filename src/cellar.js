@@ -1,24 +1,24 @@
 /* Floor −2, under the gym: the owner's own scene (basement/ in her archive), as it was: a 2D picture 384×216 with its own light, sound and four tracks (audio/).
-   The lift comes, its doors open and the scene is seen through them (peek), then it takes the whole screen; the game waits meanwhile. «Нагору»: back into the lift, which goes home.
+   The way there is the hatch behind the monstera (hatch.js): its lid opens, red light and a piece of the scene are seen in the hole (peek), then the scene takes the whole screen; the game waits meanwhile. «Нагору»: back to the hatch.
    Only the ends were changed for the game: where the elements are, start and stop. */
 import * as THREE from 'three';
 import { SND, hush } from './audio.js';
 const HTML = `<div class="stage"><canvas width="768" height="432" aria-label="Підвал у червоному світлі: SUSAN у кайданах на стіні, двоє в латексі з батогами, мальтіпу в клітці, чотири кнопки з музикою"></canvas>
-<div class="hud"><button class="up" type="button" title="Нагору, у ліфт">↑ Нагору</button><button class="snd" type="button" aria-pressed="false" title="Увімкнути звук">🔇</button></div>
+<div class="hud"><button class="up" type="button" title="Нагору">↑ Нагору</button><button class="snd" type="button" aria-pressed="false" title="Увімкнути звук">🔇</button></div>
 <p class="hint">Клікни по людях із батогами — буде сильніше. Кнопки на стіні — музика, подвійний клік — тиша.</p></div>`;
 export class Cellar {
-  constructor(C) {
-    this.C = C; const el = this.el = document.createElement('div'); el.id = 'cellar'; el.className = 'hide'; el.innerHTML = HTML; document.body.append(el); this.s = scene(q => el.querySelector(q), () => this.close());
-    /* what is seen from the cabin: the middle of the picture, as wide as the door */
-    const t = this.tex = new THREE.CanvasTexture(this.s.canvas); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.repeat.x = 28 / 56 * 432 / 768; t.offset.x = (1 - t.repeat.x) / 2; const m = new THREE.MeshBasicMaterial({ map: t }); m.userData.dim = 1; this.peek = new THREE.Mesh(new THREE.PlaneGeometry(28.4, 56.4), m); this.peek.rotation.set(Math.PI / 2, 0, 0); this.peek.visible = false; this.peek.name = 'ліфт';
+  constructor(C, w, h, left) {
+    this.C = C; this.left = left; const el = this.el = document.createElement('div'); el.id = 'cellar'; el.className = 'hide'; el.innerHTML = HTML; document.body.append(el); this.s = scene(q => el.querySelector(q), () => this.close());
+    /* what is seen in the hole: the middle of the picture */
+    const t = this.tex = new THREE.CanvasTexture(this.s.canvas); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.repeat.x = w / h * 432 / 768; t.offset.x = (1 - t.repeat.x) / 2; const m = new THREE.MeshBasicMaterial({ map: t }); m.userData.dim = 1; this.peek = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); this.peek.visible = false; this.peek.noShadow = true;
     /* while the scene is on, the keys belong to it */
     addEventListener('keydown', e => { if (!this.full || e.metaKey || e.ctrlKey) return; e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Escape') this.s.up(); if (e.code === 'KeyM') this.s.toggle(); }, true);
   }
-  /* the lift has come */
+  /* the lid begins to open */
   come() { this.peek.visible = true; this.s.start(); }
   tick() { if (this.peek.visible) this.tex.needsUpdate = true; }
   open() { if (this.full) return; this.full = true; this.C.pause(true); hush(true); this.el.classList.remove('hide'); this.s.sound(SND.on); }
-  close() { this.tex.needsUpdate = true; this.full = false; this.el.classList.add('hide'); hush(false); this.C.pause(false); this.C.floors.lift.to = 0; }
+  close() { this.tex.needsUpdate = true; this.full = false; this.el.classList.add('hide'); hush(false); this.C.pause(false); this.left(); }
   gone() { this.peek.visible = false; this.s.stop(); }
 }
 function scene($,left){let run=0,raf=0,hintId=0;
@@ -302,7 +302,7 @@ $('.snd').addEventListener('click',()=>setSound(!AU.on,true));
 $('.up').addEventListener('click',()=>{clearTimeout(BT.id);BT.i=-1;if(!ST.leaving){ST.leaving=1;musicStop();setLvl(0)}});
 document.addEventListener('visibilitychange',()=>{if(!run)return;if(AU.ctx&&document.hidden){AU.ctx.suspend();if(AU.el)AU.el.pause()}else{if(AU.ctx&&AU.on)AU.ctx.resume();if(AU.el)AU.el.play().catch(()=>{})}});
 drawShell();
-/* the lift is here: the scene starts from its beginning; the lift goes away: everything stops */
+/* the lid opens: the scene starts from its beginning; the lid is shut: everything stops */
 function start(){if(run)return;run=1;ST.fade=1;ST.leaving=0;AU.muted=false;restart();ST.barks.length=0;ST.title=null;ST.dogT=T+2;last=performance.now();$('.hint').classList.remove('hide');clearTimeout(hintId);hintId=setTimeout(()=>$('.hint').classList.add('hide'),9000);raf=requestAnimationFrame(frame)}
 function stop(){run=0;cancelAnimationFrame(raf);if(AU.ctx){musicStop();AU.on=false;AU.master.gain.setTargetAtTime(0,AU.ctx.currentTime,.05)}}
 return{canvas:cv,start,stop,sound:on=>setSound(on,true),toggle:()=>setSound(!AU.on,true),up:()=>$('.up').click()}}
