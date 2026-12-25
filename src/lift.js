@@ -42,7 +42,7 @@ export class Lift {
   at(x, y, lim = 8.2) { const s = STOPS[floorOf(x, y)]; return y - s.w < lim && y - s.w > -DEEP - 2 && Math.abs(x - s.x) < HALF; }
   inside() { const m = this.C.me; return this.C.playing() && this.at(m.x, m.y, -4); }
   /* where the player may stand near the lift; null = the usual rules */
-  clamp(x, y, R) { const m = this.C.me, f = floorOf(m.x, m.y), s = STOPS[f], d = y - s.w, was = m.y - s.w, open = this.f === f && this.k > .6; if (Math.abs(m.x - s.x) > HALF + 1) return null;
+  clamp(x, y, R) { const m = this.C.me, f = floorOf(m.x, m.y), s = STOPS[f], d = y - s.w, was = m.y - s.w, open = this.f === f && this.k > .6; if (Math.abs(m.x - s.x) > HALF + 1 || was < -DEEP) return null;
     if (was < -4) { const e = cl(d, -DEEP + R, open ? 99 : -3.4 - R); if (e > R + 3) return null; const h = e > -8.6 ? 14 - R : HALF - R; return [cl(x, s.x - h, s.x + h), s.w + e]; }
     if (open && d < R + 3 && Math.abs(x - s.x) < 14.5 - R) return [cl(x, s.x - 14 + R, s.x + 14 - R), Math.max(y, s.w - DEEP + R)]; return null; }
   /* ---------- guests ---------- */
