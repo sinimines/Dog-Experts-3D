@@ -3,10 +3,9 @@
    Coordinates here are those of course.js; the world is moved by (OX, OY). */
 import * as THREE from 'three';
 import { OX, OY, X, Y, TY, CR, P, SIDE, GOLD, NAMES, TIPS, JUMP, FALL, LAUNCH, LIFT, treeR, near } from './course.js';
-import { scenery, nightLight, nightEnv, firework, zipAt, BUL } from './roof-set.js';
+import { scenery, lampsNear, nightLight, nightEnv, firework, zipAt, BUL } from './roof-set.js';
 import { Person, shepherd } from './people.js';
 import { loop } from './audio.js';
-import { NL, GLOWS } from './mesh.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = u => u * u * (3 - 2 * u);
 const EYE = 37, STEP = 3.2, LEDGE = 6, HEAD = 36, FOOT = 3, BODY = 4, LATE = .1, EARLY = .14, PRESS = .13;                 // as in jump.js
 const GRACE = .18, TURN = 16, KEY = 'dx-roof', SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];                          // GRACE: a lamp still holds for a moment after it goes out; TURN: seconds the clock needs for a whole turn
@@ -21,7 +20,7 @@ export class Roof {
     const s = load(); this.best = s.best || {}; this.found = new Set(s.gold || []); this.easy = s.easy ?? matchMedia('(pointer:coarse)').matches; this.el = document.getElementById('run'); this.probes = nightLight(); this.idle();
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify({ best: this.best, gold: [...this.found], easy: this.easy })); } catch (e) { /* a private window: only this visit counts */ } }
-  on() { const { me } = this.C; return me.y > 400 && me.x > 1000; }
+  on() { const { me } = this.C; return me.y > 400 && me.x > 1000 && me.x < 4000; }
   idle() { this.z = this.v = 0; this.air = false; this.base = null; this.sink = null; this.want = this.edge = -9; this.dip = this.dv = 0; this.run = { ph: 'idle', t: 0, falls: 0, check: null, step: 0, zone: 1, tips: new Set() }; }
   /* ---------- made for the first ride ---------- */
   build() {
@@ -149,7 +148,7 @@ export class Roof {
     if (u > 3) { q.t = 0; q.heard = 0; b.on = true; o.visible = true; o.position.set(p.x, p.y, p.z); } }
   hud() { const { run } = this, go = run.ph === 'go' || run.ph === 'done', s = [go ? clock(run.t) : this.best[+this.easy] ? 'Рекорд ' + clock(this.best[+this.easy]) : 'Паркур', go ? `${NAMES[run.zone]} · ${run.zone} з 8` : run.ph === 'ready' ? 'Зійди з килимка' : 'Стань на лапку 🐾', `Висота ${Math.max(0, Math.round(this.z / 18.8))} м`], k = s.join(); if (k === this.sk) return; this.sk = k; [...this.el.children].forEach((e, i) => { e.textContent = s[i]; }); }
   /* the 16 lamps nearest to the player; called when the light of the floor is set */
-  shineOn() { const { S, C } = this, g = GLOWS, x = C.me.x - OX, y = C.me.y - OY, z = C.me.z, T = C.T(); if (!this.near || T - this.nearT > .2) { this.nearT = T; for (const l of S.lamps) l.d = Math.hypot(l.x - x, l.y - y, l.z - z); this.near = S.lamps.slice().sort((a, b) => a.d - b.d); } for (let i = 0; i < NL; i++) { const l = this.near[i]; if (!l) { g.uNC.value[i].setRGB(0, 0, 0); continue; } g.uNA.value[i].set(OX + l.x, OY + l.y, l.z, l.r); g.uNB.value[i].set(OX + l.x + .5, OY + l.y, l.z, 1); g.uNC.value[i].copy(l.c).multiplyScalar(l.on); } }
+  shineOn() { lampsNear(this, this.S.lamps, this.C, OX, OY); }
 }
 const floorsLift = C => C.floors.lift.inside(), $fade = on => document.getElementById('fade').classList.toggle('on', on);
 export { OX, OY };

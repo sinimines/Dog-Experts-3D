@@ -39,7 +39,7 @@ export class Lift {
     const b = [s.x - HALF, s.x + HALF, s.w - DEEP, s.w - 3, 0, 62], go = j => () => { const t = NEXT[f][j]; return [GO[t], () => { C.sfx.click(); if (this.to == null) this.to = t; else C.toast('Уже їдемо 🛗'); }]; }; C.hit({ box: b, name: 'Ліфт', low: 1, when: () => this.inside(), e: go(0), f: go(1), r: go(2) }); }
   show(t) { if (t === this.sk) return; this.sk = t; const x = this.tex.userData.c.getContext('2d'); x.fillStyle = '#160d18'; x.fillRect(0, 0, 96, 48); x.fillStyle = '#ffb35c'; x.font = '700 36px Rubik,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 48, 26); this.tex.needsUpdate = true; }
   /* is a spot in the cabin or in its doorway? */
-  at(x, y, lim = 8.2) { const s = STOPS[floorOf(x, y)]; return y - s.w < lim && y - s.w > -DEEP - 2 && Math.abs(x - s.x) < HALF; }
+  at(x, y, lim = 8.2) { const s = STOPS[floorOf(x, y)]; return !!s && y - s.w < lim && y - s.w > -DEEP - 2 && Math.abs(x - s.x) < HALF; }
   inside() { const m = this.C.me; return this.C.playing() && this.at(m.x, m.y, -4); }
   /* where the player may stand near the lift; null = the usual rules */
   clamp(x, y, R) { const m = this.C.me, f = floorOf(m.x, m.y), s = STOPS[f], d = y - s.w, was = m.y - s.w, open = this.f === f && this.k > .6; if (Math.abs(m.x - s.x) > HALF + 1 || was < -DEEP) return null;
