@@ -24,7 +24,7 @@ function pickOut(mesh, b, not = () => false) {
 /* the ivy hangs from its shelf; on a table or on the floor its vines lie round the pot */
 function lay(g) { const h = g.clone(), P = h.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z > .5) continue; const l = Math.hypot(x, y); if (l < 3) continue; const k = 1 + Math.max(0, .5 - z) * .3 / l; P.setXYZ(i, x * k, y * k, .35 + (z * 7 % 1 + 1) % 1 * .5); } h.computeVertexNormals(); h.computeBoundingSphere(); return h; }
 /* the baked light of the floor has a dark spot where the pot stood: it is painted over with the light round it, in the three pictures of that floor. Done once, when the pot is taken for the first time */
-function clean(shell, x, y, r, wall) {   // wall = y of a wall: then the spot is at x, z = y on it
+export function clean(shell, x, y, r, wall) {   // wall = y of a wall: then the spot is at x, z = y on it
   const g = shell.geometry, P = g.attributes.position, U = g.attributes.lmuv, I = g.index.array, m = shell.material.userData, S0 = wall == null ? 0 : wall, off = v => Math.abs((wall == null ? P.getZ(v) : P.getY(v)) - S0), PY = v => wall == null ? P.getY(v) : P.getZ(v); if (!U || !m.lm0) return;
   for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]]; if (Math.max(off(a), off(b), off(c)) > .4) continue; const ax = P.getX(a), ay = PY(a), ux = P.getX(b) - ax, uy = PY(b) - ay, vx = P.getX(c) - ax, vy = PY(c) - ay, D = ux * vy - uy * vx; if (Math.abs(D) < 1e-3) continue; const s = ((x - ax) * vy - (y - ay) * vx) / D, t = (ux * (y - ay) - uy * (x - ax)) / D; if (s < 0 || t < 0 || s + t > 1) continue;
     for (const k of ['lm0', 'lm1', 'lm2']) { const T = m[k].value, W = T.image.width, H = T.image.height, q = v => [U.getX(v) * W, (1 - U.getY(v)) * H], A = q(a), B = q(b), C = q(c), e1 = [B[0] - A[0], B[1] - A[1]], e2 = [C[0] - A[0], C[1] - A[1]], to = (X, Y) => { const S = ((X - ax) * vy - (Y - ay) * vx) / D, R = (ux * (Y - ay) - uy * (X - ax)) / D; return [A[0] + e1[0] * S + e2[0] * R, A[1] + e1[1] * S + e2[1] * R]; };
@@ -70,7 +70,7 @@ export class Plants {
   zoneOf(w) { return w === 'w' ? this.ward.z : w === 'b' ? this.bath.z : null; }
   light(p, w) { const z = w === 's' ? this.C.stairs.z : this.zoneOf(w); if (p.lit === w) return; p.lit = w; p.c.forEach(q => { q.material = LITMAT; }); relight(p.o, z); }
   take(p) {
-    const { C } = this; if (this.held) return; const b = p.busy && p.busy(); if (b) return C.toast(b); if (C.kitchen.meal.carry || C.wardrobe.hold || C.wardrobe.boxer || C.floors.up.coffee.held) return C.toast('Спершу звільни руки 🙌');
+    const { C } = this; if (this.held) return; const b = p.busy && p.busy(); if (b) return C.toast(b); if (C.kitchen.meal.carry || C.wardrobe.hold || C.wardrobe.boxer || C.floors.up.coffee.held || C.hand.it) return C.toast('Спершу звільни руки 🙌');
     if (!p.clean) { p.clean = 1; if (p.floor) clean(p.floor, p.x, p.y, p.r + 5); if (p.wall) clean(C.N.kshell, ...p.wall); }
     this.held = p; p.home = false; p.base.visible = false; p.s.off = true; p.sh.visible = false; if (p.flat) p.c[0].geometry = p.c[0].userData.full; C.cam.add(p.o); p.o.visible = true; p.lit = null; this.t = 0; C.sfx.swoosh();
   }
@@ -92,8 +92,8 @@ export class Plants {
     if ((w === 'b' ? bathSpace(x, y) : room(x, y)) < Math.max(r + 1, p.R * .9)) return false; if (!w && y < 400 && !C.doors.sees(me.x, me.y, x, y)) return false;
     /* doors, the lift, the arch, the stairs, the lid of the hatch */
     const inn = (a, b, c, d) => x > a - r && x < b + r && y > c - r && y < d + r; if (w === 'w' ? inn(-98, -60, -318, -285) : w === 'b' ? inn(-170, -134, -256, -224) : y > 400 ? Object.values(STOPS).some(s => inn(s.x - 22, s.x + 22, 700, 762)) || inn(205, 240, 842, 890) : inn(-96, 24, -300, -245) || inn(-170, -98, -140, -84) || inn(-131, -100, -262, -222) || inn(112, 154, -272, -196) || inn(136, 282, -290, -228) || inn(164, 214, -132, -90) || inn(110, 130, -285, -264)) return false;
-    if (!w && y < 400) { if (((x) / (62 + r)) ** 2 + ((y + 114) / (36 + r)) ** 2 < 1) return false; for (let a = 0; a < 6.3; a += .16) if (!far(...C.skate(a), r + 9)) return false; for (const [a, b] of [[-284, -148], [-251.5, -156], [84, -188.4], [62, -252], [-103.5, -214.5], [-98, -219], [-58, -214], [68, -172], [18, -126]]) if (!far(a, b, r + 12)) return false; for (const f in STOPS) for (const [a, b] of WAIT[f]) if (!far(STOPS[f].x + a, STOPS[f].w + b, r + 7.5)) return false; }
-    if (y > 400) for (const f in STOPS) for (const [a, b] of WAIT[f]) if (!far(STOPS[f].x + a, STOPS[f].w + b, r + 7.5)) return false;
+    if (!w && y < 400) { if (((x) / (62 + r)) ** 2 + ((y + 114) / (36 + r)) ** 2 < 1) return false; for (let a = 0; a < 6.3; a += .16) if (!far(...C.skate(a), r + 9)) return false; for (const [a, b] of [[-284, -148], [-251.5, -156], [84, -188.4], [62, -252], [-103.5, -214.5], [-98, -219], [-58, -214], [68, -172], [18, -126]]) if (!far(a, b, r + 12)) return false; for (const f in STOPS) for (const [a, b] of WAIT[f] || []) if (!far(STOPS[f].x + a, STOPS[f].w + b, r + 7.5)) return false; }
+    if (y > 400) for (const f in STOPS) for (const [a, b] of WAIT[f] || []) if (!far(STOPS[f].x + a, STOPS[f].w + b, r + 7.5)) return false;
     for (const s of this.seats()) if (!far(s[0], s[1], r + 9)) return false;
     for (const s of C.solids) { if (s.off || s === p.s) continue; if (s.r ? Math.hypot(x - s.x, y - s.y) < s.r + r : Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1)) < r) return false; } for (const q of this.L) if (q !== p && q !== this.held && q.z < 30 && !far(q.x, q.y, (q.R + p.R) * .8)) return false; return this.alone(x, y, r);
   }

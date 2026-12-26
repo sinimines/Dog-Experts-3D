@@ -61,7 +61,7 @@ export class Coffee {
   nick(n) { return WHO[n] || this.C.P[n] && this.C.P[n].nick || n; }
   /* a cup flies to a new place: into the hand (the camera) or somewhere in the room */
   go(k, to, where, d = .4) { const o = k.o, hand = where === 'hand'; (hand ? this.C.cam : this.L.g).attach(o); o.traverse(q => { if (hand) q.layers.enable(6); else q.layers.disable(6); }); k.where = where; k.move = { t: 0, d, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.x, to, q1: new THREE.Quaternion().setFromEuler(hand ? new THREE.Euler(-PI / 2 + .3, 0, 0) : new THREE.Euler(0, 0, 0)), s1: hand ? SMALL : 1 }; }
-  take(k) { const { C } = this; if (this.held || this.busy) return; if (C.kitchen.meal.carry || C.wardrobe.hold) return C.toast('Спершу звільни руки 🙌'); C.sfx.glass(); if (this.inn === k) this.inn = null; this.held = k; this.go(k, HAND, 'hand'); }
+  take(k) { const { C } = this; if (this.held || this.busy) return; if (C.kitchen.meal.carry || C.wardrobe.hold || C.hand.it) return C.toast('Спершу звільни руки 🙌'); C.sfx.glass(); if (this.inn === k) this.inn = null; this.held = k; this.go(k, HAND, 'hand'); }
   insert() { const k = this.held; this.held = null; this.sip = -1; this.inn = k; this.C.sfx.glass(); this.go(k, SPOT, 'machine'); }
   /* back on the worktop. From another floor or room it is simply there again */
   home(k) { if (this.held === k) this.held = null; this.sip = -1; this.go(k, k.home, 'home', .5); if (!this.here) { k.move.t = 9; this.fly(0); } }
