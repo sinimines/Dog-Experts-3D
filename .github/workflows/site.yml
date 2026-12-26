@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     # нотатки, листи й Blender гри не змінюють
-    paths: [index.html, style.css, '*.js', 'audio/**', tools/site.mjs, .github/workflows/site.yml]
+    paths-ignore: ['NY 3D/**', 'blender/**', 'docs/**', 'src/**', 'tools/probe/**', '.claude/**', '*.md']
   workflow_dispatch:
 
 permissions:

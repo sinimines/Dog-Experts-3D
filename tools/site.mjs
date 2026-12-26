@@ -2,7 +2,7 @@
    До кожного файлу в index.html додає ?v=<відбиток вмісту>, щоб після оновлення браузер не змішав стару кімнату з новою грою.
    Запуск: node tools/site.mjs */
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url), out = new URL('_site/', root);
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
@@ -18,5 +18,9 @@ const page = readFileSync(new URL('index.html', root), 'utf8')
 if (!page.includes('src="game.js?v=')) throw new Error('В index.html не знайдено game.js');
 
 writeFileSync(new URL('index.html', out), page);
-cpSync(new URL('audio/', root), new URL('audio/', out), { recursive: true });
-console.log(`_site готова: index.html, ${files} файлів гри та audio/`);
+/* папки, з яких гра бере файли під час роботи (audio/ тощо): шукаємо їхні назви в самій грі, тож нову папку дописувати сюди не треба */
+const game = readFileSync(new URL('game.js', root), 'utf8');
+const dirs = [...new Set([...game.matchAll(/["'`](?:\.\/)?([\w-]+)\//g)].map(m => m[1]))].filter(d => existsSync(new URL(d + '/', root)));
+if (!dirs.includes('audio')) throw new Error('У game.js не знайдено папку audio/');
+for (const d of dirs) cpSync(new URL(d + '/', root), new URL(d + '/', out), { recursive: true });
+console.log(`_site готова: index.html, ${files} файлів гри, папки: ${dirs.join(', ')}`);
