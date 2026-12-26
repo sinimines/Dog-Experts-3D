@@ -23,6 +23,13 @@
 <div class="keys"><span><kbd>W A S D</kbd>ходити</span><span><kbd>миша</kbd>дивитися</span><span><kbd>E</kbd>або клік: взаємодіяти</span><span><kbd>F</kbd>інша дія</span><span><kbd>G</kbd>запросити гостей</span><span><kbd>Shift</kbd>швидше</span><span><kbd>Пробіл</kbd>стрибати</span><span><kbd>M</kbd>звук</span></div></div>
 <div id="hud"><button id="gst" type="button" title="Запросити гостей (G)">👥 Запросити</button><button id="q" type="button" title="Якість графіки" aria-label="Якість графіки">✨</button><button id="snd" type="button" title="Звук (M)" aria-label="Звук">🔊</button></div>
 <div id="fade"></div>
+<script>
+/* немає WebGL 2 — гра не запуститься: кажемо про це одразу, а не лишаємо «Розтоплюємо піч…» назавжди */
+if (!document.createElement('canvas').getContext('webgl2')) {
+  document.getElementById('go').textContent = 'Браузер не показує 3D';
+  document.getElementById('sub').textContent = 'Увімкни апаратне прискорення в налаштуваннях браузера або відкрий гру в новішому Chrome, Edge чи Safari.';
+}
+</script>
 <script src="room-data-1.js"></script>
 <script src="room-data-2.js"></script>
 <script src="room-data-3.js"></script>
