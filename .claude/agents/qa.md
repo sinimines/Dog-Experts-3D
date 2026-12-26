@@ -32,7 +32,9 @@ color: red
 | кухню / Еко-флоп / автомат | `kitchen.py` / `dark.py` / `slot.py` |
 | ліфт, бібліотеку, спортзал | `floors.py` |
 
-Запускати з папки `tools/probe`. Один раз перед першим запуском, із кореня: `npm install --legacy-peer-deps`, `npm install --no-save --legacy-peer-deps three-mesh-bvh`, `pip install playwright`. Шлях до Chrome задає змінна `CHROME`.
+Пакети став і гру збирай лише в копії проєкту поза репозиторієм: `npm run build` перезаписує `game.js`. Тести запускай там само, з папки `tools/probe`. Один раз перед першим запуском, із кореня копії: `npm install --legacy-peer-deps`, `npm install --no-save --legacy-peer-deps three-mesh-bvh`, `pip install playwright`. Шлях до Chrome задає змінна `CHROME`.
+**Linux:** `base.py` шукає `/usr/bin/google-chrome`. Якщо Chrome лежить деінде, задай `CHROME` перед запуском.
+**Швидкий режим:** `front.py 1 0`, тобто одне коло з номера 0. Без чисел він проходить чотири кола.
 **Windows:** найпростіше запускати через uv, Python окремо не потрібен: `uv run --with playwright python cat.py`. `CHROME` зазвичай `C:/Program Files/Google/Chrome/Application/chrome.exe`. Якщо `base.py` падає з WinError на `esbuild`, збери вимірювач наперед, із кореня: `npx esbuild tools/probe/probe.js --bundle --format=iife --outfile="ТИМЧАСОВА_ПАПКА/dog-experts-probe.js"`, де папку показує `uv run python -c "import tempfile;print(tempfile.gettempdir())"`.
 Довгі тести запускай по одному. Перетин від 0,8 це баг. Менший лише згадай, якщо його видно.
 
