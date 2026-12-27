@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { ARNI, DOG } from './names.js';
 import { make, mat, fabric, lin, LITMAT, LIMBMAT } from './mesh.js';
 import { skins, Zone, INSIDE } from './zone.js';
+import { WIDE } from './render.js';
 import { glow, canvasTex } from './fx.js';
 import { noise, tone } from './audio.js';
 import { room, BODY } from './nav.js';
-import { SCALE } from './people.js';
+import { SCALE, Person } from './people.js';
 import { garment, dogsuit, leash, collar, bed, sack, glove, OAK, OAKZ, BR, DK, WHT } from './clothes.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ez = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2, pick = a => a[Math.floor(Math.random() * a.length)];
 export const WX0 = -232, WX1 = -44, WY0 = -424, WY1 = -296, YW = -322, XM = -132, H = 84, GAP = [-92, -66];
@@ -36,12 +37,12 @@ const NICK = { Lisa: 'Ліза', Ashlyn: 'Ешлін', Teresa: 'Оля', Daimon:
 
 /* what is said on the way and while trying things on */
 const COMING = { Lisa: 'О, моя річ! Уже лечу 🧳', Ashlyn: 'Іду, розкажу! 🙂', Teresa: 'Біжу-біжу! 🐾', Daimon: 'Хвилинку. Уже йду 🧘', Ave: 'Дочитаю сторінку… вже йду 📖' }, LOVE = ['Тоді лишаю на собі! 💛', 'Так і думала! Не знімаю ✨', 'Ура, піду всім покажу! 🎉'], LOVEM = ['Беру. Навіть не сперечаюся 😌', 'Гаразд, лишаю на собі 👌'], NOPE = ['Ага, поверну на вішак 😄', 'Згоден… тобто чесно! Перевдягаюся 😅'], HIDE = [-211, -334], GEN = { Lisa: 'Лізи', Ashlyn: 'Ешлін', Teresa: 'Олі', Daimon: 'Даймона', Ave: 'Соні' };
-const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), nextTo = (p, x, y) => Math.atan2(x - p.root.position.x, -(y - p.root.position.y));
+const ARMS = 14.6, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), nextTo = (p, x, y) => Math.atan2(x - p.root.position.x, -(y - p.root.position.y));
 
 export class Wardrobe {
   constructor(C) {
-    this.C = C; const { scene, st } = C, z = this.z = new Zone('w', [X0, X1, Y0, Y1, 0, H], [-130, -376, 40]); scene.add(z.g); this.k = 0; this.mood = 0; this.on = { base: 1, pend: 1, neon: 1, tree: 1 }; this.sway = []; st.wdoor = 0;
-    this.light(); this.shell(); this.door(); this.clothes(); this.dogs(); this.things(); this.moved(); this.boxing(); this.beds(); this.visitors(); this.poster(); this.outside();
+    this.C = C; const { scene, st } = C, z = this.z = new Zone('w', [X0, X1, Y0, Y1, 0, H], [-130, -376, 40]); scene.add(z.g); WIDE.room = z.g; this.k = 0; this.mood = 0; this.on = { base: 1, pend: 1, neon: 1, tree: 1 }; this.sway = []; st.wdoor = 0;
+    Person.led = n => !!(C.walk && C.walk.W[n]); this.light(); this.shell(); this.door(); this.clothes(); this.dogs(); this.things(); this.moved(); this.boxing(); this.beds(); this.visitors(); this.poster(); this.outside();
   }
   /* is this spot (or the player) in the room? */
   has(x, y) { return y < -288 && y > Y0 - 6 && x < X1 + 4 && x > X0 - 6 && (x > -134 || y < -318); }
@@ -186,7 +187,7 @@ export class Wardrobe {
   /* one visitor at a time: whoever is called next, the one before goes back to what they did */
   call(n, what, it) {
     const { C } = this, g = C.guests, T = C.T(), s = this.show; if (s && s.n === n && ['take', 'hide', 'change', 'out', 'ask', 'return', 'gloves', 'box', 'ungl'].includes(s.ph)) { C.toast(s.what === 'box' ? 'Соня ще боксує 🥊' : NICK[n] + ' ще перевдягається 🙈'); return; } if (s && s.n !== n && what !== 'walk') this.leave();
-    const a0 = g.A[n], back = s && s.n === n ? s.back : a0 && a0.dest !== 'ward' && a0.mode === 'there' ? { dest: a0.dest, slot: a0.slot } : null; if (!(a0 && a0.dest === 'ward' && a0.mode !== 'leave') && !g.invite(n, 'ward', true)) return; const a = g.A[n]; a.walkIt = what === 'walk' ? it : null; this.show = a.walkIt ? null : { n, what, it, a, back, ph: 'come', t: 0, all: 0 }; const spot = what === 'box' ? this.near(-147, -333, null) : what === 'undress' ? HIDE : this.near(it.r.position.x, it.r.position.y, C.me); a.seat = { x: spot[0], y: spot[1], z: 0, yaw: 0, legs: '' }; a.mode = 'walk'; a.path = null; a.near = false; const p = a.p; if (!p.inW) C.toast(NICK[n] + ': ' + (what === 'box' ? 'Боксувати? Я за рукавичками! 🥊' : what === 'walk' ? 'Гуляти? Уже біжимо! 🦮' : COMING[n])); g.draw(); void T;
+    const a0 = g.A[n], back = s && s.n === n ? s.back : a0 && a0.dest !== 'ward' && a0.mode === 'there' ? { dest: a0.dest, slot: a0.slot } : null; if (!(a0 && a0.dest === 'ward' && a0.mode !== 'leave') && !g.invite(n, 'ward', true)) return; const a = g.A[n]; a.walkIt = what === 'walk' ? it : null; this.show = a.walkIt ? null : { n, what, it, a, back, ph: 'come', t: 0, all: 0 }; const spot = what === 'box' ? this.near(-147, -333, null) : what === 'undress' ? HIDE : this.near(it.r.position.x + (it.side === 'w' ? 13 : 0), it.r.position.y + (it.side === 's' ? 13 : it.side === 'm' ? -13 : 0), C.me, 0); a.seat = { x: spot[0], y: spot[1], z: 0, yaw: 0, legs: '' }; a.mode = 'walk'; a.path = null; a.near = false; const p = a.p; if (!p.inW) C.toast(NICK[n] + ': ' + (what === 'box' ? 'Боксувати? Я за рукавичками! 🥊' : what === 'walk' ? 'Гуляти? Уже біжимо! 🦮' : COMING[n])); g.draw(); void T;
   }
   /* a free spot for a body close to x, y; me = whom not to stand in the way of (or on) */
   near(x, y, me, lo = 11, hi = 46) { const { C } = this; let best = null, bc = 1e9; for (let d = lo; d <= hi; d += 2.5) for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d, s = room(u, v); if (!this.has(u, v) || s < BODY + .2 || this.bed.some(b => b !== this.hold && Math.hypot(b.o.position.x - u, b.o.position.y - v) < b.r * .82 + BODY + 1)) continue; let c = d; if (me && this.inside()) { const m = Math.hypot(me.x - u, me.y - v); if (m < 17) continue; const dx = x - me.x, dy = y - me.y, k = cl(((u - me.x) * dx + (v - me.y) * dy) / (dx * dx + dy * dy || 1)), q = Math.hypot(me.x + dx * k - u, me.y + dy * k - v); c += Math.max(0, 9 - q) * 2 + Math.max(0, m - 45) * .4; } if (c < bc) { bc = c; best = [u, v]; } } return best || [-150, -385]; }
@@ -194,6 +195,13 @@ export class Wardrobe {
   stage() { const { me } = this.C; if (!this.inside()) return this.near(-190, -366, null, 0); let best = null, bc = 1e9; for (let d = 26; d <= 60; d += 3) for (let i = 0; i < 36; i++) { const a = i / 36 * 2 * PI, u = me.x + Math.cos(a) * d, v = me.y + Math.sin(a) * d; if (!this.has(u, v) || room(u, v) < BODY + .6 || this.bed.some(b => b !== this.hold && Math.hypot(b.o.position.x - u, b.o.position.y - v) < b.r * .82 + BODY + 1)) continue; let clear = true; for (let k = .15; k < .95; k += .1) if (room(me.x + (u - me.x) * k, me.y + (v - me.y) * k) < 1) clear = false; const c = Math.abs(d - 36) + (clear ? 0 : 60) + Math.hypot(u + 192, v + 366) * .25; if (c < bc) { bc = c; best = [u, v]; } } return best || this.near(-190, -366, me, 0); }
   answer(yes) { const { C } = this, s = this.show; if (!s || s.ph !== 'ask') return; s.a.p.setPose('rest', ''); if (yes) { C.sfx.chime(); C.FX.burst(s.a.p.headPos(), ['✨', '💛'], 10); C.say(s.n, pick(s.n === 'Daimon' ? LOVEM : LOVE)); this.to('bye'); } else { C.sfx.pop(); C.say(s.n, s.n === 'Daimon' ? 'Чесно. Перевдягаюся 😌' : NOPE[0]); s.undo = 1; this.to('hide', HIDE); } }
   to(ph, at) { const s = this.show; s.ph = ph; s.t = 0; if (at) this.C.setTrail(s.a.p, ...at); }
+  /* a point no farther from the shoulder than the arm is long: what hangs higher than a short person can reach is only reached towards */
+  within(p, h, t) { const r = p.root.position, side = (h ? 3.7 : -3.7) * SCALE, sh = V(r.x + Math.cos(p.yaw) * side, r.y + Math.sin(p.yaw) * side, r.z + 13.9 * SCALE), d = sh.distanceTo(t); return d > ARMS ? t.sub(sh).multiplyScalar(ARMS / d).add(sh) : t; }
+  /* where the hand takes a thing: before its front, never inside it, a little above the shoulder; to what hangs out of reach the arm goes up past the head, not through it */
+  touch(p, it) { if (it.out == null) { it.m.updateWorldMatrix(true, false); it.m.geometry.computeBoundingBox(); const b = it.m.geometry.boundingBox.clone().applyMatrix4(it.m.matrixWorld), q = it.r.position; it.lo = b.min.z - q.z; it.hi = b.max.z - q.z; it.out = { w: b.max.x - q.x, e: q.x - b.min.x, s: b.max.y - q.y, m: q.y - b.min.y }[it.side]; }
+    const q = it.r.position, r = p.root.position, n = { w: [1, 0], e: [-1, 0], s: [0, 1], m: [0, -1] }[it.side], f = it.out + 1.2, along = cl((r.x + Math.cos(p.yaw) * 3.7 * SCALE - q.x) * n[1] * n[1] + (r.y + Math.sin(p.yaw) * 3.7 * SCALE - q.y) * n[0] * n[0], -3, 3);
+    if (q.z + it.lo > r.z + 27) return this.within(p, 1, V(r.x + Math.cos(p.yaw) * 9.4 + Math.sin(p.yaw) * 16.8, r.y + Math.sin(p.yaw) * 9.4 - Math.cos(p.yaw) * 16.8, r.z + 39.3));     // the upper row is out of reach: the arm goes up past the head, as high as it can
+    return this.within(p, 1, V(q.x + n[0] * f + n[1] * n[1] * along, q.y + n[1] * f + n[0] * n[0] * along, Math.min(r.z + 23, q.z + it.hi - 3))); }
   /* the thing itself, carried in front on its hanger */
   carry(p, it) { if (this.load) { this.load.parent.remove(this.load); this.load = null; } if (!it) return; const o = this.load = it.m.clone(); o.visible = true; o.rotation.set(0, 0, 0); o.scale.setScalar(.62 / SCALE); o.position.set(0, -8.6, 9.4); p.b.add(o); }
   hang_(it, on) { it.off = !on; it.gone = !on; it.m.visible = on; }
@@ -203,10 +211,10 @@ export class Wardrobe {
   /* called every frame while the visitor is here (guests.js) */
   pose(a, dt) {
     const { C } = this, s = this.show, p = a.p, r = p.root.position, T = C.T(); if (a.walkIt) { const w = a.walkIt; a.walkIt = null; C.walk.begin(a, w); return; } if (!s || s.a !== a) { a.mode = 'leave'; a.path = null; return; } s.t += dt; s.all += dt; const it = s.it, me = C.me, mine = this.inside(), look = () => { p.yawTo = mine && !me.seat || mine ? nextTo(p, me.x, me.y) : p.yaw; }; p.hold(null);
-    const walk = () => { p.setPose(this.load ? 'tray' : 'rest', ''); C.guests.sorry(a, p, r, dt); return C.follow(p, 34, dt) || (s.t > 14 && Math.hypot(r.x - s.x0, r.y - s.y0) < 1); }, grab = () => { const q = it.r.position; p.yawTo = nextTo(p, q.x, q.y); if (Math.abs(turn(p.yaw - p.yawTo)) < .5) p.reach = [null, V(q.x, q.y, Math.min(q.z - 6, 33))]; };
+    const walk = () => { p.setPose(this.load ? 'tray' : 'rest', ''); C.guests.sorry(a, p, r, dt); return C.follow(p, 34, dt) || (s.t > 14 && Math.hypot(r.x - s.x0, r.y - s.y0) < 1); }, grab = () => { const q = it.r.position; p.yawTo = nextTo(p, q.x, q.y); if (Math.abs(turn(p.yaw - p.yawTo)) < .5) p.reach = [null, this.touch(p, it)]; };
     if (s.t <= dt + 1e-6 || !(s.x0 > -1e9)) { s.x0 = r.x; s.y0 = r.y; } if (s.ph === 'come') { this.to({ tell: 'tell', try: 'take', undress: 'change', box: 'gloves' }[s.what]); s.undo = s.what === 'undress' ? 1 : 0; return; }
-    if (s.ph === 'tell') { p.setPose('rest', ''); if (s.t < 1) grab(); else { p.reach = [null, null]; look(); if (!s.said) { s.said = 1; C.sfx.hello(); C.say(s.n, it.story, null, 6.5); p.waveT = .9; } } if (s.t > 13 && !((p.eng || 0) > T)) { if (mine) C.say(s.n, 'Ну, я до своїх справ 👋'); this.leave(); } return; }
-    if (s.ph === 'take') { p.setPose('rest', ''); grab(); if (s.t > 1) { p.reach = [null, null]; C.sfx.swoosh(); this.hang_(it, false); this.carry(p, it); C.say(s.n, pick(['Секундочку! Тільки не підглядай 🙈', 'Зараз приміряю! За ширму 🏃'])); this.to('hide', HIDE); } return; }
+    if (s.ph === 'tell') { p.setPose('rest', ''); if (s.t < 1.8) grab(); else { p.reach = [null, null]; look(); if (!s.said) { s.said = 1; C.sfx.hello(); C.say(s.n, it.story, null, 6.5); p.waveT = .9; } } if (s.t > 13 && !((p.eng || 0) > T)) { if (mine) C.say(s.n, 'Ну, я до своїх справ 👋'); this.leave(); } return; }
+    if (s.ph === 'take') { p.setPose('rest', ''); grab(); if (s.t > 1.8) { p.reach = [null, null]; C.sfx.swoosh(); this.hang_(it, false); this.carry(p, it); C.say(s.n, pick(['Секундочку! Тільки не підглядай 🙈', 'Зараз приміряю! За ширму 🏃'])); this.to('hide', HIDE); } return; }
     if (s.ph === 'hide') { if (walk()) { p.trail = null; this.to('change'); } return; }
     if (s.ph === 'change') { p.setPose(s.t % 1.1 < .55 ? 'party' : 'pack', ''); p.yawTo = PI; if (s.t > .5 && !s.rus) { s.rus = 1; C.sfx.scratch(); if (mine) this.note(pick(['Шур-шур… 🧥', 'Де тут рукав?! 😅', 'Не підглядай! 🙈']), -208, -347, 42, 1.8); }
       if (s.t > 1.5 && !s.new) { s.new = 1; this.carry(p, null); C.FX.burst(V(r.x, r.y, 26), ['✨'], 9); C.sfx.pop(); if (s.undo) { const old = this.items.find(q => q.on === p); this.put_on(p, null); if (old) { this.hang_(old, false); this.carry(p, old); s.it = old; } } else this.put_on(p, it); }
@@ -219,7 +227,7 @@ export class Wardrobe {
   }
   /* Sonya, her gloves and the bag */
   spar(s, a, p, r, dt, walk, look) { const { C } = this, B = this.bag, X = -146, Y = -359;
-    if (s.ph === 'gloves') { p.setPose('rest', ''); p.yawTo = nextTo(p, -147, YW); if (s.t < 1) p.reach = [V(-149, YW - 6, 33), V(-145, YW - 6, 33)]; else { p.reach = [null, null]; if (this.boxer) this.unglove(); this.gloves.visible = false; p.gloves(true); C.sfx.pop(); C.say(s.n, pick(['Дивись, як треба! 🥊', 'Раунд перший! 🔔'])); this.to('ring', this.ring()); } return; }
+    if (s.ph === 'gloves') { p.setPose('rest', ''); p.yawTo = nextTo(p, -147, YW); if (s.t < 1.8) p.reach = [this.within(p, 0, V(-149, YW - 4.5, 26)), this.within(p, 1, V(-145, YW - 4.5, 26))]; else { p.reach = [null, null]; if (this.boxer) this.unglove(); this.gloves.visible = false; p.gloves(true); C.sfx.pop(); C.say(s.n, pick(['Дивись, як треба! 🥊', 'Раунд перший! 🔔'])); this.to('ring', this.ring()); } return; }
     if (s.ph === 'ring') { if (walk()) { p.trail = null; this.to('box'); s.hits = 0; } return; }
     if (s.ph === 'box') { p.yawTo = nextTo(p, X, Y); if (s.t < .5) { p.setPose('rest', ''); return; } p.setPose('box', ''); const u = Math.sin(C.T() * 5.2 + p.ph), up = u > .92 ? 1 : u < -.92 ? -1 : 0; if (up && up !== s.up) { const w = Math.atan2(Y - r.y, X - r.x); B.vx += Math.cos(w) * .5; B.vy += Math.sin(w) * .5; if (this.inside() || this.open) noise(.12, .32, 'lowpass', 240 + Math.random() * 60, .9); s.hits++; if (s.hits % 4 === 0) C.FX.add('💥', V(X - Math.cos(w) * 7, Y - Math.sin(w) * 7, 24), { size: 3.6, v: V(0, 0, 4), life: .45 }); } if (up) s.up = up;
       if (s.t > 6 && !s.said) { s.said = 1; C.say(s.n, 'Це замість кави! 💪'); } if (s.t > 13) { p.setPose('rest', ''); C.say(s.n, `${s.hits} ударів! Тепер можна й почитати 📖`); this.to('ungl', this.near(-147, -333, C.me)); } return; }
