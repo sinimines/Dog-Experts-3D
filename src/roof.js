@@ -10,7 +10,17 @@ import { NL, GLOWS } from './mesh.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = u => u * u * (3 - 2 * u);
 const EYE = 37, STEP = 3.2, LEDGE = 6, HEAD = 36, FOOT = 3, BODY = 4, LATE = .1, EARLY = .14, PRESS = .13;                 // as in jump.js
 const GRACE = .18, TURN = 16, KEY = 'dx-roof', SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];                          // GRACE: a lamp still holds for a moment after it goes out; TURN: seconds the clock needs for a whole turn
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+/* the three levels, one route: wide = the pieces, lamp = seconds a lamp of the garland shines, bone = how fast the bones turn, ticket = seconds a ticket holds, lamps = which lanterns burn (none named = all seven),
+   best = where the record is kept: 0 and 1 are the numbers the game has always used (ordinary and easy), so old records stay */
+export const LEVELS = [
+  { name: 'Легкий', wide: 1.3, lamp: 2.3, bone: .42, ticket: 2, best: 1 },
+  { name: 'Звичайний', wide: 1, lamp: 1.5, bone: .62, ticket: 1, best: 0 },
+  { name: 'Складний', wide: .85, lamp: 1.1, bone: .82, ticket: .7, best: 2, lamps: [12, 25, 39] }];
+/* what was saved, with anything broken left out; before the three levels there was only easy: true / false */
+const load = () => {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* broken or forbidden: start anew */ } s = s || {}; const best = {}; for (const k of [0, 1, 2]) { const t = s.best?.[k]; if (t > 0 && Number.isFinite(t)) best[k] = t; }
+  const level = [0, 1, 2].includes(s.level) ? s.level : typeof s.easy === 'boolean' ? +!s.easy : matchMedia('(pointer:coarse)').matches ? 0 : 1; return { best, level, gold: Array.isArray(s.gold) ? s.gold.filter(i => GOLD[i]) : [] };
+};
 export const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 /* a body: middle, turn, half sizes (or a radius), top and bottom. thin = one can only stand on it, it has no sides */
 const body = (x, y, z, low, a, hw, hd, o = {}) => ({ x, y, z, low, a, hw, hd, c: Math.cos(a), s: Math.sin(a), on: true, far: Math.hypot(hw, hd), ...o });
@@ -18,10 +28,14 @@ const DEEP = { start: .7, wood: 13, crate: 27, gift: 22, bow: 22, bulb: 19, bone
 export class Roof {
   constructor(C) {
     this.C = C; this.root = new THREE.Group(); this.root.name = 'дах'; C.scene.add(this.root); this.root.visible = false; this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    const s = load(); this.best = s.best || {}; this.found = new Set(s.gold || []); this.easy = s.easy ?? matchMedia('(pointer:coarse)').matches; this.el = document.getElementById('run'); this.probes = nightLight(); this.idle();
+    const s = load(); this.best = s.best; this.found = new Set(s.gold); this.level = s.level; this.el = document.getElementById('run'); this.probes = nightLight(); this.idle();
   }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ best: this.best, gold: [...this.found], easy: this.easy })); } catch (e) { /* a private window: only this visit counts */ } }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ best: this.best, gold: [...this.found], level: this.level, easy: this.level === 0 })); } catch (e) { /* a private window: only this visit counts */ } }
   on() { const { me } = this.C; return me.y > 400 && me.x > 1000; }
+  get lv() { return LEVELS[this.level]; }
+  get record() { return this.best[this.lv.best]; }
+  /* does the lantern on piece i burn? */
+  live(i) { return !this.lv.lamps || this.lv.lamps.includes(i); }
   idle() { this.z = this.v = 0; this.air = false; this.base = null; this.sink = null; this.want = this.edge = -9; this.dip = this.dv = 0; this.run = { ph: 'idle', t: 0, falls: 0, check: null, step: 0, zone: 1, tips: new Set() }; }
   /* ---------- made for the first ride ---------- */
   build() {
@@ -29,6 +43,8 @@ export class Roof {
     const B = this.B = [], solid = (...a) => { const b = body(...a); B.push(b); return b; };
     this.floor = solid(0, 0, 0, -8, 0, X + 12, Y + 12); this.lift = solid(LIFT.x, LIFT.y - 21, 72, 0, 0, 22, 21); solid(-40, 15, 5.4, 0, 0, 26, 19); for (const [x, y, hw, hd] of S.walls) solid(x, y, 13, 0, 0, hw, hd); solid(...S.pole, 40, 0, 0, 0, 0, { r: 2.4 }); solid(-108, 72.6, 48, 0, 0, 26, 1.6);
     for (const q of S.pieces) { const { p } = q, h = p.w / 2, k = p.kind, b = q.b = solid(p.x, p.y, p.z, p.z - (k === 'chim' || k === 'house' ? p.z : DEEP[k]), p.a, h, k === 'bone' ? 13 : k === 'moon' ? 19 : k === 'ticket' ? h : h, { q, kind: k, i: p.i ?? -1, r: k === 'candy' ? h : k === 'cloud' ? h : 0 }); q.w = h; q.d = b.hd; if (k === 'bone') b.spin = 1; if (k === 'check') solid(q.post[0], q.post[1], p.z + 48, p.z, 0, 0, 0, { r: 1.6 }); }
+    /* a lantern that is out on this level: dark glass over the warm one */
+    const dark = new THREE.MeshBasicMaterial({ color: '#241d38' }); dark.userData.free = 1; for (const q of S.pieces) if (q.post) { q.cover = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.8, 7.8), dark); q.cover.position.set(0, q.p.w / 2 - 4, 38.2); q.o.add(q.cover); }
     const moon = this.moon = S.pieces.find(q => q.p.kind === 'moon'); for (const s of [-1, 1]) { const [x, y] = near(moon.p, 0, s * 45); solid(x, y, moon.p.z + 62, moon.p.z - 34, moon.p.a, 19, 19); }
     const c = P.find(p => p.kind === 'cab'); this.cabs = S.steps.map((o, i) => { const b = solid(c.x, c.y, c.z, c.z - 4, c.a, 9, 11, { kind: 'cab', i: c.i, thin: true, o, n: i }); return b; }); this.width();
     /* people wait in their places, they do not jump */
@@ -40,21 +56,28 @@ export class Roof {
     const arni = shepherd(); arni.set('sit'); this.arni = add(man(arni, a[0], a[1], M.z, [M.x, M.y + 40]), 7, 'Арні', ['Гав! 🐾', 'Гав-гав! 🌙'], 'roofA', 30); solid(a[0], a[1], M.z + 20, M.z, 0, 0, 0, { r: 5 });
     /* what can be pressed */
     const box = (x, y, r, z0, z1) => [OX + x - r, OX + x + r, OY + y - r, OY + y + r, z0, z1];
-    hit({ box: [OX - 134, OX - 82, OY + 70, OY + 74, 14, 46], name: 'Паркур', reach: 110, when: () => this.on(), e: () => [this.easy ? 'звичайний режим' : 'легкий режим', () => { this.easy = !this.easy; this.width(); this.save(); this.paint(); C.sfx.chime(); this.reset(); C.toast(this.easy ? 'Легкий режим: ширші сходинки, повільніші лампи' : 'Звичайний режим'); }] });
-    for (const q of S.pieces) if (q.post) hit({ box: box(q.post[0], q.post[1], 6, q.p.z + 28, q.p.z + 50), name: 'Ліхтар', reach: 70, when: () => this.on(), e: ['повернутися на дах', () => this.home()] });
+    hit({ box: [OX - 134, OX - 82, OY + 70, OY + 74, 14, 46], name: 'Паркур', reach: 110, when: () => this.on() && !C.me.ride, e: () => { const n = (this.level + 1) % LEVELS.length; return [LEVELS[n].name.toLowerCase() + ' рівень', () => { C.sfx.chime(); this.setLevel(n); C.toast(['Легкий рівень: ширші сходинки, повільніші лампи', 'Звичайний рівень', 'Складний рівень: вужчі сходинки, швидші лампи, лише три ліхтарі'][n]); }]; } });
+    for (const q of S.pieces) if (q.post) hit({ box: box(q.post[0], q.post[1], 6, q.p.z + 28, q.p.z + 50), name: 'Ліхтар', reach: 70, when: () => this.on() && this.live(q.b.i), e: ['повернутися на дах', () => this.home()] });
     hit({ box: box(M.x - 14, M.y - 14, 8, M.z + 8, M.z + 56), name: 'Гірлянда', reach: 90, when: () => this.on() && !this.C.me.ride, e: ['зʼїхати на дах', () => this.slide()] });
-    this.shots = Array.from({ length: 7 }, () => { const f = firework(C.px); w.add(f.o); return f; }); this.blob = C.blob(7); this.wind = loop('bandpass', 520, .6); S.gold.forEach((g, i) => { g.o.visible = !this.found.has(i); g.l.on = g.o.visible ? 1 : 0; }); S.shine(); this.paint(); this.pose(0);
+    this.shots = Array.from({ length: 7 }, () => { const f = firework(C.px); w.add(f.o); return f; }); this.blob = C.blob(7); this.wind = loop('bandpass', 520, .6); S.gold.forEach((g, i) => { g.o.visible = !this.found.has(i); g.l.on = g.o.visible ? 1 : 0; }); this.lanterns(); this.paint(); this.pose(0);
   }
-  /* the easy mode: wider pieces */
-  width() { const k = this.easy ? 1.3 : 1; for (const q of this.S.pieces) { const { b, p, o } = q, go = p.zone > 1 && !/moon|cloud|check/.test(p.kind) ? k : 1; b.hw = q.w * go; b.hd = q.d * go; b.far = Math.hypot(b.hw, b.hd); if (b.r) b.r = q.w * go; q.k = go; o.scale.set(go, go, 1); } for (const b of this.cabs) { b.hw = 9 * k; b.hd = 11 * k; b.far = Math.hypot(b.hw, b.hd); b.o.scale.set(k, k, 1); } }
-  paint() { const x = this.S.board.userData.c.getContext('2d'), { text } = this.S, b = this.best[+this.easy]; x.fillStyle = '#2b1830'; x.fillRect(0, 0, 512, 288); text(x, 'Паркур до місяця', 50, 256, 52, '#ffd766', 800); text(x, this.easy ? 'Легкий режим' : 'Звичайний режим', 38, 256, 116, '#fff'); text(x, b ? 'Рекорд ' + clock(b) : 'Рекорду ще немає', 38, 256, 172, '#fff'); text(x, `Золоті кісточки: ${this.found.size} з ${GOLD.length}`, 34, 256, 234, '#ffd766'); this.S.board.needsUpdate = true; }
+  /* how wide the pieces are on this level; the candy sticks never get thinner than usual */
+  width() { const k = this.lv.wide; for (const q of this.S.pieces) { const { b, p, o } = q, go = p.zone > 1 && !/moon|cloud|check/.test(p.kind) && !(p.kind === 'candy' && k < 1) ? k : 1; b.hw = q.w * go; b.hd = q.d * go; b.far = Math.hypot(b.hw, b.hd); if (b.r) b.r = q.w * go; q.k = go; o.scale.set(go, go, 1); } for (const b of this.cabs) { b.hw = 9 * k; b.hd = 11 * k; b.far = Math.hypot(b.hw, b.hd); b.o.scale.set(k, k, 1); } }
+  /* all lanterns unlit, and the ones that are out on this level made dark */
+  lanterns() { for (const q of this.S.pieces) if (q.post) { q.cover.visible = !this.live(q.b.i); this.lamp(q.b, false); } }
+  /* another level starts the run anew: no record of two levels mixed */
+  setLevel(n) {
+    this.level = n; if (!this.S) return this.save(); this.width(); for (const q of this.S.pieces) if (q.p.kind === 'ticket') { const { p, b, o } = q; q.t = q.heard = 0; b.on = o.visible = true; o.position.set(p.x, p.y, p.z); if (q.own) { q.own.visible = false; q.own = null; } }
+    this.save(); this.reset(); this.lanterns(); this.paint(); if (this.base?.kind === 'start') this.run.ph = 'ready';
+  }
+  paint() { const x = this.S.board.userData.c.getContext('2d'), { text } = this.S, b = this.record; x.fillStyle = '#2b1830'; x.fillRect(0, 0, 512, 288); text(x, 'Паркур до місяця', 50, 256, 52, '#ffd766', 800); text(x, this.lv.name + ' рівень', 38, 256, 116, '#fff'); text(x, b ? 'Рекорд ' + clock(b) : 'Рекорду ще немає', 38, 256, 172, '#fff'); text(x, `Золоті кісточки: ${this.found.size} з ${GOLD.length}`, 34, 256, 234, '#ffd766'); this.S.board.needsUpdate = true; }
   talk(L) { const { C } = this; if (L.p instanceof Person) { C.sfx.hello(); if (L !== this.daimon) L.p.wave(); } else { C.sfx.bark(); L.p.happy = C.T() + 4; L.p.hop = 1; } L.say(L.lines[L.n++ % L.lines.length], 3.4); }
   /* ---------- things that move ---------- */
   /* which lamps shine: the two colours take turns */
-  lit(c, t = this.t) { const T = this.easy ? 2.3 : 1.5, u = t % (T * 2) / T; return (u < 1) === (c === 0) ? { on: true, left: (1 - u % 1) * T } : { on: u % 1 * T < GRACE, left: 0 }; }
+  lit(c, t = this.t) { const T = this.lv.lamp, u = t % (T * 2) / T; return (u < 1) === (c === 0) ? { on: true, left: (1 - u % 1) * T } : { on: u % 1 * T < GRACE, left: 0 }; }
   pose(dt) {
     this.t += dt; const { S, t } = this, spin = t / TURN * 2 * PI; S.dial.rotation.y = spin; for (const b of this.cabs) { const f = spin + b.n * PI / 3, u = Math.sin(f) * CR; b.x = S.wheel.position.x + Math.cos(S.CA) * u + Math.sin(S.CA) * 8; b.y = S.wheel.position.y + Math.sin(S.CA) * u - Math.cos(S.CA) * 8; b.z = S.CZ + Math.cos(f) * CR; b.low = b.z - 4; b.o.position.set(u, -8, Math.cos(f) * CR); }
-    for (const q of S.pieces) { const { b, p } = q; if (b.spin) { b.a = p.a + t * (this.easy ? .42 : .62) * (p.i % 4 ? 1 : -1); b.c = Math.cos(b.a); b.s = Math.sin(b.a); } else if (p.kind === 'bulb') b.on = this.lit(p.c).on; }
+    for (const q of S.pieces) { const { b, p } = q; if (b.spin) { b.a = p.a + t * this.lv.bone * (p.i % 4 ? 1 : -1); b.c = Math.cos(b.a); b.s = Math.sin(b.a); } else if (p.kind === 'bulb') b.on = this.lit(p.c).on; }
   }
   /* how far a spot is from a body, seen from above; 0 = over it */
   off(b, x, y) { const dx = x - b.x, dy = y - b.y; if (b.r) return Math.max(0, Math.hypot(dx, dy) - b.r); return Math.hypot(Math.max(Math.abs(dx * b.c + dy * b.s) - b.hw, 0), Math.max(Math.abs(dy * b.c - dx * b.s) - b.hd, 0)); }
@@ -91,14 +114,14 @@ export class Roof {
   }
   /* the feet are on something new */
   stepOn(b) {
-    const { C, run } = this; if (!b.q && b.kind !== 'cab') return; if (b.kind === 'ticket' && !b.q.t) b.q.t = this.easy ? 2 : 1;
+    const { C, run } = this; if (!b.q && b.kind !== 'cab') return; if (b.kind === 'ticket' && !b.q.t) b.q.t = this.lv.ticket;
     if (b.kind === 'start') { if (run.ph !== 'ready') { this.reset(); this.run.ph = 'ready'; C.toast('Зійди з килимка, і час піде ⏱️'); } return; } if (b.i <= run.step || run.ph === 'done') return;
     /* every new piece rings one step higher */
     const n = b.i, f = 392 * 2 ** (SCALE[n % SCALE.length] / 12); run.step = n; C.tone(f, .28, 'triangle', .07); C.tone(f * 2, .22, 'sine', .03, .03); const z = P[b.i].zone; if (z > run.zone || !run.tips.has(z)) { run.zone = z; if (!run.tips.has(z)) { run.tips.add(z); if (z > 1) C.toast(TIPS[z]); } }
-    if (b.kind === 'check') { run.check = b; this.lamp(b, true); C.sfx.chime(); C.FX.burst(V(OX + b.q.post[0], OY + b.q.post[1], b.z + 40), ['✨', '⭐'], 8); if (b.q.p.daimon) C.after(.8, () => this.on() && this.talk(this.daimon)); }
+    if (b.kind === 'check') { if (this.live(b.i)) { run.check = b; this.lamp(b, true); C.sfx.chime(); C.FX.burst(V(OX + b.q.post[0], OY + b.q.post[1], b.z + 40), ['✨', '⭐'], 8); } if (b.q.p.daimon) C.after(.8, () => this.on() && this.talk(this.daimon)); }
     if (b.kind === 'moon') this.win();
   }
-  lamp(b, on) { b.q.lamp.on = b.q.l.on = on ? 1 : .25; this.S.shine(); }
+  lamp(b, on) { b.q.lamp.on = b.q.l.on = !this.live(b.i) ? 0 : on ? 1 : .25; this.S.shine(); }
   reset() { const { run } = this; for (const q of this.S.pieces) if (q.post) this.lamp(q.b, false); this.run = { ph: 'idle', t: 0, falls: 0, check: null, step: 0, zone: 1, tips: run.tips }; }
   /* ---------- the rules of the run ---------- */
   rules(dt) {
@@ -124,9 +147,10 @@ export class Roof {
     this.carry(.5, u => { const b = hang(0), e = ease(u); return a.map((q, i) => mix(q, b[i], e)); }, turn, () => { this.riding = 1; this.carry(9.5, u => { const e = u < .12 ? u * u / .24 : u > .9 ? 1 - (1 - u) ** 2 / .2 * 1 : null, k = e ?? .06 + (u - .12) * (.95 - .06) / .78; zipAt(k, v); S.grip.position.set(v.x, v.y, v.z - 8); const w = 13 * cl(Math.min(k / .07, (1 - k) / .06), 0, 1); return [v.x + w * .96, v.y - w * .27, Math.max(0, v.z - 51 + 13 * ease(cl((k - .97) / .03, 0, 1)))]; }, turn, () => { this.riding = 0; C.sfx.land(); this.reset(); zipAt(0, v); S.grip.position.set(v.x, v.y, v.z - 8); C.toast('Ще раз? Стань на лапку 🐾'); }); });
   }
   win() {
-    const { C, run } = this, t = run.t, m = +this.easy, timed = run.ph === 'go', rec = timed && (!this.best[m] || t < this.best[m]); run.ph = 'done'; if (rec) { this.best[m] = t; this.save(); this.paint(); } C.sfx.bells(); [0, 4, 7, 12].forEach((q, i) => C.tone(523 * 2 ** (q / 12), .9, 'triangle', .09, i * .12)); this.olya.p.setPose('party'); this.olya.n = 1; this.olya.say(this.olya.lines[0], 5); C.after(1, () => this.on() && this.talk(this.arni)); C.after(6, () => { this.olya.p.setPose('rest'); });
-    C.after(1.2, () => this.on() && C.toast(!timed ? 'Ти на місяці! 🌙' : `${clock(t)}${rec ? ', новий рекорд! 🏆' : ', рекорд ' + clock(this.best[m])} · падінь: ${run.falls}`)); const gold = this.found.size === GOLD.length, M = this.moon.p;
-    for (let i = 0; i < (this.calm ? 6 : 16); i++) C.after(.5 + i * .55, () => { if (!this.on()) return; const f = this.shots[i % this.shots.length], a = -PI / 2 + (Math.random() - .5) * 2.2, d = 190 + Math.random() * 110; f.o.position.set(M.x + Math.cos(a) * d, M.y + Math.sin(a) * d, M.z + 70 + Math.random() * 110); f.u.t.value = 0; f.u.r.value = 46 + Math.random() * 40; f.u.c.value.set(gold ? ['#ffd257', '#ffb52e', '#fff0b0'][i % 3] : BUL[i % 5]); f.o.visible = true; C.noise2(.7, .2, 'lowpass', 320, .7, .15, 90); C.noise2(.6, .05, 'highpass', 3000, .7, .3); });
+    const { C, run } = this, t = run.t, m = this.lv.best, timed = run.ph === 'go', rec = timed && (!this.best[m] || t < this.best[m]), hero = timed && this.level === 2; run.ph = 'done'; if (rec) { this.best[m] = t; this.save(); this.paint(); } C.sfx.bells(); [0, 4, 7, 12].forEach((q, i) => C.tone(523 * 2 ** (q / 12), .9, 'triangle', .09, i * .12)); this.olya.p.setPose('party'); this.olya.n = 1; this.olya.say(hero ? 'Складний рівень! Ти легенда даху 👑' : this.olya.lines[0], 5); C.after(1, () => this.on() && this.talk(this.arni)); C.after(6, () => { this.olya.p.setPose('rest'); });
+    C.after(1.2, () => this.on() && C.toast(!timed ? 'Ти на місяці! 🌙' : `${hero ? '👑 Складний пройдено! ' : ''}${clock(t)}${rec ? ', новий рекорд! 🏆' : ', рекорд ' + clock(this.best[m])} · падінь: ${run.falls}`)); const gold = this.found.size === GOLD.length, M = this.moon.p;
+    /* the hard level has a longer salute of its own colours, with the gold of the bones between them */
+    const own = hero ? gold ? ['#c77dff', '#ffd257', '#5ff2ff'] : ['#c77dff', '#ff4fd8', '#5ff2ff'] : gold ? ['#ffd257', '#ffb52e', '#fff0b0'] : BUL; for (let i = 0; i < (this.calm ? 6 : hero ? 28 : 16); i++) C.after(.5 + i * .55, () => { if (!this.on()) return; const f = this.shots[i % this.shots.length], a = -PI / 2 + (Math.random() - .5) * 2.2, d = 190 + Math.random() * 110; f.o.position.set(M.x + Math.cos(a) * d, M.y + Math.sin(a) * d, M.z + 70 + Math.random() * 110); f.u.t.value = 0; f.u.r.value = 46 + Math.random() * 40; f.u.c.value.set(own[i % own.length]); f.o.visible = true; C.noise2(.7, .2, 'lowpass', 320, .7, .15, 90); C.noise2(.6, .05, 'highpass', 3000, .7, .3); });
   }
   /* ---------- every frame ---------- */
   tick(dt) {
@@ -143,11 +167,11 @@ export class Roof {
     const b = this.under(x, y, z + 1, 0); this.blob.visible = !!b && !floorsLift(C) && z - b.z < 130; if (b) { const d = z - b.z; this.blob.position.set(me.x, me.y, b.z + .5); this.blob.scale.setScalar(6 + d * .03); this.blob.material.opacity = cl(.75 - d * .004, .3, .75); }
     this.hud();
   }
-  ticket(q, dt) { const { b, o, p } = q; if (!q.t) return; q.t -= dt; const T = this.easy ? 2 : 1; if (q.t > 0) { const k = 1 - q.t / T; o.position.set(p.x + (this.calm ? 0 : Math.sin(q.t * 60) * k * .7), p.y, p.z); if (!q.heard && k > .5) { q.heard = 1; this.C.noise2(.3, .1, 'highpass', 2500, .8); } return; }
+  ticket(q, dt) { const { b, o, p } = q; if (!q.t) return; q.t -= dt; const T = this.lv.ticket; if (q.t > 0) { const k = 1 - q.t / T; o.position.set(p.x + (this.calm ? 0 : Math.sin(q.t * 60) * k * .7), p.y, p.z); if (!q.heard && k > .5) { q.heard = 1; this.C.noise2(.3, .1, 'highpass', 2500, .8); } return; }
     if (b.on) { b.on = false; o.visible = false; this.C.noise2(.25, .2, 'bandpass', 1800, 1, 0, 500); const s = q.shards = this.S.shards.find(g => !g.visible) || this.S.shards[0]; s.position.set(p.x, p.y, p.z); s.rotation.z = p.a; s.visible = true; s.children.forEach((m, i) => { m.userData.v = [(Math.random() - .5) * 26, (Math.random() - .5) * 26, 8 - Math.random() * 20]; m.userData.w = [(i % 3 - 1) * 3, (i % 4 - 1.5) * 2]; m.position.set(...m.userData.at, 0); m.rotation.set(0, 0, 0); }); q.own = s; }
     const u = -q.t; if (q.own && u < 1.2) q.own.children.forEach(m => { const { v, w, at } = m.userData; m.position.set(at[0] + v[0] * u, at[1] + v[1] * u, v[2] * u - 125 * u * u); m.rotation.set(w[0] * u, w[1] * u, 0); }); else if (q.own) { q.own.visible = false; q.own = null; }
     if (u > 3) { q.t = 0; q.heard = 0; b.on = true; o.visible = true; o.position.set(p.x, p.y, p.z); } }
-  hud() { const { run } = this, go = run.ph === 'go' || run.ph === 'done', s = [go ? clock(run.t) : this.best[+this.easy] ? 'Рекорд ' + clock(this.best[+this.easy]) : 'Паркур', go ? `${NAMES[run.zone]} · ${run.zone} з 8` : run.ph === 'ready' ? 'Зійди з килимка' : 'Стань на лапку 🐾', `Висота ${Math.max(0, Math.round(this.z / 18.8))} м`], k = s.join(); if (k === this.sk) return; this.sk = k; [...this.el.children].forEach((e, i) => { e.textContent = s[i]; }); }
+  hud() { const { run } = this, go = run.ph === 'go' || run.ph === 'done', s = [go ? clock(run.t) : this.record ? 'Рекорд ' + clock(this.record) : 'Паркур', go ? `${NAMES[run.zone]} · ${run.zone} з 8` : run.ph === 'ready' ? 'Зійди з килимка' : 'Стань на лапку 🐾', `Висота ${Math.max(0, Math.round(this.z / 18.8))} м`], k = s.join(); if (k === this.sk) return; this.sk = k; [...this.el.children].forEach((e, i) => { e.textContent = s[i]; }); }
   /* the 16 lamps nearest to the player; called when the light of the floor is set */
   shineOn() { const { S, C } = this, g = GLOWS, x = C.me.x - OX, y = C.me.y - OY, z = C.me.z, T = C.T(); if (!this.near || T - this.nearT > .2) { this.nearT = T; for (const l of S.lamps) l.d = Math.hypot(l.x - x, l.y - y, l.z - z); this.near = S.lamps.slice().sort((a, b) => a.d - b.d); } for (let i = 0; i < NL; i++) { const l = this.near[i]; if (!l) { g.uNC.value[i].setRGB(0, 0, 0); continue; } g.uNA.value[i].set(OX + l.x, OY + l.y, l.z, l.r); g.uNB.value[i].set(OX + l.x + .5, OY + l.y, l.z, 1); g.uNC.value[i].copy(l.c).multiplyScalar(l.on); } }
 }
