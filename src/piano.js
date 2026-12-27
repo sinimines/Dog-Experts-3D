@@ -54,7 +54,7 @@ export class Piano {
     this.white = inst(key(KEYW - .05, 4, 1, mat('#f4ecda', .3)), nw); this.black = inst(key(KEYW * .6, 2.4, 1.1, mat('#1b1720', .22)), nb);
     this.M = new THREE.Matrix4(); this.live = new Set(); this.keys.forEach((_, i) => this.put(i));
     /* the bench. The player: C.sit(x, y, eye, yaw, out). A guest: place(x, y, z, person), z = how high they sit */
-    this.seat = { x: AT[0], y: AT[1] - 15.5, z: SEAT_Z, eye: 32, yaw: 0, person: PI, out: [AT[0] + 16, AT[1] - 16] };
+    this.seat = { x: AT[0], y: AT[1] - 15.5, z: SEAT_Z, eye: 32, yaw: .016, person: PI, out: [AT[0] + 16, AT[1] - 16] };
     solidBox(AT[0] - 14, AT[0] + 14, AT[1] - 11.4, AT[1]); solidBox(AT[0] - 7, AT[0] + 7, AT[1] - 18.5, AT[1] - 12.5);
     this.next = 0; this.song = null; this.sat = null; this.said = 0; this.played = 0;
     const seated = () => this.seated, melody = () => [this.song ? 'наступна мелодія' : 'зіграти мелодію', () => this.tune()], box = [AT[0] - 14, AT[0] + 14, AT[1] - 18.5, AT[1], 0, 28];

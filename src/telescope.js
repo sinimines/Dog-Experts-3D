@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { make, mat } from './mesh.js';
 import { moving } from './render.js';
 import { ARNI } from './names.js';
-const PI = Math.PI, AT = [303, 856], PIVOT = 26, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const PI = Math.PI, AT = [299, 854], PIVOT = 26, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const AZ = [-1.2, .15], ALT = [.05, .9], VIEWS = [[-.6, .42], [-.25, .72], [-1.05, .3]];
 export class Telescope {
   constructor(C, lib) {
