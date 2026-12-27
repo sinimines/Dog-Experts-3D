@@ -1,11 +1,24 @@
 /* The upright piano in the corner of the lounge, by the aquarium, with its bench. 88 keys, each can be pressed: press(i), i = 0 (the lowest A) … 87.
    For whoever makes the playing: seat (where to sit, feed it to C.sit), keysAt(i) (the top of a key, in the world), press(i, seconds).
+   Playing: E sits down on the bench, the key under the crosshair then sounds with E, a click or 🐾; on a computer 1–8 are an octave from the middle C. F plays one of three old tunes.
    Sizes after Yamaha b1 (109 × 148 × 54 cm), pulled to the game's furniture: the keys sit 5 above a seat that is as high as a poker chair. */
 import * as THREE from 'three';
 import { make, mat, LITMAT } from './mesh.js';
 import { moving } from './render.js';
+import { piano, duck, JB } from './audio.js';
 const PI = Math.PI, AT = [153.5, -96.3], SEAT_Z = 12.8, KEYW = 23 / 52, BACK = -7, TOP = 17.5;   // TOP = top of a white key
 const BLACK = [1, 3, 6, 8, 10];
+const NAMES = ['До', 'До♯', 'Ре', 'Ре♯', 'Мі', 'Фа', 'Фа♯', 'Соль', 'Соль♯', 'Ля', 'Ля♯', 'Сі'];
+const OCTAVE = [60, 62, 64, 65, 67, 69, 71, 72];   // the keys 1–8
+/* three tunes that are nobody's property: [midi, when in beats, how long], seconds per beat */
+const line = (from, list) => list.map(([m, len]) => { const n = [m, from, len]; from += len; return n; });
+const ODE = [[64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1]];
+const TUNES = [
+  { name: '«Щедрик»', beat: .36, notes: [...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(b => line(b * 3, [[70, 1], [69, .5], [70, .5], [67, 1]])), [63, 12, 3], [62, 15, 3], [60, 18, 3], [58, 21, 3], [55, 24, 4]] },
+  { name: '«Jingle Bells»', beat: .34, notes: [...JB.filter(n => n[0] < 32).map(([at, m, len]) => [m, at, len]), [48, 0, 4], [48, 4, 4], [48, 8, 4], [48, 12, 4], [53, 16, 4], [48, 20, 4], [50, 24, 4], [55, 28, 4]] },
+  { name: '«Ода радості»', beat: .42, notes: [...line(0, [...ODE, [64, 1.5], [62, .5], [62, 2], ...ODE, [62, 1.5], [60, .5], [60, 2]]), [48, 0, 4], [55, 4, 4], [48, 8, 4], [55, 12, 4], [48, 16, 4], [55, 20, 4], [48, 24, 4], [55, 28, 2], [48, 30, 2]] }];
+TUNES.forEach(t => t.notes.sort((a, b) => a[1] - b[1]));
+const HEAR = ['Як гарно… зіграй ще 🎶', 'Ой, це моя улюблена! 🥰', 'Аж затишніше стало ✨', 'У нас тут свій концерт 🎹', 'Заслухаєшся… 💛', 'Браво! 👏'];
 /* a sharp-edged box, 12 triangles: for the small things, where rounded edges (300 triangles) cannot be seen */
 const slab = (q, x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); q.raw(b.attributes.position.array, b.attributes.normal.array, b.index.array, m); b.dispose(); };
 export class Piano {
@@ -43,14 +56,31 @@ export class Piano {
     /* the bench. The player: C.sit(x, y, eye, yaw, out). A guest: place(x, y, z, person), z = how high they sit */
     this.seat = { x: AT[0], y: AT[1] - 15.5, z: SEAT_Z, eye: 32, yaw: 0, person: PI, out: [AT[0] + 16, AT[1] - 16] };
     solidBox(AT[0] - 14, AT[0] + 14, AT[1] - 11.4, AT[1]); solidBox(AT[0] - 7, AT[0] + 7, AT[1] - 18.5, AT[1] - 12.5);
-    hit({ box: [AT[0] - 14, AT[0] + 14, AT[1] - 18.5, AT[1], 0, 28], name: 'Піаніно', e: ['зіграти кілька нот', () => this.tune()] });
+    this.next = 0; this.song = null; this.sat = null; this.said = 0; this.played = 0;
+    const seated = () => this.seated, melody = () => [this.song ? 'наступна мелодія' : 'зіграти мелодію', () => this.tune()], box = [AT[0] - 14, AT[0] + 14, AT[1] - 18.5, AT[1], 0, 28];
+    hit({ box, name: 'Піаніно', when: () => !this.seated, e: ['сісти за піаніно', () => this.sitDown()], f: melody });
+    hit({ box, name: 'Піаніно', low: 1, when: seated, f: melody });
+    /* every key is a target of its own while one sits. The aim widens a box by .8 on each side: it is given that much narrower, so that what is hit is exactly the key */
+    this.keys.forEach((k, i) => { const w = k.black ? KEYW * .6 : KEYW - .05, len = k.black ? 2.4 : 4, z = k.black ? TOP + .7 : TOP, x = AT[0] + k.x, y = AT[1] + BACK;
+      hit({ box: [x - w / 2 + .8, x + w / 2 - .8, y - len + .8, y - .8, z - .2, z - .8], name: 'Піаніно', when: seated, e: ['клавіша ' + NAMES[(i + 21) % 12], () => this.strike(i)], f: melody }); });
+    /* added after the listener of the game, so a new action of E has already happened when the tune stops here */
+    addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !C.playing()) return; if (e.code === 'KeyE' || e.code === 'KeyR' || e.code === 'KeyG') this.song = null; const n = /^(Digit|Numpad)([1-8])$/.exec(e.code); if (n && this.seated && !document.body.classList.contains('panel')) this.strike(OCTAVE[n[2] - 1] - 21); });
   }
+  get seated() { return !!this.sat && this.C.me.seat === this.sat; }
+  sitDown() { const { C } = this, s = this.seat; this.song = null; C.sit(s.x, s.y, s.eye, s.yaw, s.out); this.sat = C.me.seat; C.me.pitch = -1.05; C.toast(document.body.classList.contains('touch') ? 'Наведи на клавішу й тисни 🐾' : 'Наведи на клавішу й тисни E, або грай цифрами 1–8 🎹'); }
   put(i) { const k = this.keys[i], o = k.black ? this.black : this.white; this.M.makeRotationX(k.a).setPosition(k.x, BACK, k.black ? TOP + .7 : TOP); o.setMatrixAt(k.n, this.M); o.instanceMatrix.needsUpdate = true; }
   /* the key goes down, stays `hold` seconds and comes back up */
   press(i, hold = .2) { const k = this.keys[i]; if (!k) return; k.t = Math.max(k.t, hold); this.live.add(i); }
   keysAt(i) { const k = this.keys[i]; if (!k) return null; this.g.updateWorldMatrix(true, false); return this.g.localToWorld(new THREE.Vector3(k.x, BACK - (k.black ? 1.9 : 3.3), k.black ? TOP + .7 : TOP)); }
-  note(i, len = .5) { const f = 440 * 2 ** ((i + 21 - 69) / 12); this.press(i, len * .6); this.C.tone(f, len + .5, 'triangle', .11); this.C.tone(f * 2, len * .7, 'sine', .03); }
-  /* the first bars of «Щедрик» (Leontovych, free to use): B♭ A B♭ G, four times */
-  tune() { if (this.C.T() < this.busy) return; this.busy = this.C.T() + 4.2; for (let b = 0; b < 4; b++) [[70, 0, .4], [69, .4, .2], [70, .6, .2], [67, .8, .4]].forEach(([n, at, len]) => this.C.after(b * 1.05 + at * .85, () => this.note(n - 21, len))); this.C.after(.05, () => this.note(43 - 21, 1.6)); this.C.after(2.15, () => this.note(43 - 21, 1.6)); }
-  tick(dt) { for (const i of this.live) { const k = this.keys[i]; k.t -= dt; const to = k.t > 0 ? (k.black ? .17 : .14) : 0; k.a += (to - k.a) * (1 - Math.exp(-dt * 30)); if (k.t <= 0 && k.a < .002) { k.a = 0; this.live.delete(i); } this.put(i); } }
+  /* the key and its sound at once; `hand` = the player pressed it, which ends a tune */
+  strike(i, hold = .22, hand = true, vol) { const { C } = this; if (hand) this.song = null; this.press(i, hold); piano(i + 21, vol); duck(); this.listen(); }
+  /* somebody who is in the lounge says a warm word, now and then */
+  listen() { const { C } = this, T = C.T(); if (++this.played < 5 || T < this.said) return; const a = C.pick(C.guests.list.filter(a => { const r = a.p.root.position; return a.mode === 'there' && a.p.root.visible && r.x > 134 && r.x < 345 && r.y < -90 && r.y > -300; })); if (!a) return; this.said = T + 22 + Math.random() * 12; this.played = 0; C.after(.6, () => C.say(a.n, C.pick(HEAR))); }
+  tune() { const t = TUNES[this.next]; this.next = (this.next + 1) % TUNES.length; this.song = { list: t.notes, beat: t.beat, t: 0, n: 0 }; this.C.toast('Грає ' + t.name + ' 🎶'); }
+  tick(dt) {
+    if (this.sat && this.C.me.seat !== this.sat) { this.sat = null; this.song = null; }
+    const s = this.song;
+    if (s) { if (!this.C.playing() || Math.hypot(this.C.me.x - AT[0], this.C.me.y - AT[1]) > 140) this.song = null; else { s.t += dt; while (s.n < s.list.length && s.list[s.n][1] * s.beat <= s.t) { const [m, , len] = s.list[s.n++]; this.strike(m - 21, Math.min(.6, len * s.beat * .8), false, m < 60 ? .09 : .14); } if (s.n >= s.list.length && s.t > (s.list[s.n - 1][1] + 2) * s.beat) this.song = null; } }
+    for (const i of this.live) { const k = this.keys[i]; k.t -= dt; const to = k.t > 0 ? (k.black ? .17 : .14) : 0; k.a += (to - k.a) * (1 - Math.exp(-dt * 30)); if (k.t <= 0 && k.a < .002) { k.a = 0; this.live.delete(i); } this.put(i); }
+  }
 }
