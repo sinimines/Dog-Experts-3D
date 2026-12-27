@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ARNI, DOG } from './names.js';
 import { make, mat, fabric, lin, LITMAT, LIMBMAT } from './mesh.js';
 import { skins, Zone, INSIDE } from './zone.js';
+import { WIDE } from './render.js';
 import { glow, canvasTex } from './fx.js';
 import { noise, tone } from './audio.js';
 import { room, BODY } from './nav.js';
@@ -40,7 +41,7 @@ const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), nextTo = (p, x, y) => Ma
 
 export class Wardrobe {
   constructor(C) {
-    this.C = C; const { scene, st } = C, z = this.z = new Zone('w', [X0, X1, Y0, Y1, 0, H], [-130, -376, 40]); scene.add(z.g); this.k = 0; this.mood = 0; this.on = { base: 1, pend: 1, neon: 1, tree: 1 }; this.sway = []; st.wdoor = 0;
+    this.C = C; const { scene, st } = C, z = this.z = new Zone('w', [X0, X1, Y0, Y1, 0, H], [-130, -376, 40]); scene.add(z.g); WIDE.room = z.g; this.k = 0; this.mood = 0; this.on = { base: 1, pend: 1, neon: 1, tree: 1 }; this.sway = []; st.wdoor = 0;
     this.light(); this.shell(); this.door(); this.clothes(); this.dogs(); this.things(); this.moved(); this.boxing(); this.beds(); this.visitors(); this.poster(); this.outside();
   }
   /* is this spot (or the player) in the room? */
