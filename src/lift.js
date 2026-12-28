@@ -70,7 +70,7 @@ export class Lift {
     const inWay = (x, y) => Math.abs(x - s.x) < 15 && y - s.w > -8.2 && y - s.w < 5; let block = here && inWay(me.x, me.y); for (const k in P) { const p = P[k], r = p.root.position; if (p.root.visible && p.root.parent && (p.S ? r.z < 9 : true) && inWay(r.x, r.y)) block = true; }
     const go = this.to != null, open = !go && (inn || (j && j.from === this.f && j.ph !== 'wait') || (j && j.ph === 'out') || T < this.until), was = this.k; if (!power && !this.ride) return this.leavesTo();
     if (go && inn && me.y - s.w > -9.4) me.y = Math.max(s.w - 9.4, me.y - dt * 26);
-    if (open) this.k = Math.min(1, this.k + dt * 1.7); else if (!block) this.k = Math.max(0, this.k - dt * 1.9);
+    if (open) this.k = Math.min(1, this.k + dt / 1.2); else if (!block) this.k = Math.max(0, this.k - dt / 1.6); else if (this.k > 0) this.k = Math.min(1, this.k + dt / 1.2);     // somebody stands in the doorway: the doors open again
     const near = here && Math.hypot(me.x - s.x, me.y - s.w) < 130; if (near && ((was === 0 && this.k > 0) || (was === 1 && this.k < 1))) sfx.swoosh();
     if (go && this.k === 0) { if (!this.ride && this.to === 2) C.floors.roof.build(); if (!this.ride && inn) { C.tone(70, 1.7, 'sawtooth', .035, 0, 92); C.shake(.5); } this.ride += dt; const up = this.to > this.f; this.show((up ? '▲' : '▼') + ' ' + NAME[this.f]); if (this.ride > (inn ? 1.9 : .9)) this.arrive(); }
     this.ring.color.set(go ? '#ffd166' : '#ff8cc4').multiplyScalar(1.3); this.lamp.color.set('#fff1da').multiplyScalar(.12 + 1.05 * C.st.power); this.leavesTo();

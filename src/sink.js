@@ -40,13 +40,13 @@ export class Water {
   }
   flip(on = !this.on) { this.on = !!on; this.since = 0; if (this.on) this.fall = 0; }
   tick(dt) {
-    const { C, U, o } = this, T = C.T(); this.since += dt; const was = this.lvl; this.fall = cl(this.fall + dt * 6); let out = 0;
+    const { C, U, o } = this, T = C.T(); this.since += dt; const was = this.lvl; this.fall = cl(this.fall + dt * 3); let out = 0;
     if (this.on) { if (this.fall >= 1) this.lvl = cl(this.lvl + dt / FILL); if (this.lvl >= 1 && !(o.busy && o.busy())) { this.flip(false); o.filled(); } }
     else if (this.since > WAIT && this.lvl > 0) { this.lvl = cl(this.lvl - dt / DRAIN); out = cl((this.since - WAIT) * 2); if (was > .12 && this.lvl <= .12 && o.near(120)) C.sfx.bubble(); }
-    const run = this.on || this.since < .16; U.t.value = T % 1000; U.lvl.value = this.lvl; U.flow.value += ((this.on && this.fall >= 1 ? 1 : 0) - U.flow.value) * (1 - Math.exp(-dt * 5)); U.out_.value += (out - U.out_.value) * (1 - Math.exp(-dt * 4));
+    const run = this.on || this.since < .33; U.t.value = T % 1000; U.lvl.value = this.lvl; U.flow.value += ((this.on && this.fall >= 1 ? 1 : 0) - U.flow.value) * (1 - Math.exp(-dt * 5)); U.out_.value += (out - U.out_.value) * (1 - Math.exp(-dt * 4));
     /* the surface is exactly as wide as the bowl is at this height */
     const z = mix(o.low, o.full, this.lvl), [a, b] = o.size(z); this.top.visible = this.lvl > .004; this.top.position.set(...o.drain, z); this.top.scale.set(a + .05, b + .05, 1);
-    this.rope.visible = run; if (run) { const end = this.lvl > .004 ? Math.max(z, o.dry) : o.dry, a = this.on ? o.spout : mix(o.spout, end, this.since / .16), b = this.on ? mix(o.spout, end, this.fall ** 2) : end, l = Math.max(.05, a - b); this.rope.position.set(...o.tap, b + l / 2); this.rope.scale.set(1, 1, l); }
+    this.rope.visible = run; if (run) { const end = this.lvl > .004 ? Math.max(z, o.dry) : o.dry, a = this.on ? o.spout : mix(o.spout, end, this.since / .33), b = this.on ? mix(o.spout, end, this.fall ** 2) : end, l = Math.max(.05, a - b); this.rope.position.set(...o.tap, b + l / 2); this.rope.scale.set(1, 1, l); }
     if (this.on && T > this.snd && o.near(130)) { this.snd = T + .45; C.noise2(.7, .035, 'bandpass', 900 + 900 * this.lvl, 1.2); C.noise2(.7, .02, 'highpass', 3200, .7); if (Math.random() < .5) C.tone(300 + 260 * Math.random(), .07, 'sine', .025, 0, 520); }
   }
   /* water has no colour of its own light: it takes the light of its room, so it is dark when the room is dark. k: how much of each lamp, white: 0 … 1, how much of the colour of the lamps is taken away */
