@@ -1,7 +1,7 @@
 /* What there is to see on the roof (roof.js): the valley, the house, the giant tree, every piece of the route from course.js, the moon. Made when the lift goes there for the first time.
    Nothing here is baked: a night light of six sides, and the 16 lamps nearest to the player. Small halos are one cloud of points: one draw call for all of them. */
 import * as THREE from 'three';
-import { make, mat, LITMAT } from './mesh.js';
+import { make, mat, LITMAT, NL, GLOWS } from './mesh.js';
 import { glow, canvasTex } from './fx.js';
 import { P, SIDE, GOLD as BONES, TY, TOP, X, Y, CR, LIFT, treeR } from './course.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -11,6 +11,8 @@ export function nightLight() {
   const f = [[.46, .5, .86], [.62, .62, .95], [.42, .46, .84], [.78, .74, 1], [.95, .98, 1.3], [.34, .32, .56]], tex = d => { const q = new THREE.Data3DTexture(d, 1, 1, 6); q.type = THREE.FloatType; q.format = THREE.RGBAFormat; q.minFilter = q.magFilter = THREE.NearestFilter; q.needsUpdate = true; return q; };
   const d = new Float32Array(24); f.forEach((c, i) => c.forEach((v, k) => { d[i * 4 + k] = Math.sqrt(v / 4); })); return { t: [tex(d), tex(new Float32Array(24))], lo: [0, 0, 0], st: [1, 1, 1], n: [1, 1, 1] };
 }
+/* the 16 lamps nearest to the player give light; at = who remembers them, (ox, oy) = where that scene stands */
+export function lampsNear(at, lamps, C, ox, oy) { const g = GLOWS, x = C.me.x - ox, y = C.me.y - oy, z = C.me.z, T = C.T(); if (!at.near || T - at.nearT > .2 || T < at.nearT) { at.nearT = T; for (const l of lamps) l.d = Math.hypot(l.x - x, l.y - y, l.z - z); at.near = lamps.slice().sort((a, b) => a.d - b.d); } for (let i = 0; i < NL; i++) { const l = at.near[i]; if (!l) { g.uNC.value[i].setRGB(0, 0, 0); continue; } g.uNA.value[i].set(ox + l.x, oy + l.y, l.z, l.r); g.uNB.value[i].set(ox + l.x + .5, oy + l.y, l.z, 1); g.uNC.value[i].copy(l.c).multiplyScalar(l.on); } }
 /* what shines in gold and glass */
 export function nightEnv(R) { const e = new THREE.Scene(), pm = new THREE.PMREMGenerator(R); e.add(new THREE.Mesh(new THREE.SphereGeometry(100, 16, 12), new THREE.MeshBasicMaterial({ color: '#4a5296', side: THREE.BackSide }))); const a = new THREE.Mesh(new THREE.SphereGeometry(16, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff3d8' })); a.position.set(-40, -50, 60); e.add(a); const t = pm.fromScene(e, .04).texture; pm.dispose(); return t; }
 /* the way back: a garland from the moon to the pole on the roof */
@@ -100,7 +102,7 @@ export function scenery(world, sky0, px) {
   const hp = new THREE.Points(hg, new THREE.ShaderMaterial({ uniforms: { px }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float size;attribute vec4 c;uniform float px;varying vec4 k;void main(){k=c;vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(2.*size*px/max(1.,-v.z),500.);}', fragmentShader: 'varying vec4 k;void main(){float d=length(gl_PointCoord-.5)*2.;float a=max(0.,1.-d);gl_FragColor=vec4(k.rgb,k.a*a*a);}' })); hp.frustumCulled = false; world.add(hp);
   const S = 1600, sp = new Float32Array(S * 3).map(rnd), sg = new THREE.BufferGeometry(), su = { px, t: { value: 0 }, eye: { value: V() } }; sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   /* a box of snow that goes with the eye: every flake stays where it is in the world and comes back on the other side */
-  const snow = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, vertexShader: `uniform float px,t;uniform vec3 eye;varying float a;void main(){vec3 B=vec3(360.,360.,240.),q=position*B+vec3(sin(t*.6+position.y*40.)*5.,cos(t*.5+position.x*40.)*5.,-t*(9.+6.*position.x));vec3 p=mod(q-eye+B*.5,B)-B*.5;a=smoothstep(14.,40.,length(p))*smoothstep(180.,120.,length(p.xy))*.75;vec4 v=modelViewMatrix*vec4(p+eye,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(px*1.5/max(1.,-v.z),1.,18.);}`, fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.95,.97,1.),a*smoothstep(1.,.2,d));}' })); snow.frustumCulled = false; world.add(snow);
+  const snow = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, vertexShader: `uniform float px,t;uniform vec3 eye;varying float a;void main(){vec3 B=vec3(360.,360.,240.),q=position*B+vec3(sin(t*.6+position.y*40.)*5.,cos(t*.5+position.x*40.)*5.,-t*(9.+6.*position.x));vec3 p=mod(q-eye+B*.5,B)-B*.5;a=smoothstep(14.,40.,length(p))*smoothstep(180.,120.,length(p.xy))*.75;vec3 w=p+eye;if(abs(w.x-(${LIFT.x.toFixed(1)}))<22.&&w.y>${(LIFT.y - 43).toFixed(1)}&&w.y<${LIFT.y.toFixed(1)}&&w.z<73.)a=0.;vec4 v=modelViewMatrix*vec4(p+eye,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(px*1.5/max(1.,-v.z),1.,18.);}`, fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.95,.97,1.),a*smoothstep(1.,.2,d));}' })); snow.frustumCulled = false; world.add(snow);
   return { pieces, wheel, dial, steps, CZ, CA, walls, lamps, shine, sky, snow: su, board, text, grip, flag, gold, puff, shards, pole: POLE };
 }
 /* one firework: sparks fly from the middle, slow down, fall and go out, all in the shader. A few of them are used again and again */

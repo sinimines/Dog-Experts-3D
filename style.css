@@ -51,3 +51,5 @@ body:has(#slotfx.on) #dot{opacity:0}
 #cellar .hint{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);margin:0;font:700 clamp(12px,1.4vw,16px)/1.2 'Pixelify Sans',system-ui,sans-serif;color:#ffe9c2;text-shadow:0 2px 0 #2a0408;pointer-events:none;transition:opacity .4s;white-space:nowrap}#cellar .hint.hide{opacity:0}
 /* the parkour on the roof: time, part, height */
 #run{position:fixed;left:14px;top:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;font-weight:600}#run>*{background:#1a0f30cc;border-radius:12px;padding:6px 12px;font-size:16px;line-height:1.25}#run b{font-size:26px;font-variant-numeric:tabular-nums;color:#ffd166}body.panel #run,body:not(.play) #run{display:none}@media(max-width:700px){#run>*{font-size:14px;padding:5px 10px}#run b{font-size:21px}body.roof #toast{top:128px}}@media(max-height:520px){#run>:last-child{display:none}}
+/* leaves the game; asks once more by a toast */
+body:not(.play) #bye{display:none}@media(max-width:700px),(max-height:520px){#gst{font-size:0!important}#gst::before{content:"👥";font-size:15px}#bye{font-size:0!important}#bye::before{content:"🚪";font-size:15px}}
