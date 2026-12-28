@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { make, mat, LITMAT } from './mesh.js';
 import { glow, canvasTex } from './fx.js';
+import { streetScene, streetSolids, POND, FIRE, KIOSK, SNOWY } from './street-set.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), BUL = ['#ff4f5c', '#ffd166', '#7bdff2', '#ff8cc4', '#8fe36a'];
 
@@ -17,7 +18,7 @@ export const WV = Array.from({ length: 8 }, (_, i) => C.weave[0] + 58 - i * 16.6
 export const SAW = { L: 40, h: 12 };                                                    // seesaw
 export const DW = { h: 27, m: 38, r: 66 };                                              // dog walk
 
-const LAMPS = [[-560, -262], [-420, -262], [-250, -194], [-62, -194], [62, -262], [250, -194], [430, -262], [560, -262], [44, -88], [-262, -318], [262, -318], [-262, -612], [262, -612]];
+const LAMPS = [[-560, -262], [-420, -262], [-250, -194], [-62, -194], [62, -262], [176, -194], [430, -262], [560, -262], [44, -88], [-262, -318], [262, -318], [-262, -612], [262, -612]];
 const HOMES = [[-560, -40, .1, '#a8493c'], [560, -20, -.1, '#3f7a8c'], [-700, -330, 1.3, '#b9814f'], [690, -340, -1.4, '#8c5a9a'], [-860, -60, 0, '#3f7a8c'], [860, -40, 0, '#b9814f']];
 const POST = [-46, -176], BOX = [38, -186], BENCH = [-119, -300], BASKET = [-85, -299], BOWL = [-153, -299], BOARD = [-57, -303], CONES = [[-236, -430], [-236, -500]];
 /* number plates by the pieces: piece, dy, dx */
@@ -48,6 +49,7 @@ function makeSolids() {
   { const [x, y] = C.table; box(x - 18, x + 18, y - 18, y + 18); }
   for (const [x, y] of ARCHES) for (const s of [-1, 1]) disc(x, y + s * 30, 2.2);
   for (const [k, dy, dx] of NUM) { const x = C[k][0] + dx, y = C[k][1] + dy; box(x - 5.4, x + 5.4, y - 1.5, y + 3.5); }
+  streetSolids(box, disc);
   return S;
 }
 
@@ -82,9 +84,7 @@ export function yardScene(world, sky0, px) {
   const inField = (x, y, m = 0) => x > F.x0 - m && x < F.x1 + m && y > F.y0 - m && y < F.y1 + m;
   add(g => { g.lathe(0, 0, [[1900, 0], [0, 0]], SN2, 48);
     for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, d = 1000 + rnd() * 700; g.se(Math.cos(a) * d, -250 + Math.sin(a) * d, -10, 160 + rnd() * 200, 140 + rnd() * 160, 40 + rnd() * 90, SN2, 1, 1, 14, 7); }
-    for (let i = 0; i < 90; i++) { const x = -560 + rnd() * 1120, y = -760 + rnd() * 760; if (inField(x, y, 30) || Math.abs(y + 228) < 48 || Math.abs(x) < 80 && y > -300 || Math.abs(x) < 210 && y > -30) continue; drift(g, x, y, 12 + rnd() * 22, 9 + rnd() * 15, 2 + rnd() * 2.5); }
-    /* where the pond, the camp fire, the kiosk and the snowman will come later */
-    for (const [x, y] of [[285, -128], [-205, -128], [-352, -192], [112, -108]]) for (let i = 0; i < 6; i++) drift(g, x + (rnd() - .5) * 90, y + (rnd() - .5) * 46, 12 + rnd() * 18, 9 + rnd() * 12, 2.5 + rnd() * 3); });
+    for (let i = 0; i < 90; i++) { const x = -560 + rnd() * 1120, y = -760 + rnd() * 760; if (inField(x, y, 30) || Math.abs(y + 228) < 48 || Math.abs(x) < 80 && y > -300 || Math.abs(x) < 210 && y > -30 || Math.hypot((x - POND[0]) / 150, (y - POND[1]) / 105) < 1 || Math.hypot(x - FIRE[0], y - FIRE[1]) < 84 || Math.hypot(x - KIOSK[0], y - KIOSK[1]) < 70 || Math.hypot(x - SNOWY[0], y - SNOWY[1]) < 44) continue; drift(g, x, y, 12 + rnd() * 22, 9 + rnd() * 15, 2 + rnd() * 2.5); } });
 
   /* ---------- the wood ---------- */
   { const PINE = mat('#28564f', .85, { kind: 'noise', scale: .8, c2: '#1a3f44' });
@@ -137,7 +137,7 @@ export function yardScene(world, sky0, px) {
   /* ---------- path and street, in two halves ---------- */
   for (const h of [-1, 1]) add(g => { const X = (a, b) => [Math.min(h * a, h * b), Math.max(h * a, h * b)];
     g.box(...X(0, 24), -200, -43, -1, .5, PATH, .3); g.box(...X(0, 1000), -254, -202, -1, .6, PATH, .3); g.box(...X(0, 24), F.y1 - 6, -253, -1, .5, PATH, .3);
-    for (let x = 15; x < 990; x += 30) for (const y of [-256, -200]) if (x > 36) g.se(h * x, y, 0, 19 + rnd() * 5, 6 + rnd() * 2.5, 4 + rnd() * 3, SN, 1, 1, x < 620 ? 12 : 8, 6);
+    for (let x = 15; x < 990; x += 30) for (const y of [-256, -200]) if (x > 36 && !(h < 0 && y === -200 && Math.abs(x - 352) < 44)) g.se(h * x, y, 0, 19 + rnd() * 5, 6 + rnd() * 2.5, 4 + rnd() * 3, SN, 1, 1, x < 620 ? 12 : 8, 6);
     for (let y = -184; y < -64; y += 26) g.se(h * 30, y, 0, 6, 14, 3 + rnd() * 2, SN, 1, 1, 10, 6);
     /* the last sign at the end of the street */
     const x = h * 590; g.cyl(x, -194, 0, 31, 1.8, DK, 1.6, 8); g.box(x - 1, x + 1, -214, -174, 30, 48, PL, .6); g.box(x - 1.5, x + 1.5, -215, -173, 47.4, 50, SN, .8);
@@ -206,6 +206,7 @@ export function yardScene(world, sky0, px) {
   { const name = label(0, 104, 768, 160, '#7a4a28', '#fff6e6', 72, ['Собачий майданчик']); both(name, 50, 10.4, 0, F.y1, 65, 0, 2.55);
     ARCHES.forEach(([x, y, t, c], i) => both(label(i * 512, 632, 512, 108, c, '#fff', 74, [t]), 60, 12.6, x, y, 53, PI / 2, 1.55));
     NUM.forEach(([k, dy, dx], i) => both(label(i * 100, 0, 96, 96, '#ffd034', '#2a1838', 72, [String(i + 1)]), 9.4, 9.4, C[k][0] + dx, C[k][1] + dy, 6.2, 0, 1.15)); }
+  const fun = streetScene({ add, world, rnd, SN, LOG, PL, DK, RED, WHT, INK, ICE, PATH, GREY, lampAt, halo, label, sheet, both, cable, POST });
   atlas.needsUpdate = true;
   const SIGN = new THREE.MeshBasicMaterial({ map: atlas, color: '#d8d4e8' });
   { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); world.add(new THREE.Mesh(geo, SIGN)); }
@@ -222,5 +223,5 @@ export function yardScene(world, sky0, px) {
   const S = 1600, sp = new Float32Array(S * 3).map(rnd), sg = new THREE.BufferGeometry(), su = { px, t: { value: 0 }, eye: { value: V(0, 0, 0) } }; sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   /* a box of snow that goes with the eye: every flake stays where it is in the world and comes back on the other side; none inside the house */
   const snow = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, vertexShader: `uniform float px,t;uniform vec3 eye;varying float a;void main(){vec3 B=vec3(360.,360.,240.),q=position*B+vec3(sin(t*.6+position.y*40.)*5.,cos(t*.5+position.x*40.)*5.,-t*(9.+6.*position.x));vec3 p=mod(q-eye+B*.5,B)-B*.5;a=smoothstep(14.,40.,length(p))*smoothstep(180.,120.,length(p.xy))*.75;vec3 w=p+eye;if(abs(w.x)<196.&&w.y>-7.&&w.y<190.&&w.z<170.)a=0.;vec4 v=modelViewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(px*1.5/max(1.,-v.z),1.,18.);}`, fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.95,.97,1.),a*smoothstep(1.,.2,d));}' })); snow.frustumCulled = false; world.add(snow);
-  return { bars, saw, lamps, shine, sky, snow: su, solids: makeSolids(), door, board, basket: [BASKET[0], BASKET[1], 9], ends: [[-590, -194], [590, -194]] };
+  return { fun, bars, saw, lamps, shine, sky, snow: su, solids: makeSolids(), door, board, basket: [BASKET[0], BASKET[1], 9], ends: [[-590, -194], [590, -194]] };
 }
