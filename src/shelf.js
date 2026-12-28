@@ -82,7 +82,7 @@ export class Shelf {
   }
   block(y) { this.solid.y0 = Y0 + y - HALF - 1; this.solid.y1 = Y0 + y + HALF + 1; }
   /* the strip in which the ladder lives is closed for people at every stop: their map of the room (nav.js) is made once */
-  ghost() { const m = make(q => q.box(50, 64.5, Y0 + STOPS[0] - 7, Y0 + STOPS[2] + 7, 1, 30, mat('#000000', 1), 0)); m.updateMatrixWorld(); return [m]; }
+  ghost() { return [50, 64.5, Y0 + STOPS[0] - 7, Y0 + STOPS[2] + 7]; }
   /* somebody between the ladder and the place where it rolls to */
   inWay(a, b) { const lo = Math.min(a, b) - HALF - 1, hi = Math.max(a, b) + HALF + 1, at = (x, y, r) => x < 65 + r && x > 40 && y - Y0 > lo - r && y - Y0 < hi + r; const { me, P } = this.C; if (at(me.x, me.y, 5)) return 'me'; for (const k in P) { const p = P[k], r = p.root.position; if (p.root.visible && p.root.parent && at(r.x, r.y, 5)) return 'they'; } return ''; }
   roll() {
