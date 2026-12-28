@@ -10,7 +10,7 @@ const KEY = 'dx-agility', LANE = 50, FAULT = 5, D = 2, START = [-262, K.jump1[1]
 const DOGS = {
   gsd: { nom: ARNI, acc: ARNI, n: 'Ashlyn', run: 98, turn: 70, tun: 74, beat: .47, hold: .45, sit: 3, ear: 1, praise: ['Молодець, Арні! 🐕', 'Чисто пройшов! 👏'] },
   pup: { nom: DOG.nom, acc: DOG.nom, n: 'Teresa', run: 92, turn: 80, tun: 92, beat: .37, hold: .85, sit: 3, ear: .8, praise: [`${DOG.nick}, супер! 💙`, 'Оце швидкість! 🐾'] } };
-const MODES = ['gsd', 'pup', 'both'], NAMES = { gsd: `з ${'Арні'}`, pup: `з ${DOG.nom}`, both: 'естафета: обидві собаки' };
+const MODES = ['gsd', 'pup', 'both'], NAMES = { gsd: `з ${'Арні'}`, pup: `з ${DOG.nom}`, both: 'естафетою, обидві собаки' };
 const PIECES = ['Барʼєр', 'Подвійний барʼєр', 'Шина', 'Тунель', 'Гірка', 'Слалом', 'Гойдалка', 'Бум', 'Стіл', 'Останній барʼєр'];
 
 /* ---------- the way ---------- */
@@ -102,7 +102,8 @@ export class Agility {
 
   /* ---------- every frame, called for the dog that runs ---------- */
   dog(q, dt) {
-    const { y, C } = this, r = this.run, T = C.T(), { g } = q, d = DOGS[r.k]; if (!r || q.k !== r.k) { q.m = 'free'; return; } const M_ = [C.me.x - 5000, C.me.y - 2000], pv = Math.hypot(C.me.vx, C.me.vy), [gx, gy] = y.at(g), far = Math.hypot(M_[0] - gx, M_[1] - gy); g.look = null;
+    const { y, C } = this, r = this.run, T = C.T(), { g } = q; if (!r || q.k !== r.k) { this.level(g); q.m = 'free'; return; } const d = DOGS[r.k]; if (document.body.classList.contains('panel')) { g.speed = 0; this.show(null); return; }      // the list of guests is open: the run waits
+    const M_ = [C.me.x - 5000, C.me.y - 2000], pv = Math.hypot(C.me.vx, C.me.vy), [gx, gy] = y.at(g), far = Math.hypot(M_[0] - gx, M_[1] - gy); g.look = null;
     if (r.gl) return this.gliding(q, dt); if (r.ph === 'come') { this.show({ key: false, note: `${d.nom} іде на старт` }); r.w += dt; if (y.go(g, ...START, 104, dt, 5) || r.w > 14) { r.ph = 'set'; r.w = 0; g.speed = 0; g.root.position.set(5000 + START[0], 2000 + START[1], 0); g.yawTo = 0; } return; }
     if (r.ph === 'set') { g.speed = 0; g.yawTo = 0; if (g.state !== 'sit') g.set('sit'); r.w = this.down ? r.w + dt : 0; const need = 1.2; if (r.ready && !this.down) { r.ready = false; r.ph = 'go'; r.v = 0; r.w = 0; r.hit = 0; g.set('run'); C.sfx.bark(r.k === 'gsd' ? 1 : 1.25); this.say('Вперед!', '#8fe36a'); return; } if (r.had && !this.down && !r.ready) { r.had = false; C.toast('Зарано! Тримай, доки смужка не заповниться'); } r.had = this.down; r.ready = r.w > need; this.show({ fill: r.w / need, note: r.ready ? 'Відпускай!' : 'Стань біля арки й тримай: «Чекай…»' }); if (r.ready && !r.told) { r.told = 1; C.sfx.pop(); } if (!r.ready) r.told = 0; return; }
     if (r.ph === 'steal') return this.steal(q, dt, M_, far); if (r.ph === 'back') return this.back(q, dt);
