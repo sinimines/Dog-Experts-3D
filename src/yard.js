@@ -12,11 +12,12 @@ import { ARNI, DOG } from './names.js';
 import { floorOf } from './nav.js';
 import { loop } from './audio.js';
 import { Agility } from './agility.js';
+import { Street } from './street.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), $fade = on => document.getElementById('fade').classList.toggle('on', on);
 export const YX = 5000, YY = 2000;
 const DY = 285, EYE = 37, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
 /* where one can be: the street, the snow in front of the house, the gate, the playground */
-const ZONES = [[-608, 608, -262, -196], [-300, 300, -288, -9], [-GATE, GATE, -330, -262], [F.x0, F.x1, F.y0, F.y1]];
+const ZONES = [[-608, 608, -262, -196], [-300, 300, -288, -9], [160, 398, -206, -44] /* the rink */, [-GATE, GATE, -330, -262], [F.x0, F.x1, F.y0, F.y1]];
 /* where the owners like to stand on the playground */
 const SPOTS = [[-60, -400], [-245, -405], [70, -400], [-40, -520], [240, -520], [-100, -620], [90, -625], [-250, -520]];
 const inField = (x, y, m = 0) => x > F.x0 + m && x < F.x1 - m && y > F.y0 + m && y < F.y1 - m;
@@ -55,7 +56,7 @@ export class Yard {
     for (const [x, y] of this.S.ends) hit({ box: box(x - 22, x + 22, y - 5, y + 5, 10, 60), name: 'Кінець вулиці', reach: 120, when: on, e: ['завершити гру', () => this.end()] });
     { const [x, y, z] = this.S.basket; hit({ box: box(x - 8, x + 8, y - 8, y + 8, 0, z + 5), name: 'Кошик із мʼячиками', reach: 90, when: on, e: () => this.ball.s === 'held' ? ['покласти назад', () => this.drop()] : this.ball.s === 'rest' ? ['взяти мʼячик', () => this.take()] : this.ball.s === 'lie' ? ['взяти новий мʼячик', () => this.take(true)] : null }); }
     /* the ball */
-    const b = this.ball = { s: 'rest', p: V(0, 0, 0), v: V(0, 0, 0), t: 0 }; b.o = make(g => { g.ball(0, 0, 0, 1.75, mat('#d6ec3f', .9, { kind: 'noise', scale: 3, c2: '#b9d02c', bump: .4, emit: .12 }), 16); g.torus(0, 0, 0, 1.66, .13, mat('#f4f8e6', .8), 'x', 24); }); w.add(b.o); b.o.visible = false; this.it = { drop: () => this.drop() }; this.ag = new Agility(this); this.ag.build();
+    const b = this.ball = { s: 'rest', p: V(0, 0, 0), v: V(0, 0, 0), t: 0 }; b.o = make(g => { g.ball(0, 0, 0, 1.75, mat('#d6ec3f', .9, { kind: 'noise', scale: 3, c2: '#b9d02c', bump: .4, emit: .12 }), 16); g.torus(0, 0, 0, 1.66, .13, mat('#f4f8e6', .8), 'x', 24); }); w.add(b.o); b.o.visible = false; this.it = { drop: () => this.drop() }; this.ag = new Agility(this); this.ag.build(); this.st = new Street(this); this.st.build();
     hit({ get who() { return b.o; }, box: () => [YX + b.p.x - 5, YX + b.p.x + 5, YY + b.p.y - 5, YY + b.p.y + 5, 0, 9], name: 'Мʼячик', reach: 100, when: () => on() && b.s === 'lie', e: ['підняти', () => this.take()] });
     C.hand.hits(() => b.s === 'held' && on(), 'Мʼячик', ['кинути', () => this.toss()], ['сховати', () => this.drop()]);
     for (const k in WHO) { const L = new Limbs([fabric(WHO[k].c, 2.4), fabric(WHO[k].c, 2.4)], 14, 8); L.mesh.frustumCulled = false; L.mesh.visible = false; w.add(L.mesh); WHO[k].L = L; }
@@ -63,17 +64,17 @@ export class Yard {
   }
   /* ---------- through the door ---------- */
   fade(then) { const { C } = this, { me } = C; if (me.hop) return; me.hop = 1; me.vx = me.vy = 0; C.sfx.creak(); $fade(true); C.after(.45, () => { me.hop = 0; if (C.playing()) { me.seat = me.ride = null; then(); C.sfx.thud(); } $fade(false); }); }
-  out() { const { C } = this; if (C.me.hop || !C.hand.free()) return; this.fade(() => { this.build(); this.z = this.v = 0; this.air = false; C.to({ x: YX, y: YY - 62, yaw: PI, pitch: -.04 }); this.t0 = C.T(); this.fresh = true; this.sent = 0; if (!this.told) { this.told = 1; C.after(1.2, () => this.on() && C.toast('Майданчик просто через вулицю 🐾')); } }); }
-  home() { const { C } = this; this.fade(() => { this.gone(true); C.to({ x: 0, y: -240, yaw: 0, pitch: -.05 }); }); }
+  out() { const { C } = this; if (C.me.hop || !(C.hand.it && C.hand.it.out) && !C.hand.free()) return; this.fade(() => { this.build(); this.z = this.v = 0; this.air = false; C.to({ x: YX, y: YY - 62, yaw: PI, pitch: -.04 }); this.t0 = C.T(); this.fresh = true; this.sent = 0; if (!this.told) { this.told = 1; C.after(1.2, () => this.on() && C.toast('Майданчик просто через вулицю 🐾')); } }); }
+  home() { const { C } = this; this.fade(() => { this.gone(true, true); C.to({ x: 0, y: -240, yaw: 0, pitch: -.05 }); }); }
   end() { this.C.leave(() => this.gone(true)); }
   /* the player goes: everybody who was here is again just "out for a walk"; those with dogs come home soon */
-  gone(soon) { const { C } = this; if (this.ag) this.ag.gone(); for (const k in this.pairs) this.let(k, soon); for (const q of [...this.walkers]) this.stop(q, true); if (this.ball && this.ball.s !== 'rest') this.drop(); this.wind && this.wind.vol(0); }
-  let(k, soon) { const q = this.pairs[k]; if (!q) return; delete this.pairs[k]; const { w, d, p, g } = q; if (q.m === 'agi') this.ag.level(g); WHO[k].L.mesh.visible = false; for (const o of [p, g]) { o.speed = 0; o.look = o.gaze = null; o.root.visible = false; } p.reach = [null, null]; p.setPose('rest', ''); p.place(...YARD, 0, -PI / 2); g.set('run'); g.mouth = false; g.place(...YARD, 0, PI); if (soon) w.away = Math.max(w.away, w.for - (k === 'gsd' ? 4 : 9)); if (d.k) d.on = 0; }
+  gone(soon, home) { const { C } = this; if (this.ag) this.ag.gone(); if (this.st) this.st.gone(home); for (const k in this.pairs) this.let(k, soon); for (const q of [...this.walkers]) this.stop(q, true); if (this.ball && this.ball.s !== 'rest') this.drop(); this.wind && this.wind.vol(0); }
+  let(k, soon) { const q = this.pairs[k]; if (!q) return; delete this.pairs[k]; const { w, d, p, g } = q; if (q.m === 'agi') this.ag.level(g); if (this.st && this.st.nose && this.st.nose.q === q) this.st.noseBack(); WHO[k].L.mesh.visible = false; for (const o of [p, g]) { o.speed = 0; o.look = o.gaze = null; o.root.visible = false; } p.reach = [null, null]; p.setPose('rest', ''); p.place(...YARD, 0, -PI / 2); g.set('run'); g.mouth = false; g.place(...YARD, 0, PI); if (soon) w.away = Math.max(w.away, w.for - (k === 'gsd' ? 4 : 9)); if (d.k) d.on = 0; }
   has(w) { for (const k in this.pairs) if (this.pairs[k].w === w) return true; return false; }
   /* ---------- bodies: nobody walks through anybody ---------- */
   at(p) { const r = p.root.position; return [r.x - YX, r.y - YY]; }
   discs(p) { const [x, y] = this.at(p); if (!p.S) return [[x, y, BODY]]; const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [[x + c * 18, y + s * 18, 3.4], [x + c * 12, y + s * 12, 5.6], [x + c * 2, y + s * 2, 6], [x - c * 8, y - s * 8, 6]]; }
-  scan() { const L = this.L = []; const add = p => { for (const d of this.discs(p)) L.push([...d, p]); }; for (const k in this.pairs) { add(this.pairs[k].p); add(this.pairs[k].g); } for (const q of this.walkers) if (q.t <= 0) add(q.p); for (const p of this.porch()) { const r = p.root.position; L.push([r.x, r.y + DY, p.S ? 6 : BODY, p]); } }
+  scan() { const L = this.L = []; const add = p => { for (const d of this.discs(p)) L.push([...d, p]); }; for (const k in this.pairs) { add(this.pairs[k].p); add(this.pairs[k].g); } for (const q of this.walkers) if (q.t <= 0) add(q.p); for (const p of this.porch()) { const r = p.root.position; L.push([r.x, r.y + DY, p.S ? 6 : BODY, p]); } this.st.scan(L); }
   gap(p, x, y, a) { let g = 99; const A = p.S ? [[x, y, p.tight > 1 ? 9 : 17 /* room to turn round */], [x + Math.cos(a) * 12, y + Math.sin(a) * 12, 5.6], [x + Math.cos(a) * 18, y + Math.sin(a) * 18, 3.4], [x - Math.cos(a) * 8, y - Math.sin(a) * 8, 6]] : [[x, y, BODY]]; const { me } = this.C, m = [me.x - YX, me.y - YY, 5.5, null]; for (const o of [...this.L, m]) { if (o[3] === p || Math.abs(o[0] - x) > 40 || Math.abs(o[1] - y) > 40) continue; for (const q of A) g = Math.min(g, Math.hypot(q[0] - o[0], q[1] - o[1]) - q[2] - o[2]); } return g; }
   /* one step towards a spot; true = there. sp = units a second */
   step(p, x, y, sp, dt, near = 2) {
@@ -94,14 +95,19 @@ export class Yard {
   /* a longer way, round everything; true = there */
   go(p, x, y, sp, dt, near = 2.5) { const w = p.yw, r = p.S ? LONG : BODY, me = this.at(p); if (!w || Math.hypot(w.x - x, w.y - y) > 6 || p.stuck > 1.2) { const B = []; if (p.stuck > 1.2) { for (const o of [...this.L, [this.C.me.x - YX, this.C.me.y - YY, 5.5]]) if (o[3] !== p && !(o[3] && o[3].speed > 1)) { const R = Math.min(o[2] + (p.S ? 18 : BODY + 1), Math.hypot(o[0] - me[0], o[1] - me[1]) - 1, Math.hypot(o[0] - x, o[1] - y) - 1); if (R > 0) B.push([o[0], o[1], R]); } p.tight = (p.tight || 0) + 1; } else p.tight = 0; p.stuck = 0; p.yw = { x, y, L: this.map.way(me, [x, y], r + .4, B) }; } const L = p.yw.L; if (!L.length) { p.speed = 0; return true; } const last = L.length === 1; if (this.step(p, ...L[0], sp, dt, last ? near : 4)) { L.shift(); if (last) { p.yw = null; return true; } } return false; }
   /* ---------- the player ---------- */
-  press() { this.want = this.C.T(); }
+  press() { if (this.st && this.st.up()) return; this.want = this.C.T(); }
+  /* E held or let go, a key pressed: true = it was for the course or for something on the street */
+  hold(on) { if (!this.S) return false; const a = this.ag.press(on), b = this.st.press(on); return a || b; }
+  key(k) { return !!this.S && (this.ag.key(k) || this.st.key(k)); }
   walk(dt, wx, wy) {
+    if (this.st.sits(dt, wx, wy)) return; const ice = this.st.ice() && !this.air; if (this.st.roll) { wx *= .62; wy *= .62; } else if (ice) { wx *= 1.2; wy *= 1.2; }
     { const X = this.C.me.x - YX, Y0 = this.C.me.y - YY; this.push = Math.abs(X) < 14 && Y0 > -16 && wy > 30 ? (this.push || 0) + dt : 0; if (this.push > .25) { this.push = 0; this.home(); return; } }                    // into the open house: no key needed
-    const { me, sfx } = this.C, T = this.C.T(), k = 1 - Math.exp(-dt * (this.air ? 5 : 10)); me.vx = mix(me.vx, wx, k); me.vy = mix(me.vy, wy, k); let x = me.x - YX + me.vx * dt, y = me.y - YY + me.vy * dt; const ox = me.x - YX, oy = me.y - YY;
-    for (const [a, b, r] of this.L || []) { const dx = x - a, dy = y - b, d = Math.hypot(dx, dy) || .01, m = r + 4; if (d < m) { const o = Math.min(m - d, 80 * dt); x += dx / d * o; y += dy / d * o; } }
+    const { me, sfx } = this.C, T = this.C.T(), k = 1 - Math.exp(-dt * (this.air ? 5 : ice ? 1.15 : 10)); me.vx = mix(me.vx, wx, k); me.vy = mix(me.vy, wy, k); let x = me.x - YX + me.vx * dt, y = me.y - YY + me.vy * dt; const ox = me.x - YX, oy = me.y - YY;
+    for (const [a, b, r, who] of this.L || []) { if (who === 'ball') continue; const dx = x - a, dy = y - b, d = Math.hypot(dx, dy) || .01, m = r + 4; if (d < m) { const o = Math.min(m - d, 80 * dt); x += dx / d * o; y += dy / d * o; } }
     for (let n = 0; n < 3; n++) { if (!ZONES.some(([a, b, c, d]) => x >= a + RAD && x <= b - RAD && y >= c + RAD && y <= d - RAD)) { let bd = 1e9, to = null; for (const [a, b, c, d] of ZONES) { const u = cl(x, a + RAD, b - RAD), v = cl(y, c + RAD, d - RAD), q = Math.hypot(u - x, v - y); if (q < bd) { bd = q; to = [u, v]; } } [x, y] = to; }
       for (const s of this.S.solids) { const px = s.r ? s.x : cl(x, s.x0, s.x1), py = s.r ? s.y : cl(y, s.y0, s.y1), dx = x - px, dy = y - py, d = Math.hypot(dx, dy), m = (s.r || 0) + RAD; if (d >= m) continue; if (d > .001) { x = px + dx / d * m; y = py + dy / d * m; } else if (s.r) x = px + m; else { const a = [x - s.x0, s.x1 - x, y - s.y0, s.y1 - y], i = a.indexOf(Math.min(...a)); if (i === 0) x = s.x0 - RAD; else if (i === 1) x = s.x1 + RAD; else if (i === 2) y = s.y0 - RAD; else y = s.y1 + RAD; } } }
-    me.x = YX + x; me.y = YY + y; const v = Math.hypot(x - ox, y - oy) / Math.max(dt, .001), go = v > 8 && !this.air, b0 = Math.floor(me.bob / PI); if (go) { me.bob += dt * v * .135; if (Math.floor(me.bob / PI) !== b0) this.C.noise2(.07, .11, 'highpass', 1300 + Math.random() * 500, .8); }
+    [x, y] = this.st.push(ox, oy, x, y, dt); if (ice) { const u = (x - ox) / Math.max(dt, .001), w = (y - oy) / Math.max(dt, .001); if (Math.hypot(u - me.vx, w - me.vy) > 12) { me.vx = cl(u, -125, 125) * .8; me.vy = cl(w, -125, 125) * .8; } }
+    me.x = YX + x; me.y = YY + y; const v = Math.hypot(x - ox, y - oy) / Math.max(dt, .001), go = v > 8 && !this.air && !ice, b0 = Math.floor(me.bob / PI); if (go) { me.bob += dt * v * .135; if (Math.floor(me.bob / PI) !== b0) this.C.noise2(.07, .11, 'highpass', 1300 + Math.random() * 500, .8); }
     if (T - this.want < .14 && !this.air) { this.want = -9; this.air = true; this.v = 100; this.C.noise2(.11, .1, 'bandpass', 480, .8, 0, 900); } if (this.air) { this.v -= 250 * dt; this.z += this.v * dt; if (this.z <= 0) { this.z = 0; this.air = false; sfx.land(); } }
     me.z = mix(me.z, EYE + this.z + (go ? Math.abs(Math.sin(me.bob)) * .9 : 0), 1 - Math.exp(-dt * (this.air ? 40 : 14)));
   }
@@ -114,8 +120,10 @@ export class Yard {
     /* a dog on the player's leash is let go, all that are free run */
     for (const k in this.pairs) { const q = this.pairs[k]; if (q.m === 'me' && inField(...this.at(q.g))) { q.m = 'free'; C.toast(`${WHO[k].nom} без повідця, біжить по мʼячик 🎾`); } if (q.m === 'free' || q.m === 'sit' || q.m === 'bring') { q.m = 'fetch'; q.t = 0; q.g.set('run'); q.g.happy = C.T() + 6; if (Math.random() < .7) C.sfx.bark(WHO[k].big ? 1 : 1.25); } }
   }
+  /* where a dog holds a thing */
+  jaw(g, v) { const h = g.S[g.shown || g.state].h, R = g.S.run.d.head[3]; h.updateWorldMatrix(true, false); v.set(R * (.8 + g.o.muzzle * .75), 0, -R * .5); h.localToWorld(v); v.x -= YX; v.y -= YY; return v; }
   ballTick(dt) {
-    const { C, ball: b } = this; b.t += dt; if (b.s === 'held') { if (b.m && fly(b.m, dt)) b.m = null; return; } if (b.s === 'mouth') { const h = b.by.S[b.by.shown || b.by.state].h; h.updateWorldMatrix(true, false); const r = b.by.o, R = b.by.S.run.d.head[3]; b.p.set(R * (.8 + r.muzzle * .75), 0, -R * .5); h.localToWorld(b.p); b.p.x -= YX; b.p.y -= YY; b.o.position.copy(b.p); return; }
+    const { C, ball: b } = this; b.t += dt; if (b.s === 'held') { if (b.m && fly(b.m, dt)) b.m = null; return; } if (b.s === 'mouth') { b.o.position.copy(this.jaw(b.by, b.p)); return; }
     if (b.s !== 'fly') return; const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { b.v.z -= 160 * h; const x = b.p.x + b.v.x * h, y = b.p.y + b.v.y * h; if (b.p.z < 26 && this.map.dist(x, y) < 1.8) { if (this.map.dist(x, b.p.y) < 1.8) b.v.x *= -.45; if (this.map.dist(b.p.x, y) < 1.8) b.v.y *= -.45; else if (this.map.dist(x, b.p.y) >= 1.8) { b.v.x *= -.45; b.v.y *= -.45; } } else { b.p.x = cl(x, -604, 604); b.p.y = cl(y, F.y0 + 4, -12); } b.p.z += b.v.z * h; if (b.p.z < 1.7) { b.p.z = 1.7; if (b.v.z < -30) { C.noise2(.07, .1 * Math.min(1, -b.v.z / 100), 'lowpass', 500); b.v.z *= -.42; } else b.v.z = 0; const f = Math.exp(-h * (b.v.z ? 6 : 2.2)); b.v.x *= f; b.v.y *= f; } }
     b.o.position.copy(b.p); b.o.rotation.x -= b.v.y * dt * .5; b.o.rotation.y += b.v.x * dt * .5; if (b.p.z < 1.8 && Math.hypot(b.v.x, b.v.y) < 4) { b.s = 'lie'; b.t = 0; const m = this.map.near(b.p.x, b.p.y, 3); if (this.map.dist(b.p.x, b.p.y) < 1.7 && m >= 0) { b.p.x = X0 + m % W * S; b.p.y = Y0 + (m / W | 0) * S; } b.o.position.copy(b.p); }
   }
@@ -129,6 +137,7 @@ export class Yard {
   act(n, key) {
     if (!this.S || !this.on()) return null; const k = WHO[n] ? n : KEY[n], q = this.pairs[k], { C } = this, T = C.T(); if (!q) return null; const I = WHO[k], b = this.ball, bark = () => C.sfx.bark(I.big ? 1 : 1.25);
     if (key === 'e' && b.s === 'held') return ['кинути мʼячик', () => this.toss()];
+    if (q.m === 'nose' && this.st.nose && this.st.nose.ph !== 'go' && n !== I.n) return key === 'e' ? ['забрати морквину', () => this.st.noseBack(true)] : null; if (n !== I.n && key === 'f') { const t = this.st.treat(q); if (t) return t; }
     if (n === I.n) return key === 'e' ? q.m === 'me' ? ['віддати повідець', () => { q.m = q.om === 'stand' && inField(...this.at(q.g)) ? 'free' : 'heel'; C.sfx.glass(); C.say(n, pick(['Дякую, що погуляли! 💛', 'Добре погуляли? 🐾'])); }] : ['взяти повідець', () => { if (b.by === q.g) this.spit(q); for (const j in this.pairs) if (j !== k && this.pairs[j].m === 'me') this.pairs[j].m = this.pairs[j].om === 'stand' && inField(...this.at(this.pairs[j].g)) ? 'free' : 'heel'; q.m = 'me'; q.g.set('run'); q.t = 0; q.g.happy = T + 3; C.sfx.glass(); bark(); C.say(n, k === 'gsd' ? `Тримай! ${ARNI} іде рівно, він слухняний 🦮` : `Тримай міцно, ${DOG.nick} швидка! 😄`); }]
       : ['поговорити', () => { q.p.eng = T + 4; if (!q.hi) { q.hi = 1; q.p.wave(); } C.sfx.hello(); q.line = ((q.line ?? -1) + 1) % TALK[n].length; C.say(n, TALK[n][q.line]); }];
     if (key === 'e') return ['погладити', () => { q.g.happy = T + 3.5; q.g.hop = 1; bark(); for (let i = 0; i < 4; i++) C.after(i * .22, () => C.FX.add('❤️', q.g.headPos().add(V((Math.random() - .5) * 8, 0, 7)), { size: 3.6, v: V(0, 0, 9) })); C.say(k, pick(['Гав! 🐾', 'Гав-гав! ❄️'])); }];
@@ -172,7 +181,7 @@ export class Yard {
   bye(p) { if (!this.S || !this.on()) return; this.C.scene.add(p.root); p.root.visible = true; p.place(YX + DOOR[0], YY + DOOR[1], 0, p.yaw); p.yw = null; p.stuck = 0; this.walkers.push({ p, t: 0, out: true, to: [Math.random() < .5 ? -FAR - 40 : FAR + 40, -228] }); }
   stop(q, now) { this.walkers = this.walkers.filter(o => o !== q); const { p, a } = q, { C } = this; p.speed = 0; if (q.out) { if (C.P[p.name] !== p) C.scene.remove(p.root); return; } p.place(...YARD, 0, -PI / 2); p.root.visible = false; if (a) { a.arrive = C.T() + (now ? .5 : .05); a.street = 0; } }
   street(dt) {
-    const { C } = this, T = C.T(), G = C.guests; for (const a of G.list) if (a.arrive && !a.street && a.p.root.position.y < 0) { a.street = 1; const q = { p: a.p, a, t: Math.max(0, a.arrive - T), to: DOOR, s: Math.random() < .5 ? -1 : 1 }; a.arrive = 1e9; a.p.yw = null; a.p.stuck = 0; const o = this.walkers.find(e => e.out && e.p === a.p && e.at); if (o) { q.t = 0; a.p.place(YX + o.at[0], YY + o.at[1], 0, o.yaw); a.p.root.visible = true; this.walkers = this.walkers.filter(e => e !== o); } this.walkers.push(q); }   /* called back on the way home: turns round where they are */
+    const { C } = this, T = C.T(), G = C.guests; for (const a of G.list) if (a.arrive && !a.street && a.p.root.position.y < 0) { a.street = 1; const q = { p: a.p, a, t: Math.max(0, a.arrive - T), to: DOOR, s: Math.random() < .5 ? -1 : 1 }; a.arrive = 1e9; a.p.yw = null; a.p.stuck = 0; const o = this.walkers.find(e => e.out && e.p === a.p && e.at); if (o) { q.t = 0; a.p.place(YX + o.at[0], YY + o.at[1], 0, o.yaw); a.p.root.visible = true; this.walkers = this.walkers.filter(e => e !== o); } else { const s = this.st.called(a.n); if (s) { q.t = 0; a.p.place(YX + s[0], YY + s[1], 0, s[2]); a.p.root.visible = true; } } this.walkers.push(q); }   /* called back on the way home: turns round where they are */
     for (const q of [...this.walkers]) { const { p, a } = q; if (a && G.A[a.n] !== a) { this.walkers = this.walkers.filter(o => o !== q); continue; } if (q.out && C.P[p.name] === p) { this.walkers = this.walkers.filter(o => o !== q); continue; }
       if (q.t > 0) { q.t -= dt; if (q.t > 0) continue; p.place(YX + q.s * (FAR + 40), YY - 228 + (Math.random() - .5) * 30, 0, q.s * -PI / 2); p.root.visible = true; } p.setPose('rest', ''); p.hold(null); if ((p.eng || 0) > T) { const [x, y] = this.at(p); p.speed = 0; p.yawTo = Math.atan2(C.me.x - YX - x, -(C.me.y - YY - y)); } else { q.age = (q.age || 0) + dt; if (this.go(p, ...q.to, q.out ? 46 : 62, dt, 6) || q.age > 60) { this.stop(q); continue; } } if (q.out) { p.look = null; p.update(dt, T); q.at = this.at(p); q.yaw = p.yaw; } }
   }
@@ -183,16 +192,16 @@ export class Yard {
   unmap() { for (const o of this.moved || []) { o.position.x -= YX; o.position.y -= YY + DY; } this.moved = null; }
   /* ---------- every frame ---------- */
   tick(dt) {
-    const { C, S } = this, on = !!S && C.playing() && this.on(); this.root.visible = on; if (on !== this.shown) { this.shown = on; if (!on && S) { this.gone(false); for (const o of this.blobs) o.visible = false; } } if (!on) return; const { me } = C, T = C.T(), x = me.x - YX, y = me.y - YY;
+    const { C, S } = this, on = !!S && C.playing() && this.on(); if (S && C.playing()) this.st.cupTick(dt); this.root.visible = on; if (on !== this.shown) { this.shown = on; if (!on && S) { this.gone(false, C.playing()); for (const o of this.blobs) o.visible = false; } } if (!on) return; const { me } = C, T = C.T(), x = me.x - YX, y = me.y - YY;
     /* who is out for a walk; if nobody is, they get ready */
     for (const k in WHO) { const w = C.walk.W[WHO[k].n]; if (this.pairs[k] && this.pairs[k].w !== w) this.let(k); if (!this.pairs[k] && w && w.ph === 'gone' && w.d.ph === 'gone') this.adopt(k, w); } this.fresh = false;
     for (const [k, t] of [['gsd', 5], ['pup', 12]]) if (!this.pairs[k] && T - this.t0 > t && T > (this['try' + k] || 0)) { this['try' + k] = T + 6; C.walk.quick(k); }
-    this.scan(); this.street(dt); for (const k in this.pairs) { const q = this.pairs[k]; this.owner(q, dt); if (q.m === 'agi') this.ag.dog(q, dt); else { this.dog(q, dt); this.clear(q.g, dt); } this.scan(); } this.ag.tick(dt); this.ballTick(dt);
+    this.scan(); this.street(dt); for (const k in this.pairs) { const q = this.pairs[k]; this.owner(q, dt); if (q.m === 'agi') this.ag.dog(q, dt); else if (q.m === 'nose') { this.st.dog(q, dt); this.clear(q.g, dt); } else { this.dog(q, dt); this.clear(q.g, dt); } this.scan(); } this.ag.tick(dt); this.st.tick(dt); this.ballTick(dt);
     S.door.rotation.z = C.doors.front.node.rotation.z; S.sky.position.set(x, y, me.z); S.snow.eye.value.set(x, y, me.z); S.snow.t.value = T; this.wind.vol(.016);
     let i = 0; const blob = (u, v, r) => { const o = this.blobs[i++]; if (!o) return; o.visible = true; o.position.set(YX + u, YY + v, .75); o.scale.setScalar(r); }; blob(x, y, 7); for (const k in this.pairs) blob(...this.at(this.pairs[k].p), 9); for (const q of this.walkers) if (q.t <= 0) blob(...this.at(q.p), 9); for (; i < this.blobs.length; i++) this.blobs[i].visible = false;
   }
   /* after everybody has been posed */
-  late() { if (!this.S || !this.on()) return; for (const k in this.pairs) this.leash(this.pairs[k]); if (this.ball.s === 'mouth') this.ballTick(0); }
+  late() { if (!this.S || !this.on()) return; for (const k in this.pairs) this.leash(this.pairs[k]); if (this.ball.s === 'mouth') this.ballTick(0); this.st.late(); }
   shineOn() { lampsNear(this, this.S.lamps, this.C, YX, YY); }
 }
 
