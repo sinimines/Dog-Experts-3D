@@ -6,7 +6,7 @@ export class Race {
   constructor(net, ui, players) { Object.assign(this, { net, ui, players }); this.r = { ph: 'idle', on: [], steps: {}, fin: [], out: [], bones: {} }; this.roof = null; this.on = this.mat = 0; this.racing = false; this.level = null; }
   ready(C) {
     this.C = C; const R = this.roof = C.floors.roof, was = {}; for (const k of ['stepOn', 'rules', 'win', 'home', 'save', 'setLevel', 'pose', 'hud', 'talk']) was[k] = R[k].bind(R); this.was = was;
-    R.stepOn = b => { if (this.racing && b.kind === 'start') return; if (this.racing && b.i > this.best) { this.best = b.i; this.net.send({ t: 'step', i: b.i }); } const fresh = b.kind === 'start' && R.run.ph !== 'ready'; was.stepOn(b); if (fresh && this.net.state === 'in' && this.players.all.size) C.toast('Стій на лапці: з друзями стартуємо на 3-2-1 🐾'); };
+    R.stepOn = b => { if (this.racing && b.kind === 'start') return; if (this.racing && b.i > this.best) { this.best = b.i; this.net.send({ t: 'step', i: b.i }); } const fresh = b.kind === 'start' && R.run.ph !== 'ready'; was.stepOn(b); if (fresh && this.net.state === 'in' && this.r.on.some(i => i !== this.net.you)) C.toast('Стій на лапці: з друзями стартуємо на 3-2-1 🐾'); };
     R.rules = dt => {
       if (R.run.ph === 'ready' && this.waits() && this.over()) return;          // a jump on the spot is not a start
       if (R.run.ph === 'ready' && this.mine() && this.r.ph === 'count' && R.base?.kind !== 'start') { R.run.ph = 'idle'; this.early = C.T() + 2.5; }          // too early: back onto the paw

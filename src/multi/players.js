@@ -43,7 +43,7 @@ export class Players {
   gone(n) { return this.taken.has(n) || this.hidden.has(n); }
   sits(s) { for (const q of this.all.values()) if (q.s && q.s[4] === 1 && Math.hypot(q.s[0] - s.x, q.s[1] - s.y) < 11) return true; return false; }
   /* the guests of my house are mine alone: one who sits where a player has just sat down gives the place up */
-  seats() { const g = this.G.C.guests; for (const a of g.list) if (a.mode !== 'leave' && a.mode !== 'act' && !a.walk && a.seat && !this.taken.has(a.n) && this.sits(a.seat)) { const d = a.dest; g.bye(a.n); if (!a.resident) g.invite(a.n, d, true);
+  seats() { const g = this.G.C.guests; for (const a of g.list) if (a.mode !== 'leave' && a.mode !== 'act' && !a.walk && a.seat && !this.taken.has(a.n) && this.sits(a.seat)) { const d = a.dest; a.mode = 'leave'; a.path = null; g.draw(); if (!a.resident) g.invite(a.n, d, true);
     const { p } = a, r = p.root.position; if (r.z > 4 && !p.gl) { const [x, y] = p.at || freeSpot(r.x, r.y); this.G.C.glide(p, x, y, this.G.C.floorZ(x, y), p.yaw, '', .45); p.at = null; a.off = 1; } } }
   twins() {
     for (const n of this.taken) if ((!this.hidden.has(n) || this.G.C.guests.A[n]) && this.canGo(n)) this.send(n);
