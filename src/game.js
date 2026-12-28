@@ -157,7 +157,9 @@ function caught(p, pup, dt) {
 /* Sonya on roller skates */
 const sk = { on: '', a: 0, t: 0 }, SKX = -14, SKY = -233; const SKH = 2.6, skZ = (r, dt) => sk.z = mix(sk.z, SKH + floorZ(r.x, r.y), 1 - Math.exp(-dt * 13));   /* how high the wheels lift her */
 const skP = a => [SKX + 64 * Math.cos(a), SKY + 20 * Math.sin(2 * a)];
-function skateAsk() { const p = P.Ave; if (guests.free('Ave')) { guests.bye('Ave'); sk.want = 1; say('Ave', 'Кататися? Біжу! 🛼'); return; } if (sk.on) return; sk.on = 'go'; sk.t = 0; p.eng = 0; p.hold(null); say('Ave', 'О, ролики! Уже йду! 🛼'); glide(p, ...HOME.Ave.from, 0, p.yaw, '', .55); }
+function skateAsk() {
+  if (MULTI && MP.gone('Ave')) { sk.want = 0; toast('Сонею зараз грає людина 🎮'); return; }
+  const p = P.Ave; if (guests.free('Ave')) { guests.bye('Ave'); sk.want = 1; say('Ave', 'Кататися? Біжу! 🛼'); return; } if (sk.on) return; sk.on = 'go'; sk.t = 0; p.eng = 0; p.hold(null); say('Ave', 'О, ролики! Уже йду! 🛼'); glide(p, ...HOME.Ave.from, 0, p.yaw, '', .55); }
 function skateStop() { if (sk.on === 'ride') { sk.on = 'back'; P.Ave.way = null; say('Ave', 'Ху-ух, накаталась! 😄'); } }
 function skateTick(p, dt) { p.eyes = 'open'; p.hold(null); if (p.gl) return true; sk.t += dt; const e = engaged(p);
   if (sk.on === 'go') { p.setPose('rest', ''); if (trek(p, -103.5, -214.5, 50, dt)) { sk.on = 'wear'; sk.t = 0; p.yawTo = -PI / 2; } }

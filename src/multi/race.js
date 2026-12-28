@@ -1,16 +1,20 @@
 /* The race on the roof. The rules and the clock belong to the server (server/PROTOCOL.md); here the ordinary parkour (roof.js) is made to follow them:
    its methods are wrapped on the one object that exists, so the file itself stays as it is. */
-import { GOLD, P } from '../course.js';
+import { GOLD, P, OX, OY } from '../course.js';
 const LAST = P.length - 1, EASY = ['легкий', 'звичайний', 'складний'];
 export class Race {
   constructor(net, ui, players) { Object.assign(this, { net, ui, players }); this.r = { ph: 'idle', on: [], steps: {}, fin: [], out: [], bones: {} }; this.roof = null; this.on = this.mat = 0; this.racing = false; this.level = null; }
   ready(C) {
-    this.C = C; const R = this.roof = C.floors.roof, was = {}; for (const k of ['stepOn', 'rules', 'win', 'home', 'save', 'setLevel', 'pose']) was[k] = R[k].bind(R); this.was = was;
-    R.stepOn = b => { if (this.racing && b.kind === 'start') return; if (this.racing && b.i > this.best) { this.best = b.i; this.net.send({ t: 'step', i: b.i }); } was.stepOn(b); };
+    this.C = C; const R = this.roof = C.floors.roof, was = {}; for (const k of ['stepOn', 'rules', 'win', 'home', 'save', 'setLevel', 'pose', 'hud', 'talk']) was[k] = R[k].bind(R); this.was = was;
+    R.stepOn = b => { if (this.racing && b.kind === 'start') return; if (this.racing && b.i > this.best) { this.best = b.i; this.net.send({ t: 'step', i: b.i }); } const fresh = b.kind === 'start' && R.run.ph !== 'ready'; was.stepOn(b); if (fresh && this.net.state === 'in' && this.players.all.size) C.toast('Стій на лапці: з друзями стартуємо на 3-2-1 🐾'); };
     R.rules = dt => {
+      if (R.run.ph === 'ready' && this.waits() && this.over()) return;          // a jump on the spot is not a start
       if (R.run.ph === 'ready' && this.mine() && this.r.ph === 'count' && R.base?.kind !== 'start') { R.run.ph = 'idle'; this.early = C.T() + 2.5; }          // too early: back onto the paw
       const n = R.found.size; was.rules(dt); if (this.racing) { if (R.run.ph === 'go') R.run.t = Math.max(0, (this.net.now() - this.r.at) / 1000); if (R.found.size > n) GOLD.forEach((_, i) => { if (R.found.has(i) && !this.told.has(i)) { this.told.add(i); this.net.send({ t: 'bone', n: i }); } }); }
     };
+    /* the parkour's own line says to step off; together one waits for the count */
+    R.hud = () => { was.hud(); const w = R.run.ph === 'ready' && this.waits(), e = R.el.children[1]; if (w && e.textContent !== 'Чекай на старт') e.textContent = 'Чекай на старт'; if (!w && this.wrote) R.sk = ''; this.wrote = w; };
+    R.talk = L => { if (!this.players.gone(L.p.name)) was.talk(L); };
     R.win = () => { if (this.racing) { this.done = 1; this.net.send({ t: 'fin' }); } was.win(); };
     R.home = () => { if (this.racing) { this.stop(); this.net.send({ t: 'roof', on: 0 }); this.net.send({ t: 'roof', on: 1 }); } was.home(); };
     /* golden bones of a race count for the race; the ones found for good stay as they were */
@@ -19,6 +23,11 @@ export class Race {
     if (this.level != null) was.setLevel(this.level);
   }
   mine() { return this.r.on.includes(this.net.you) || !!this.mat; }
+  waits() { return this.mine() && (this.r.ph === 'wait' || this.r.ph === 'count'); }
+  /* in the air right above the paw */
+  over() { const R = this.roof, { me } = this.C; return R.air && R.under(me.x - OX, me.y - OY, R.z + 1)?.kind === 'start'; }
+  /* the people on the roof who are played by somebody are not there */
+  cast() { const R = this.roof; for (const L of R.cast) { const on = !this.players.gone(L.p.name), o = L.p.root.position; if (L.blob.visible === on) continue; L.blob.visible = on; for (const b of R.B) if (b.r && Math.hypot(b.x - o.x, b.y - o.y) < 1) b.on = on; } }
   busy() { return this.r.ph === 'count' || this.r.ph === 'go'; }
   /* ---------- from the server ---------- */
   setLevel(n, who) { this.level = n; if (this.roof && this.roof.level !== n) { this.was.setLevel(n); if (who) this.C.toast(`${who}: ${EASY[n]} рівень`); } }
@@ -40,7 +49,7 @@ export class Race {
     /* the moving parts follow the one clock: a small error is walked off, a big one is put right at once */
     if (inn && R.t != null) { const d = now / 1000 % 86400 - R.t; if (Math.abs(d) > .4) R.t += d; else R.t += d * .08; }
     if (here !== this.on) { this.on = here; if (!here) { this.stop(); this.mat = 0; } net.send({ t: 'roof', on: here }); }
-    const mat = here && !R.air && R.base?.kind === 'start' ? 1 : 0;
+    const mat = here && (R.air ? this.mat && this.over() : R.base?.kind === 'start') ? 1 : 0; if (R.on()) this.cast();
     /* off! by my own clock, or by the word of the server if that comes first; once for every start */
     if (here && r.at !== this.at && now >= r.at && now - r.at < 3000 && (r.ph === 'count' || r.ph === 'go') && r.on.includes(net.you) && !r.out.includes(net.you)) this.start();
     if (mat !== this.mat && !(this.racing && r.ph === 'count')) { this.mat = mat; net.send({ t: 'mat', on: mat }); }

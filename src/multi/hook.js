@@ -6,5 +6,6 @@ export const MP = {
   left() { },                    // the player is back on the porch
   key: () => false,              // a key was pressed; true = it was ours
   gone: () => false,             // is this person of the house played by somebody (then the computer one is not called)
+  sits: () => false,             // does another player sit on this place
   hid: () => false,              // and has the computer one already left the room
 };

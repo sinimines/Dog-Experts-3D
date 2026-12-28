@@ -52,7 +52,7 @@ function send() {
 }
 
 /* ---------- hooks ---------- */
-MP.people = people; MP.gone = n => players.gone(n); MP.hid = n => players.hidden.has(n); MP.left = back;
+MP.people = people; MP.gone = n => players.gone(n); MP.sits = s => players.sits(s); MP.hid = n => players.hidden.has(n); MP.left = back;
 MP.key = c => { const n = /^(?:Digit|Numpad)([1-6])$/.exec(c); if (!n || !me || net.state !== 'in') return false; phrase(n[1] - 1); return true; };
 MP.ready = g => { G = g; players.ready(G); G.roofTop = (x, y, z) => { const b = G.C.floors.roof.S && G.C.floors.roof.under(x - 2000, y - 2000, z + 3, 0); return b ? b.z : null; }; race.ready(G.C); ui.ready(); };
 MP.tick = dt => {
