@@ -13,6 +13,8 @@ button{font:600 18px Rubik,system-ui,sans-serif;border:0;border-radius:14px;padd
 #fade{position:fixed;inset:0;background:#0a0518;pointer-events:none;opacity:0;transition:opacity .45s}#fade.on{opacity:1}
 #stick{position:fixed;left:26px;bottom:26px;width:120px;height:120px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;display:none}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa}#tb{position:fixed;right:22px;bottom:30px;display:none;flex-direction:column;gap:12px}#tb button{-webkit-tap-highlight-color:transparent}#tb #tj{position:absolute;right:86px;bottom:0}#tb button{width:74px;height:74px;border-radius:50%;padding:0;font-size:24px}
 body.touch.play #stick,body.touch.play #tb{display:flex}body.touch #hint{bottom:170px}body.touch .keys{display:none}body:not(.play) #dot,body:not(.play) #hint{display:none}
+/* a phone held upright: with F or R on screen the hint stands left of their column (22 + 74 px), above the stick and below the dot in the middle */
+@media (orientation:portrait) and (max-width:600px){body.touch:has(#tf:not(.hide),#tr:not(.hide)) #hint{left:10px;right:104px;transform:none;width:auto;max-width:none;bottom:154px;padding:8px 10px;gap:3px 10px;font-size:14px;line-height:1.25}}
 @media (max-height:520px){#start{padding-bottom:3vh}#start p{margin:6px 0 10px;font-size:15px}.keys{margin-top:10px}body.touch #hint{bottom:14px;max-width:44vw}}
 #hud button{font-size:15px}body:not(.play) #gst{display:none}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#ffd166;color:#23133a;font-weight:600;border-radius:14px;padding:10px 18px;max-width:min(90vw,520px);text-align:center;transition:opacity .25s;z-index:6;box-shadow:0 4px 18px #0a051880}

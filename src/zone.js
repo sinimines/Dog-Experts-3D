@@ -1,7 +1,7 @@
 /* Rooms that were added later (blender/bath_fps.py → bath-data.js). Each one has its own file of baked light, its own lamps, its own air
    and its own reflections, so nothing in the old rooms has to be baked again. Doorways into the old walls: cutHole() in mesh.js. */
 import * as THREE from 'three';
-import { mat, patch, inflate, probeGrid, make, NL, NS, LITMAT, LIMBMAT, FURMAT, SHELLMAT } from './mesh.js';
+import { mat, patch, inflate, probeGrid, make, GFX, NL, NS, LITMAT, LIMBMAT, FURMAT, SHELLMAT } from './mesh.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), col = () => ({ value: new THREE.Color(0, 0, 0) }), v4 = () => ({ value: Array.from({ length: NL }, () => new THREE.Vector4(0, 0, -999, 1)) });
 export const INSIDE = 5;                                              // the layer of everything that belongs to such a room: with the door shut only this layer is drawn, and mirrors see only it
 /* whoever walks into such a room is lit by its lamps: the four materials of people and animals are swapped for those of the room (z = null: back to the big room) */
@@ -13,7 +13,7 @@ export class Zone {
   /* box = [x0, x1, y0, y1, z0, z1], eye = the spot where the picture for the reflections is taken */
   constructor(id, box, eye) {
     this.id = id; this.box = box; this.eye = V(...eye); this.g = new THREE.Group(); this.N = {}; this.L = Object.fromEntries(LAMPS.map(k => [k, col()])); const L = this.L;
-    this.u = { uBase: L.base, uBase2: L.base, uLamp: L.lamp, uNeon: L.neon, uTree: L.tree, uFire: L.fire, uPend: L.pend, uKB: L.base, uKL: L.lamp, uKN: L.neon, uKT: L.tree, uKF: L.fire, uKP: L.pend, uSky: { value: new THREE.Vector4() }, uShOn: { value: 0 }, uNn: { value: 0 }, uNA: v4(), uNB: v4(), uNC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) }, uPA: { value: null }, uPB: { value: null }, uPlo: { value: V(0, 0, 0) }, uPst: { value: V(1, 1, 1) }, uPn: { value: V(1, 1, 1) }, uBX0: { value: V(box[0], box[2], box[4]) }, uBX1: { value: V(box[1], box[3], box[5]) }, uBXC: { value: this.eye }, uSP: { value: Array.from({ length: NS }, () => new THREE.Vector4(0, 0, -999, 1)) }, uSC: { value: Array.from({ length: NS }, () => new THREE.Color(0, 0, 0)) } };
+    this.u = { uBase: L.base, uBase2: L.base, uLamp: L.lamp, uNeon: L.neon, uTree: L.tree, uFire: L.fire, uPend: L.pend, uKB: L.base, uKL: L.lamp, uKN: L.neon, uKT: L.tree, uKF: L.fire, uKP: L.pend, uSky: { value: new THREE.Vector4() }, uShOn: GFX.uShOn, uNn: { value: 0 }, uNA: v4(), uNB: v4(), uNC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) }, uPA: { value: null }, uPB: { value: null }, uPlo: { value: V(0, 0, 0) }, uPst: { value: V(1, 1, 1) }, uPn: { value: V(1, 1, 1) }, uBX0: { value: V(box[0], box[2], box[4]) }, uBX1: { value: V(box[1], box[3], box[5]) }, uBXC: { value: this.eye }, uSP: { value: Array.from({ length: NS }, () => new THREE.Vector4(0, 0, -999, 1)) }, uSC: { value: Array.from({ length: NS }, () => new THREE.Color(0, 0, 0)) } };
     this.mats = []; this.lit = this.material('lit'); this.vert = this.material('vert');
   }
   material(kind, maps = {}) { const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.userData = { u: this.u, box: true, ...maps }; this.mats.push(m); return patch(m, kind); }

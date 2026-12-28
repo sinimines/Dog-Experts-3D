@@ -9,9 +9,13 @@ const SOFT = /pouf|^Ottoman|^hc\d|sofa|^love|chair|bed$|^cush|pillow|^pch|^kch|b
 const SPRING = /pouf|^Ottoman|^hc\d|sofa|^love|^cush\d|pillow|^mid_century/, BACK = .62, GROW = 1.12, MOST = 122, PRESS = .13;
 const disc = r => { const o = [], n = Math.ceil(r / S); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (Math.hypot(i, j) * S <= r) o.push(j * W + i); return o; }, FEET = disc(FOOT), BODY = disc(WIDE);
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+/* lamps that hang low and are made in code, or cast no shadow, so the scan never sees them: x, y, radius, the lowest point. The paper lantern of the kitchen (it sways a little), the two bulbs over its table,
+   the bulbs upstairs, the glass globes and the lamp of the bathroom. A lamp that hangs lower than a jumping head goes in here. DROP: the eyes are a bit above HEAD, so the lamp counts that much lower */
+const LAMPS = [[-264, -181, 12.5, 48.4], [-251, -116, 2.3, 47.7], [-225, -116, 2.3, 47.7], [216, 807, 2.4, 48], [248, 807, 2.4, 48], [280, 807, 2.4, 48], [90, 851, 2.2, 48.8],
+  [-314, -232, 3.7, 46.5], [-278, -232, 3.7, 46.5], [-196, -232, 3.7, 48.5], [-142, -286, 3.7, 48.5], [-163, -302, 7.5, 52.7]], DROP = 3;
 export class Jump {
   constructor(C, meshes) {
-    this.C = C; this.top = new Uint8Array(W * H * TALL); this.soft = new Uint8Array(W * H); this.scan(meshes); this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; this.want = -9; this.dip = this.dv = 0; this.reset();
+    this.C = C; this.top = new Uint8Array(W * H * TALL); this.soft = new Uint8Array(W * H); this.roof = new Float32Array(W * H).fill(999); this.scan(meshes); this.hang(); this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; this.want = -9; this.dip = this.dv = 0; this.reset();
     for (const s of C.solids) s.at = [s.x, s.y, s.x0, s.y0].join();
   }
   /* 1 … 255 inside a cell = how high in it the thing reaches */
@@ -24,9 +28,12 @@ export class Jump {
         const L = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2])), Q = Math.min(240, Math.ceil(L / 1.6));
         for (let u = 0; u <= Q; u++) for (let v = 0; v <= Q - u; v++) { const p = u / Q, q = v / Q, r = 1 - p - q, z = a[2] * r + b[2] * p + c[2] * q; if (z < .3 || z >= BIN * TALL) continue; const x = Math.floor((a[0] * r + b[0] * p + c[0] * q - X0) / S), y = Math.floor((row(a[1] * r + b[1] * p + c[1] * q) - Y0) / S); if (x < 0 || y < 0 || x >= W || y >= H) continue; const h = Math.floor(z / BIN), k = (y * W + x) * TALL + h, w = 1 + Math.floor((z - h * BIN) / BIN * 254); if (w > top[k]) top[k] = w; if (pad > soft[y * W + x]) soft[y * W + x] = pad; } } }
   }
+  /* under a lamp the feet have a highest point of their own: a jump stops there, nothing higher counts as a top, and no step leads in from above. On the floor one walks under it as before */
+  hang() { for (const [x, y, r, low] of LAMPS) { const c = this.cell(x, y); for (const o of disc(r + WIDE)) this.roof[c + o] = Math.min(this.roof[c + o], low - DROP - HEAD); } }
+  most(x, y) { return this.roof[this.cell(x, y)]; }
   cell(x, y) { return cl(Math.floor((row(y) - Y0) / S), 3, H - 4) * W + cl(Math.floor((x - X0) / S), 3, W - 4); }
   /* the highest thing under the feet that is not above z; 0 = nothing but the floor */
-  under(x, y, z) { const { top } = this, c = this.cell(x, y), hi = Math.min(TALL - 1, Math.floor(z / BIN)); let best = 0; for (const o of FEET) if (!this.wallAt(c + o, z)) for (let h = hi; h >= 0 && (h + 1) * BIN > best; h--) { const v = top[(c + o) * TALL + h]; if (!v) continue; const q = (h + (v - 1) / 254) * BIN; if (q <= z) { if (q > best) best = q; break; } } return best; }
+  under(x, y, z) { const { top } = this, c = this.cell(x, y); z = Math.min(z, this.roof[c]); const hi = Math.min(TALL - 1, Math.floor(z / BIN)); let best = 0; for (const o of FEET) if (!this.wallAt(c + o, z)) for (let h = hi; h >= 0 && (h + 1) * BIN > best; h--) { const v = top[(c + o) * TALL + h]; if (!v) continue; const q = (h + (v - 1) / 254) * BIN; if (q <= z) { if (q > best) best = q; break; } } return best; }
   /* does the thing in this spot go on upwards from z? then it is a side of something, not a top, and nobody climbs it like a ladder */
   wallAt(c, z) { const { top } = this, h0 = Math.floor(z / BIN); if (z > CEIL + LEDGE) return true; for (let h = h0; h <= h0 + 2 && h < TALL; h++) { const v = top[c * TALL + h]; if (v && (h + (v - 1) / 254) * BIN > z) return true; } return false; }
   /* how much of the body, from a to b above the floor, is inside of something */
@@ -44,7 +51,7 @@ export class Jump {
     if (this.on) { const s = under(this.z + STEP); if (s < this.z - STEP) { this.on = false; this.air = true; this.v = 0; this.edge = T; } else { this.z = s; if (s <= base + .6) this.on = false; } }
     if (T - this.want < EARLY && (!this.air || T - this.edge < LATE)) { this.want = this.edge = -9; this.air = true; this.on = false; this.v = flat ? SPEED : SPEED * .7; this.used = true; this.C.noise2(.11, .1, 'bandpass', 480, .8, 0, 900); }
     if (this.air) {
-      const from = this.z; this.v -= FALL * dt; let z = this.z + this.v * dt; if (this.v > 0 && flat) { if (z > CEIL || this.inside(x, y, from + HEAD, z + HEAD) > this.inside(x, y, from + HEAD, from + HEAD)) { z = Math.min(from, CEIL); this.v = 0; } }
+      const from = this.z; this.v -= FALL * dt; let z = this.z + this.v * dt; if (this.v > 0 && flat) { if (z > CEIL || z > this.most(x, y) || this.inside(x, y, from + HEAD, z + HEAD) > this.inside(x, y, from + HEAD, from + HEAD)) { z = Math.min(from, CEIL); this.v = 0; } }
       const s = under(from + (this.v > 0 ? 0 : LEDGE)); if (this.v <= 0 && z <= s && !(s > from && s > base && this.inside(x, y, s + STEP, s + HEAD) > this.inside(x, y, from + LEDGE, from + HEAD))) this.land(x, y, s, s > base + .6); else this.z = z;
     }
     this.dv += (-this.dip * 260 - this.dv * 21) * dt; this.dip += this.dv * dt; return this.z;
@@ -63,10 +70,13 @@ export class Jump {
     if (u === 1) { this.squash(0); this.sink = null; this.dip = this.dv = 0; this.on = false; this.air = true; this.v = Math.min(q.v, Math.sqrt(2 * FALL * Math.max(1, CEIL - 1 - this.z))); this.edge = -9; } return this.z;
   }
   /* called late in the frame: the round pouf sets its own size before that */
-  paint() { if (this.sink) this.squash(this.sink.k || 0); }
+  paint() {
+    if (this.sink) this.squash(this.sink.k || 0); const { me, cam } = this.C;                          // the hop out of a gap (down() in game.js) goes in an arc of its own: keep the eyes under a lamp there too
+    if (me.ride) { const top = this.most(me.x, me.y) + HEAD + DROP - 1; if (me.z > top) { me.z = cam.position.z = top; cam.updateMatrixWorld(); } }
+  }
   squash(k) { for (const [o, z] of this.sink.o) o.scale.z = z * (1 - .16 * k); }
   /* a step in the air or on the furniture: along the thing when it cannot go through */
-  step(ox, oy, x, y) { const a = this.z + (this.air ? LEDGE : STEP), b = this.z + HEAD, was = this.inside(ox, oy, a, b), ok = (u, v) => this.inside(u, v, a, b) <= was; return ok(x, y) ? [x, y] : ok(x, oy) ? [x, oy] : ok(ox, y) ? [ox, y] : [ox, oy]; }
+  step(ox, oy, x, y) { const a = this.z + (this.air ? LEDGE : STEP), b = this.z + HEAD, was = this.inside(ox, oy, a, b), ok = (u, v) => this.inside(u, v, a, b) <= was && (this.z <= this.most(u, v) || this.most(u, v) >= this.most(ox, oy)); return ok(x, y) ? [x, y] : ok(x, oy) ? [x, oy] : ok(ox, y) ? [ox, y] : [ox, oy]; }
   /* landed between things (taps, vases, lamps) with no way out on any side, even with a jump? */
   trapped(x, y) { if (!this.on) return false; for (const up of [0, 12]) { const a = this.z + up + STEP, b = this.z + up + HEAD, was = this.inside(x, y, a, b); for (let i = 0; i < 8; i++) if ([3, 6].every(d => this.inside(x + Math.cos(i * Math.PI / 4) * d, y + Math.sin(i * Math.PI / 4) * d, a, b) <= was)) return false; } return true; }
   /* is there something ahead that one could jump on? */
