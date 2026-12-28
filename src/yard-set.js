@@ -157,7 +157,7 @@ export function yardScene(world, sky0, px) {
 
   /* ---------- the dog ground: the left half and the right half ---------- */
   const post = (g, x, y) => { g.cyl(x, y, 0, 25, 2, DK, 1.8, 8); g.ball(x, y, 25.6, 2.8, SN, 8); }, rail = (g, x0, y0, x1, y1) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 42); for (let i = 0; i <= n; i++) post(g, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); for (const z of [9, 19]) g.tube([[x0, y0, z], [x1, y1, z]], 1.3, LOG); g.tube([[x0, y0, 20.4], [x1, y1, 20.4]], 1.15, SN); };
-  const hurdle = (g, [x, y], m, bars) => { const q = g.sub(x, y, 0); for (const s of [-1, 1]) { q.cyl(0, s * 18, 0, 24, 1, WHT, 1, 8); q.box(-4, 4, s * 18 - 1, s * 18 + 1, 0, 1.6, WHT, .3); q.cyl(0, s * 31, 0, 17, 1, WHT, 1, 8); for (const [a, b] of [[6, 6], [13, 10], [20, 14]]) q.tube([[0, s * 18, a], [0, s * 31, b]], 1.1, m, { ring: 6 }); } for (const [z, bx] of bars) for (let i = 0; i < 7; i++) q.tube([[bx, -17 + i * 34 / 7, z], [bx, -17 + (i + 1) * 34 / 7, z]], 1.05, i % 2 ? WHT : m, { seg: 2, ring: 8 }); };
+  const hurdle = (g, [x, y], m) => { const q = g.sub(x, y, 0); for (const s of [-1, 1]) { q.cyl(0, s * 18, 0, 24, 1, WHT, 1, 8); q.box(-4, 4, s * 18 - 1, s * 18 + 1, 0, 1.6, WHT, .3); q.cyl(0, s * 31, 0, 17, 1, WHT, 1, 8); for (const [a, b] of [[6, 6], [13, 10], [20, 14]]) q.tube([[0, s * 18, a], [0, s * 31, b]], 1.1, m, { ring: 6 }); } };
   const arch = (g, x, y, c) => { const q = g.sub(x, y, 0, { rz: PI / 2 }); for (const s of [-1, 1]) q.cyl(s * 30, 0, 0, 56, 1.8, DK, 1.6, 10); q.box(-32, 32, -1.4, 1.4, 46, 60, c, 1); q.box(-33, 33, -2, 2, 59.4, 62.6, SN, 1.2); };
   const cone = (g, x, y) => { const O = mat('#f0702a', .5, { emit: .15 }); g.box(x - 5, x + 5, y - 5, y + 5, 0, 1, O, .3); g.lathe(x, y, [[3.8, 1], [2.6, 6]], O, 12); g.lathe(x, y, [[2.6, 6], [1.9, 9.4]], WHT, 12); g.lathe(x, y, [[1.9, 9.4], [.6, 14], [0, 14.2]], O, 12); };
   const plates = (g, left) => { for (const [k, dy, dx] of NUM) { const x = C[k][0] + dx, y = C[k][1] + dy; if ((x < 0) !== left) continue; g.box(x - 5.4, x + 5.4, y - 1, y + 1, 1, 11.4, YEL, .8); g.sub(x, y + 3, 0, { rx: .4 }).box(-4.4, 4.4, -.6, .6, 0, 8, YEL, .4); } };
@@ -166,11 +166,11 @@ export function yardScene(world, sky0, px) {
   add(g => { ground(g, F.x0, 0); rail(g, F.x0, F.y1, -GATE, F.y1); rail(g, F.x0, F.y0, 0, F.y0); rail(g, F.x0, F.y0, F.x0, F.y1); corner(g, -1); plates(g, true);
     /* the beam with the name over the gate */
     g.box(-34, 34, F.y1 - 2.4, F.y1 + 2.4, 56, 74, PL, 1); g.box(-36, 36, F.y1 - 3.4, F.y1 + 3.4, 73.4, 78, SN, 1.6);
-    hurdle(g, C.jump1, RED, [[11, 0], [5.5, 0]]); hurdle(g, C.jump2, BLUE, [[8, -4], [12, 4]]); arch(g, ARCHES[0][0], ARCHES[0][1], RED);
+    hurdle(g, C.jump1, RED); hurdle(g, C.jump2, BLUE); arch(g, ARCHES[0][0], ARCHES[0][1], RED);
     /* weave poles */
     g.box(WV[7] - 4, WV[0] + 4, C.weave[1] - 1.2, C.weave[1] + 1.2, .3, 1.2, GREY, .3); WV.forEach((x, i) => { for (let k = 0; k < 5; k++) g.cyl(x, C.weave[1], .6 + k * 6, 6.6 + k * 6, .95, (k + i) % 2 ? WHT : i % 2 ? RED : BLUE, .95, 8); g.ball(x, C.weave[1], 30.6, 1.1, YEL, 8); });
     /* seesaw, its left end down */
-    { const [x, y] = C.saw; for (const s of [-1, 1]) g.tube([[x - 8, y + s * 9, 0], [x, y + s * 8, SAW.h], [x + 8, y + s * 9, 0]], 1.1, INK); g.tube([[x, y - 9, SAW.h], [x, y + 9, SAW.h]], 1.2, INK); const q = g.sub(x, y, SAW.h + .6, { ry: -Math.asin(SAW.h / SAW.L) }); q.box(-SAW.L, SAW.L, -7, 7, 0, 1.6, RED, .4); for (const s of [-1, 1]) q.box(s > 0 ? SAW.L - 17 : -SAW.L - .1, s > 0 ? SAW.L + .1 : -SAW.L + 17, -7.2, 7.2, -.1, 1.8, YEL, .4); }
+    { const [x, y] = C.saw; for (const s of [-1, 1]) g.tube([[x - 8, y + s * 9, 0], [x, y + s * 8, SAW.h], [x + 8, y + s * 9, 0]], 1.1, INK); g.tube([[x, y - 9, SAW.h], [x, y + 9, SAW.h]], 1.2, INK); }
     /* the board by the gate: two posts, a frame, snow on top (the picture itself is a mesh of its own) */
     { const [x, y] = BOARD; g.box(x - 21, x + 21, y - .8, y + .8, 18.5, 43.5, DK, .6); for (const s of [-1, 1]) g.box(x + s * 17 - 1.3, x + s * 17 + 1.3, y - 1.2, y + 1.2, 0, 20, DK, .4); g.se(x, y, 44, 22, 2.6, 2.2, SN, .8, .8); }
     /* bench for the ones who wait, the basket with tennis balls, a water bowl, cones */
@@ -180,7 +180,7 @@ export function yardScene(world, sky0, px) {
     for (const [x, y] of CONES) cone(g, x, y); });
   add(g => { ground(g, 0, F.x1); rail(g, GATE, F.y1, F.x1, F.y1); rail(g, 0, F.y0, F.x1, F.y0); rail(g, F.x1, F.y0, F.x1, F.y1); corner(g, 1); plates(g, false);
     g.sub(GATE, F.y1, 0, { rz: -.22 }).box(0, 46, -1, 1, 3, 22, LOG, .5);               // the open wicket
-    hurdle(g, C.last, PINK, [[11, 0], [5.5, 0]]); arch(g, ARCHES[1][0], ARCHES[1][1], TEAL);
+    hurdle(g, C.last, PINK); arch(g, ARCHES[1][0], ARCHES[1][1], TEAL);
     /* tire */
     { const q = g.sub(C.tire[0], C.tire[1], 0); for (const s of [-1, 1]) { q.cyl(0, s * 21, 0, 44, 1.4, WHT, 1.4, 8); q.box(-9, 9, s * 21 - 1.4, s * 21 + 1.4, 0, 2, WHT, .4); } q.tube([[0, -21, 43], [0, 21, 43]], 1.4, WHT); q.torus(0, 0, 24, 13.6, 2.6, YEL, 'x', 36); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, p = []; for (let j = 0; j <= 4; j++) p.push([0, Math.cos(a + j * .09) * 13.6, 24 + Math.sin(a + j * .09) * 13.6]); q.tube(p, 2.75, RED, { seg: 5, ring: 10 }); } q.tube([[0, 0, 40], [0, 0, 43]], .7, INK); for (const s of [-1, 1]) q.tube([[0, s * 21, 24], [0, s * 16, 24]], .6, INK); }
     /* A-frame */
@@ -193,6 +193,9 @@ export function yardScene(world, sky0, px) {
     { const c = new THREE.CatmullRomCurve3(TUN.map(p => V(...p))); for (let i = 1; i < 34; i++) { const p = c.getPointAt(i / 34), t = c.getTangentAt(i / 34), Q = []; for (let j = 0; j <= 16; j++) { const a = j / 16 * PI * 1.1 - PI * .05; Q.push([p.x - t.y * Math.cos(a) * 13.7, p.y + t.x * Math.cos(a) * 13.7, p.z + Math.sin(a) * 13.7]); } g.tube(Q, .42, INK, { ring: 4 }); }
       for (const e of [0, 1]) { const p = c.getPointAt(e), Q = []; for (let j = 0; j <= 24; j++) { const a = j / 24 * 6.283; Q.push([p.x, p.y + Math.cos(a) * 13.7, p.z + Math.sin(a) * 13.7]); } g.tube(Q, 1, RED, { ring: 8 }); }
       for (const i of [8, 17, 26]) { const p = c.getPointAt(i / 34), t = c.getTangentAt(i / 34); for (const s of [-1, 1]) g.se(p.x - t.y * s * 15, p.y + t.x * s * 15, 2, 5, 5, 3.4, mat('#d8a24a', .9), .7, .7, 8, 6); } } });
+  /* what moves (agility.js): the bars, the lowest first, and the board of the seesaw */
+  const bars = {}; for (const [k, m, list] of [['jump1', RED, [[5.5, 0], [11, 0]]], ['jump2', BLUE, [[8, -4], [12, 4]]], ['last', PINK, [[5.5, 0], [11, 0]]]]) bars[k] = list.map(([z, bx]) => { const b = add(g => { for (let i = 0; i < 7; i++) g.tube([[0, -17 + i * 34 / 7, 0], [0, -17 + (i + 1) * 34 / 7, 0]], 1.05, i % 2 ? WHT : m, { seg: 2, ring: 8 }); }); b.position.set(C[k][0] + bx, C[k][1], z); b.userData.at = b.position.clone(); return b; });
+  const saw = add(g => { g.box(-SAW.L, SAW.L, -7, 7, 0, 1.6, RED, .4); for (const s of [-1, 1]) g.box(s > 0 ? SAW.L - 17 : -SAW.L - .1, s > 0 ? SAW.L + .1 : -SAW.L + 17, -7.2, 7.2, -.1, 1.8, YEL, .4); }); saw.position.set(C.saw[0], C.saw[1], SAW.h + .6); saw.rotation.y = -Math.asin(SAW.h / SAW.L);
   /* the tunnel itself: stripes in the colour of each point, no light needed; dark inside */
   { const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(TUN.map(p => V(...p))), 90, 13.4, 20, false), nr = geo.attributes.normal, col = new Float32Array(geo.attributes.position.count * 3), k1 = new THREE.Color('#1c8fd0'), k2 = new THREE.Color('#ffd034');
     for (let r = 0; r <= 90; r++) for (let j = 0; j <= 20; j++) { const i = r * 21 + j, k = Math.floor(r / 7.5) % 2 ? k1 : k2, nz = nr.getZ(i), q = .34 + .3 * (nz * .5 + .5) + (nz > .5 ? .12 : 0); col.set([k.r * q, k.g * q, k.b * q * 1.1], i * 3); }
@@ -219,5 +222,5 @@ export function yardScene(world, sky0, px) {
   const S = 1600, sp = new Float32Array(S * 3).map(rnd), sg = new THREE.BufferGeometry(), su = { px, t: { value: 0 }, eye: { value: V(0, 0, 0) } }; sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   /* a box of snow that goes with the eye: every flake stays where it is in the world and comes back on the other side; none inside the house */
   const snow = new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, vertexShader: `uniform float px,t;uniform vec3 eye;varying float a;void main(){vec3 B=vec3(360.,360.,240.),q=position*B+vec3(sin(t*.6+position.y*40.)*5.,cos(t*.5+position.x*40.)*5.,-t*(9.+6.*position.x));vec3 p=mod(q-eye+B*.5,B)-B*.5;a=smoothstep(14.,40.,length(p))*smoothstep(180.,120.,length(p.xy))*.75;vec3 w=p+eye;if(abs(w.x)<196.&&w.y>-7.&&w.y<190.&&w.z<170.)a=0.;vec4 v=modelViewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(px*1.5/max(1.,-v.z),1.,18.);}`, fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.95,.97,1.),a*smoothstep(1.,.2,d));}' })); snow.frustumCulled = false; world.add(snow);
-  return { lamps, shine, sky, snow: su, solids: makeSolids(), door, board, basket: [BASKET[0], BASKET[1], 9], ends: [[-590, -194], [590, -194]] };
+  return { bars, saw, lamps, shine, sky, snow: su, solids: makeSolids(), door, board, basket: [BASKET[0], BASKET[1], 9], ends: [[-590, -194], [590, -194]] };
 }

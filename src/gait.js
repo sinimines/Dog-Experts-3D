@@ -11,6 +11,7 @@ const GAITS = [
   { off: [.5, 0, 1, .5], on: .44, reach: 11, lift: 2.7, bob: .5, neck: .02 },
   { off: [.2, 0, .52, .72], on: .3, reach: 13, lift: 3.4, bob: .8, neck: .34 }];
 const WALK = 38, TROT = 64;                                                                 // units a second (a person walks at 34–46)
+const JUMP = [-3, 1.5, .7, 3, 1.5, .2];                                                        // in the air: x, z and turn of the hind feet, of the front feet; b.J gives others (agility.js)
 const R = [0, 0, 0, 0];                                                                      // the answer of bend(): x, y, z and how much the nose went down there
 export class Gait {
   constructor(b, s) { this.b = b; this.s = s; this.ph = 0; this.v = 0; this.w = 0; this.amp = 0; this.k = [1, 0, 0]; this.gear = 0; this.q = { z: 0, pitch: 0, roll: 0, side: 0, turn: 0, flex: 0, neck: 0, sit: 0, bow: 0, shake: 0, st: 0 }; this.sniff = 0; this.nextSniff = 4 + Math.random() * 6; this.down = []; this.on = [1, 1, 1, 1]; this.foot = []; this.tz = [0, 0, 0, 0]; this.skins = []; this.skin(s.body.children[0].geometry); for (const m of s.body.children) m.frustumCulled = false; }
@@ -36,7 +37,7 @@ export class Gait {
     const calm = !going && !air && !b.perch && !(b.happy > t) && !b.suit && !b.mouth && !(b.bowT > t) && !(b.shakeT > t); this.nextSniff -= dt; if (this.nextSniff < 0) { this.nextSniff = 7 + Math.random() * 9; if (calm) this.until = t + 2.2 + Math.random() * 1.6; } const sn = calm && t < (this.until || 0) ? 1 : 0; this.sniff += (sn - this.sniff) * (1 - Math.exp(-dt * 4));
     const go = (k, to, sp) => { q[k] += (to - q[k]) * (1 - Math.exp(-dt * sp)); }; go('sit', b.squat || 0, 14); go('bow', b.bowT > t && !going ? 1 : 0, 6); go('shake', b.shakeT > t ? .3 : 0, 9); if (q.shake < .004) q.shake = 0; q.st = t * 29; const stiff = b.suit ? .45 : 1;
     q.z = -A * (G.bob * (kg > .5 ? C(1, .4) : C(2, .22))) - this.sniff * .7; q.pitch = A * kg * -.09 * C(1, .25) + this.sniff * .1; q.roll = A * (kw * .07 + kt * .035) * C(1, .31); q.side = A * (kw * .75 + kt * .3) * C(1, 0) * stiff; go('turn', cl(this.w * .55, -1.8, 1.8) * stiff, 8); q.flex = A * kg * .26 * C(1, -.04) * stiff;
-    q.neck = A * (G.neck + kw * .06 * C(2, .12) + kg * .1 * C(1, .62)) + this.sniff * ((s.d.neck[2] > 16 ? 1.18 : 1) + Math.sin(t * 9) * .04) - q.bow * .3; if (b.suit) q.neck = Math.min(q.neck, .3);
+    q.neck = A * (G.neck + kw * .06 * C(2, .12) + kg * .1 * C(1, .62)) + this.sniff * ((s.d.neck[2] > 16 ? 1.18 : 1) + Math.sin(t * 9) * .04) - q.bow * .3; if (b.suit) q.neck = Math.min(q.neck, .3); if (air && b.J && b.J[6]) q.neck = b.J[6];
     /* ---------- legs ---------- */
     const L = this.L || (this.L = d.legs.map(([p]) => { const l = (a, c) => Math.hypot(a[0] - c[0], a[2] - c[2]); return { p, l1: l(p[0], p[1]), l2: l(p[1], p[2]), m: [p[2][0] - p[3][0], p[2][2] - p[3][2]] }; })), out = this.out || (this.out = [[], [], [], []]);
     const cy = Math.cos(b.yaw), sy = Math.sin(b.yaw); for (let i = 0; i < 4; i++) { const { p, l1, l2, m } = L[i], hind = i < 2, f = fr(ph - off[i]), n = p[3]; let x = 0, z = 0, turn = 0, stand = f < G.on; const D = G.on;
@@ -47,7 +48,7 @@ export class Gait {
       else if (going) { o.at = null; const u = (f - D) / (1 - D), e = u * u * (3 - 2 * u); x = o.x0 + (G.reach * .5 * A - o.x0) * e; y = o.y0 * (1 - e); }
       else { o.at = null; const e = Math.exp(-dt * 9); x = o.x * e; y = o.y * e; z = Math.min(1.6, Math.hypot(x, y) * .45); turn *= A; o.x0 = x; o.y0 = y; } o.x = x; o.y = y;
       if (A > .5 && going) { if (stand && !this.on[i]) this.down.push(i); this.on[i] = stand ? 1 : 0; } else this.on[i] = 1;
-      if (going) { z *= A; turn *= A; } if (air) { x = hind ? -3 : 3; z = 1.5; turn = hind ? .7 : .2; } if (q.bow && !hind) x += q.bow * 3.6;
+      if (going) { z *= A; turn *= A; } if (air) { const J = b.J || JUMP; x = hind ? J[0] : J[3]; z = hind ? J[1] : J[4]; turn = hind ? J[2] : J[5]; } if (q.bow && !hind) x += q.bow * 3.6;
       const fx = n[0] + x - (hind ? 0 : q.sit * .3), fy = n[1] + y, g = floor(fx, fy, i); this.tz[i] += (g - this.tz[i]) * (1 - Math.exp(-dt * 30)); const toes = air ? .5 : cl(turn, 0, 1.2) * (stand ? .25 : .75) * A, foot = [fx, fy, n[2] + z + this.tz[i] + (stand ? Math.sin(toes) * 2.6 : 0)], c = Math.cos(turn), s2 = Math.sin(turn), hk = [fx + m[0] * c + m[1] * s2, n[1] * (hind ? 1.04 : 1) + y * .7, foot[2] - m[0] * s2 + m[1] * c];
       const T = this.bend(p[0][0] + x * (hind ? .1 : .2), p[0][1], p[0][2]).slice(0, 3); if (hind && q.sit) hk[2] = Math.max(1.6, hk[2] - q.sit * 2.4); const kn = this.joint(T, hk, l1, l2, hind ? 1 : -1); kn[1] = p[1][1] * (1 + .12 * q.sit); if (hind) { const lim = Math.hypot(hk[0] - T[0], hk[2] - T[2]), mx = (l1 + l2) * .995; if (lim > mx) { hk[0] = T[0] + (hk[0] - T[0]) * mx / lim; hk[2] = T[2] + (hk[2] - T[2]) * mx / lim; } }
       out[i] = [T, kn, hk, foot]; s.L.set(i, out[i], d.legs[i][1]); const e = s.feet[i]; e.position.set(...foot); e.rotation.y = toes; if (b.suit) b.suit.sleeve(i, out[i]); }

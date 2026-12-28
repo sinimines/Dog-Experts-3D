@@ -11,6 +11,7 @@ import { YARD } from './doors.js';
 import { ARNI, DOG } from './names.js';
 import { floorOf } from './nav.js';
 import { loop } from './audio.js';
+import { Agility } from './agility.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), $fade = on => document.getElementById('fade').classList.toggle('on', on);
 export const YX = 5000, YY = 2000;
 const DY = 285, EYE = 37, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
@@ -34,6 +35,7 @@ class Map2 {
   /* the nearest spot on the grid with room for r */
   near(x, y, r) { let b = -1, bd = 1e9; const I = Math.round((x - X0) / S), J = Math.round((y - Y0) / S); for (let k = 0; k < 14; k++) { for (let j = Math.max(0, J - k); j <= Math.min(H - 1, J + k); j++) for (let i = Math.max(0, I - k); i <= Math.min(W - 1, I + k); i++) { if (Math.max(Math.abs(i - I), Math.abs(j - J)) !== k || this.D[j * W + i] < r) continue; const d = Math.hypot(X0 + i * S - x, Y0 + j * S - y); if (d < bd) { bd = d; b = j * W + i; } } if (b >= 0 && k * S > bd) break; } return b; }
   /* the way as a list of points */
+  spot(i) { return [X0 + i % W * S, Y0 + (i / W | 0) * S]; }
   way(a, b, r, B0 = []) {
     /* B0 = those who stand in the way: [x, y, r] */ const D = this.D, free = B0.length ? i => { if (D[i] < r) return false; const x = X0 + i % W * S, y = Y0 + (i / W | 0) * S; return !B0.some(o => Math.hypot(o[0] - x, o[1] - y) < o[2]); } : i => D[i] >= r; if (!B0.length && this.dist(...b) >= r && this.line(a, b, r)) return [b]; const s = this.near(...a, r), e = this.near(...b, r); if (s < 0 || e < 0) return [b]; const g = new Float32Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), ex = e % W, ey = e / W | 0, B = [[s]], done = new Uint8Array(W * H); g[s] = 0; const h = i => Math.hypot(i % W - ex, (i / W | 0) - ey), h0 = h(s);
     /* buckets instead of a heap: the estimate only grows */
@@ -53,7 +55,7 @@ export class Yard {
     for (const [x, y] of this.S.ends) hit({ box: box(x - 22, x + 22, y - 5, y + 5, 10, 60), name: 'Кінець вулиці', reach: 120, when: on, e: ['завершити гру', () => this.end()] });
     { const [x, y, z] = this.S.basket; hit({ box: box(x - 8, x + 8, y - 8, y + 8, 0, z + 5), name: 'Кошик із мʼячиками', reach: 90, when: on, e: () => this.ball.s === 'held' ? ['покласти назад', () => this.drop()] : this.ball.s === 'rest' ? ['взяти мʼячик', () => this.take()] : this.ball.s === 'lie' ? ['взяти новий мʼячик', () => this.take(true)] : null }); }
     /* the ball */
-    const b = this.ball = { s: 'rest', p: V(0, 0, 0), v: V(0, 0, 0), t: 0 }; b.o = make(g => { g.ball(0, 0, 0, 1.75, mat('#d6ec3f', .9, { kind: 'noise', scale: 3, c2: '#b9d02c', bump: .4, emit: .12 }), 16); g.torus(0, 0, 0, 1.66, .13, mat('#f4f8e6', .8), 'x', 24); }); w.add(b.o); b.o.visible = false; this.it = { drop: () => this.drop() };
+    const b = this.ball = { s: 'rest', p: V(0, 0, 0), v: V(0, 0, 0), t: 0 }; b.o = make(g => { g.ball(0, 0, 0, 1.75, mat('#d6ec3f', .9, { kind: 'noise', scale: 3, c2: '#b9d02c', bump: .4, emit: .12 }), 16); g.torus(0, 0, 0, 1.66, .13, mat('#f4f8e6', .8), 'x', 24); }); w.add(b.o); b.o.visible = false; this.it = { drop: () => this.drop() }; this.ag = new Agility(this); this.ag.build();
     hit({ get who() { return b.o; }, box: () => [YX + b.p.x - 5, YX + b.p.x + 5, YY + b.p.y - 5, YY + b.p.y + 5, 0, 9], name: 'Мʼячик', reach: 100, when: () => on() && b.s === 'lie', e: ['підняти', () => this.take()] });
     C.hand.hits(() => b.s === 'held' && on(), 'Мʼячик', ['кинути', () => this.toss()], ['сховати', () => this.drop()]);
     for (const k in WHO) { const L = new Limbs([fabric(WHO[k].c, 2.4), fabric(WHO[k].c, 2.4)], 14, 8); L.mesh.frustumCulled = false; L.mesh.visible = false; w.add(L.mesh); WHO[k].L = L; }
@@ -65,8 +67,8 @@ export class Yard {
   home() { const { C } = this; this.fade(() => { this.gone(true); C.to({ x: 0, y: -240, yaw: 0, pitch: -.05 }); }); }
   end() { this.C.leave(() => this.gone(true)); }
   /* the player goes: everybody who was here is again just "out for a walk"; those with dogs come home soon */
-  gone(soon) { const { C } = this; for (const k in this.pairs) this.let(k, soon); for (const q of [...this.walkers]) this.stop(q, true); if (this.ball && this.ball.s !== 'rest') this.drop(); this.wind && this.wind.vol(0); }
-  let(k, soon) { const q = this.pairs[k]; if (!q) return; delete this.pairs[k]; const { w, d, p, g } = q; WHO[k].L.mesh.visible = false; for (const o of [p, g]) { o.speed = 0; o.look = o.gaze = null; o.root.visible = false; } p.reach = [null, null]; p.setPose('rest', ''); p.place(...YARD, 0, -PI / 2); g.set('run'); g.mouth = false; g.place(...YARD, 0, PI); if (soon) w.away = Math.max(w.away, w.for - (k === 'gsd' ? 4 : 9)); if (d.k) d.on = 0; }
+  gone(soon) { const { C } = this; if (this.ag) this.ag.gone(); for (const k in this.pairs) this.let(k, soon); for (const q of [...this.walkers]) this.stop(q, true); if (this.ball && this.ball.s !== 'rest') this.drop(); this.wind && this.wind.vol(0); }
+  let(k, soon) { const q = this.pairs[k]; if (!q) return; delete this.pairs[k]; const { w, d, p, g } = q; if (q.m === 'agi') this.ag.level(g); WHO[k].L.mesh.visible = false; for (const o of [p, g]) { o.speed = 0; o.look = o.gaze = null; o.root.visible = false; } p.reach = [null, null]; p.setPose('rest', ''); p.place(...YARD, 0, -PI / 2); g.set('run'); g.mouth = false; g.place(...YARD, 0, PI); if (soon) w.away = Math.max(w.away, w.for - (k === 'gsd' ? 4 : 9)); if (d.k) d.on = 0; }
   has(w) { for (const k in this.pairs) if (this.pairs[k].w === w) return true; return false; }
   /* ---------- bodies: nobody walks through anybody ---------- */
   at(p) { const r = p.root.position; return [r.x - YX, r.y - YY]; }
@@ -135,7 +137,7 @@ export class Yard {
   }
   spit(q) { const b = this.ball; q.g.mouth = false; if (b.s === 'mouth' && b.by === q.g) { b.by = null; b.s = 'fly'; b.v.set(Math.cos(q.g.yaw) * 14, Math.sin(q.g.yaw) * 14, 10); } }
   owner(q, dt) {
-    const { C } = this, T = C.T(), { p, k } = q, me = [C.me.x - YX, C.me.y - YY], [x, y] = this.at(p), far = Math.hypot(me[0] - x, me[1] - y); p.hold(null); if (p.gl) return; if ((p.eng || 0) > T) { p.speed = 0; p.yawTo = Math.atan2(me[0] - x, -(me[1] - y)); return; }
+    const { C } = this, T = C.T(), { p, k } = q, me = [C.me.x - YX, C.me.y - YY], [x, y] = this.at(p), far = Math.hypot(me[0] - x, me[1] - y); p.hold(null); if (p.gl) return; if (q.to2) { p.eng = 0; if (this.go(p, ...q.to2, 50, dt)) p.yawTo = Math.atan2(me[0] - x, -(me[1] - y)); return; } if ((p.eng || 0) > T) { p.speed = 0; p.yawTo = Math.atan2(me[0] - x, -(me[1] - y)); return; }
     if (q.om === 'come') { const [u, v] = SPOTS[q.spot], [gx, gy] = this.at(q.g), lag = q.m === 'heel' && q.g.root.visible && Math.hypot(gx - x, gy - y) > TOW + 26; if (lag && (q.lag = (q.lag || 0) + dt) < 4) { p.speed = 0; return; } if (!lag) q.lag = 0; if (this.go(p, u, v, 38, dt)) { q.om = 'stand'; q.stay = 14 + Math.random() * 12; if (q.m === 'heel') { q.m = 'free'; q.wait = .8; C.sfx.glass(); C.say(q.d.n, k === 'gsd' ? 'Біжи, грайся! 🐕' : `${DOG.nick}, гуляй! 💙`); } } return; }
     /* the player walks away with the dog: come along */
     if (q.m === 'me' && far > 150 && !(inField(...me) && inField(x, y))) q.om = 'follow'; if (q.om === 'follow') { if (q.m !== 'me') { q.om = 'come'; return; } if (far < 62) { p.speed = 0; p.yawTo = Math.atan2(me[0] - x, -(me[1] - y)); if (inField(x, y)) { q.om = 'stand'; q.stay = 15; } } else { if (!q.to || Math.hypot(q.to[0] - me[0], q.to[1] - me[1]) > 40) q.to = me; this.go(p, ...q.to, far > 170 ? 60 : 40, dt, 50); } return; }
@@ -185,7 +187,7 @@ export class Yard {
     /* who is out for a walk; if nobody is, they get ready */
     for (const k in WHO) { const w = C.walk.W[WHO[k].n]; if (this.pairs[k] && this.pairs[k].w !== w) this.let(k); if (!this.pairs[k] && w && w.ph === 'gone' && w.d.ph === 'gone') this.adopt(k, w); } this.fresh = false;
     for (const [k, t] of [['gsd', 5], ['pup', 12]]) if (!this.pairs[k] && T - this.t0 > t && T > (this['try' + k] || 0)) { this['try' + k] = T + 6; C.walk.quick(k); }
-    this.scan(); this.street(dt); for (const k in this.pairs) { const q = this.pairs[k]; this.owner(q, dt); this.dog(q, dt); this.clear(q.g, dt); this.scan(); } this.ballTick(dt);
+    this.scan(); this.street(dt); for (const k in this.pairs) { const q = this.pairs[k]; this.owner(q, dt); if (q.m === 'agi') this.ag.dog(q, dt); else { this.dog(q, dt); this.clear(q.g, dt); } this.scan(); } this.ag.tick(dt); this.ballTick(dt);
     S.door.rotation.z = C.doors.front.node.rotation.z; S.sky.position.set(x, y, me.z); S.snow.eye.value.set(x, y, me.z); S.snow.t.value = T; this.wind.vol(.016);
     let i = 0; const blob = (u, v, r) => { const o = this.blobs[i++]; if (!o) return; o.visible = true; o.position.set(YX + u, YY + v, .75); o.scale.setScalar(r); }; blob(x, y, 7); for (const k in this.pairs) blob(...this.at(this.pairs[k].p), 9); for (const q of this.walkers) if (q.t <= 0) blob(...this.at(q.p), 9); for (; i < this.blobs.length; i++) this.blobs[i].visible = false;
   }
