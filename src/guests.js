@@ -58,6 +58,7 @@ export class Guests {
   cheer(a) { const { C } = this, T = C.T(), p = a.p; if (!a.until) { a.until = T + 6; C.say(a.n, pick(['Ура! 🎉', 'Джекпот!!! 🤑', 'Ми багаті! 💰', 'Ще раз! 🎰'])); } p.hold(null); p.yawTo = FACE; if (T < a.until) { p.setPose('party', ''); return; } p.setPose('rest', ''); const b = a.back; a.back = null; if (a.resident && !b) { a.mode = 'leave'; a.path = null; } else if (b && !this.taken(b.dest, b.slot)) { a.dest = b.dest; a.slot = b.slot; a.seat = PLACES[b.dest][b.slot]; a.mode = 'walk'; a.path = null; a.near = false; } else if (!this.invite(a.n, 'home', true)) this.bye(a.n); this.draw(); }
   tick(dt) {
     const { C } = this, T = C.T(); this.chairs(dt); for (const a of this.list) { const p = a.p, r = p.root.position; p.eyes = 'open'; p.mood = ''; if (a.mode === 'act') { a.act(dt); continue; }
+      if (a.arrive && a.street) continue;                             // on the way here along the street (yard.js)
       if (a.arrive) { if (T < a.arrive || C.floors.lift.full(a) || (p.root.visible = true, C.gap(p, r.x, r.y, p.yaw, 0, false)) < .5) { p.root.visible = false; continue; } a.arrive = 0; p.root.visible = true; }
       if (a.mode === 'walk' || a.mode === 'leave') { p.hold(null); if (!a.path) p.reach = [null, null]; if (p.gl) continue;
         /* off the seat first */
