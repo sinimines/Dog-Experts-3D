@@ -8,6 +8,7 @@ import { TAKEN } from './rug.js';
 import { SPOT, FACE } from './slot.js';
 import { STEP, YARD } from './doors.js';
 import DATA from './people-data.json';
+import { MP } from './multi/hook.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)];
 export const HOMIES = ['Ashlyn', 'Teresa', 'Ave', 'Lisa', 'Daimon'];
 export const EVERYONE = DATA.agents.filter(a => a.name !== 'Courier');
@@ -43,6 +44,7 @@ export class Guests {
   taken(dest, i) { const s = PLACES[dest][i], m = this.C.me.seat; if (!s) return true; if (this.clash(dest, i) || (m && Math.hypot(m.x - s.x, m.y - s.y) < 11)) return true; return this.list.some(a => a.dest === dest && a.slot === i && a.mode !== 'leave') || this.list.some(a => a.on === s) || (dest === 'hookah' && this.C.me.cush === i); }
   person(n) { const { P, scene } = this.C; if (P[n]) return P[n]; const p = this.cache[n] || (this.cache[n] = new Person(n)); moving(p.root); return p; }
   invite(n, dest = this.sel, quiet) {
+    if (MULTI && MP.gone(n)) { if (!quiet) this.C.toast('За цього персонажа зараз грає людина 🎮'); return false; }
     if (n === 'Teresa' && this.C.pillow.on) { if (!quiet) this.C.toast('Оля зараз наздоганяє подушку 😄'); return false; }
     const { C } = this, sl = PLACES.home.findIndex(s => s.id === 'slot'), i = n === 'Dean' && dest === 'home' && !this.taken('home', sl) ? sl : PLACES[dest].findIndex((_, k) => !this.taken(dest, k) && !(k === KEEP[dest]));   /* one place everywhere is kept for the player */ let a = this.A[n]; if (a && a.walk) { C.toast(a.p.root.visible ? a.p.nick + ' зараз із собакою 🐾' : a.p.nick + ' ще на прогулянці 🌨️'); return false; } if (a && a.mode === 'act') { C.say(n, 'Спершу знайду світло! 🔦'); return false; } if (a && a.dest === dest && a.mode !== 'leave') return false;
     if (i < 0) { C.toast(dest === 'poker' || dest === 'eat' || dest === 'tea' ? 'За столом уже немає місця' : dest === 'work' ? 'У коворкінгу вже повно' : dest === 'gym' ? 'У спортзалі вже повно' : dest === 'hookah' ? 'Усі подушки зайняті' : 'Уже повна хата! 😄'); return false; }
@@ -52,7 +54,7 @@ export class Guests {
     a.dest = dest; a.slot = i; a.seat = PLACES[dest][i]; a.mode = 'walk'; a.path = null; a.near = false; if (!quiet && (resident || !a.arrive)) C.say(n, dest === 'poker' ? 'Покер? Я в грі! ♠️' : dest === 'hookah' ? 'На кальян? Іду! 💨' : dest === 'eat' ? 'Обід? Біжу! 🍲' : dest === 'tea' ? 'Чай? Залюбки! 🫖' : dest === 'work' ? 'Попрацюємо разом? Іду! 💻' : dest === 'gym' ? 'У спортзал? Погнали! 💪' : dest === 'cook' ? 'Зараз щось приготую! 👩‍🍳' : 'Уже йду! 👋'); this.draw(); return true;
   }
   bye(n) { const a = this.A[n]; if (!a) return; if (a.walk) return; if (a.mode === 'act') { this.C.say(n, 'Спершу світло, потім додому! 🔦'); return; } this.C.say(n, a.resident ? 'Добре, піду до своїх справ 🙂' : pick(['Дякую, було круто! 👋', 'Бувайте! З Новим роком! 🎄'])); a.mode = 'leave'; a.path = null; this.draw(); }
-  free(n) { return !!this.A[n]; }
+  free(n) { if (MULTI && MP.gone(n)) return true; return !!this.A[n]; }
   /* a jackpot: a few people drop everything and run to the machine */
   fans(k, who) { const L = [...this.list.filter(a => a.mode === 'there' && a.dest === 'home' && a.n !== who).map(a => a.n), ...HOMIES.filter(n => !this.A[n] && !this.C.P[n].onSkates && !this.C.P[n].gl)].sort(() => Math.random() - .5).slice(0, k); for (const n of L) { const a = this.A[n], back = a ? { dest: a.dest, slot: a.slot } : null; if (this.invite(n, 'fan', true)) Object.assign(this.A[n], { back, until: 0 }); } }
   cheer(a) { const { C } = this, T = C.T(), p = a.p; if (!a.until) { a.until = T + 6; C.say(a.n, pick(['Ура! 🎉', 'Джекпот!!! 🤑', 'Ми багаті! 💰', 'Ще раз! 🎰'])); } p.hold(null); p.yawTo = FACE; if (T < a.until) { p.setPose('party', ''); return; } p.setPose('rest', ''); const b = a.back; a.back = null; if (a.resident && !b) { a.mode = 'leave'; a.path = null; } else if (b && !this.taken(b.dest, b.slot)) { a.dest = b.dest; a.slot = b.slot; a.seat = PLACES[b.dest][b.slot]; a.mode = 'walk'; a.path = null; a.near = false; } else if (!this.invite(a.n, 'home', true)) this.bye(a.n); this.draw(); }

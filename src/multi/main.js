@@ -1,0 +1,67 @@
+/* The game together: razom.html loads this instead of game.js. It fills the hooks (hook.js) and then the ordinary game starts by itself. */
+import { MP } from './hook.js';
+import { Net, RATE, newCode, codeFromHash } from './net.js';
+import { UI, PHRASES } from './ui.js';
+import { Players, PLACE, nickOf, colorOf, tint, newPerson } from './players.js';
+import { Race } from './race.js';
+import { floorOf, inWard, KIT } from '../nav.js';
+import { EVERYONE } from '../guests.js';
+import '../game.js';
+const code = codeFromHash() || newCode(); try { history.replaceState(null, '', '#' + code); } catch { location.hash = code; }
+const net = new Net(code), people = {}, players = new Players(people);
+let G = null, me = null, room = { taken: [], n: 0, full: false }, lastS = '', lastT = 0, lostT = 0;
+const ui = new UI({
+  people: EVERYONE.map(a => ({ name: a.name, nick: a.nick || a.name, color: colorOf({ name: a.name }) })),
+  /* the door opens at once (the mouse can be caught only right after a click); if the server says no, one is put back on the porch */
+  onPick: who => { me = { who, nick: nickOf(who), color: colorOf(who), pts: 0 }; race.me = me; players.count(who); net.hello(who); go(); },
+  onSolo: () => { me = null; players.count(null); go(); },
+  onSay: phrase, portrait });
+const race = new Race(net, ui, players);
+race.gap = () => performance.now() - lostT;
+function go() { ui.entered(); G.enter(); }
+function lobby() { if (!me) ui.lobby({ ...room, state: net.state === 'in' ? 'room' : net.state === 'lost' ? 'connecting' : net.state, link: location.href }); }
+function out(why) { if (!me) return; if (G.C.playing() || G.mode() === 'enter') G.C.leave(); else back(); G.C.toast(why); }
+function back() { if (me && net.state !== 'off') net.send({ t: 'bye' }); me = null; race.stop(); race.on = race.mat = 0; players.clear(); players.count(null); lastS = ''; ui.left(); lobby(); }
+
+/* ---------- the network ---------- */
+net.on('state', s => { if (s === 'lost') lostT = performance.now(); lobby(); })
+  .on('room', m => { room = { taken: m.taken, n: m.n, full: m.full }; lobby(); })
+  .on('no', m => { if (m.why === 'full') room = { ...room, full: true }; if (me) out({ full: 'Кімната вже повна', taken: 'Цим персонажем уже хтось грає, обери іншого', old: 'Гра оновилася: перезавантаж сторінку', else: 'Гру відкрито в іншій вкладці' }[m.why] || 'Сервер не пустив у гру'); if (m.why === 'full') setTimeout(() => ui.lobby({ ...room, full: true, state: 'room' }), 600); })
+  .on('welcome', m => { players.clear(); for (const p of m.players) if (p.pid === m.you) { if (me) me.pts = p.pts; } else players.add(p); lastS = ''; race.setLevel(m.level); race.set(m.race); race.resume(); if (me) me.color = tint(m.you); })
+  .on('join', m => { players.add(m.player); G && G.C.toast(`${players.all.get(m.player.pid).nick}: уже тут 👋`); })
+  .on('left', m => { const q = players.all.get(m.pid); if (q) { players.drop(m.pid); G && G.C.toast(`${q.nick}: вихід із гри`); } })
+  .on('p', m => players.move(m)).on('away', m => { const q = players.all.get(m.pid); if (q) q.away = m.on; })
+  .on('say', m => { if (m.pid === net.you) G.C.toast('Ти: ' + PHRASES[m.n]); else players.say(m.pid, PHRASES[m.n]); })
+  .on('level', m => race.setLevel(m.n, m.pid === net.you ? 'Обрано' : players.all.get(m.pid)?.nick)).on('race', m => race.set(m.race)).on('step', m => race.step(m.pid, m.i))
+  .on('pts', m => { for (const k in m.pts) { if (+k === net.you) { if (me) me.pts = m.pts[k]; } else { const q = players.all.get(+k); if (q) q.pts = m.pts[k]; } } });
+function phrase(n) { if (net.state === 'in') net.send({ t: 'say', n }); }
+
+/* ---------- a photo of anybody, made by the same camera as in the list of guests ---------- */
+async function portrait(who) {
+  if (!G) return null; const g = G.C.guests; if (who.name) return g.shoot(who.name, G.C.R).toDataURL();
+  const c = document.createElement('canvas'), k = '~'; c.width = c.height = 112; const p = newPerson(who); g.cards[k] = { c }; g.cache[k] = p; try { return g.shoot(k, G.C.R).toDataURL(); } finally { delete g.cards[k]; delete g.cache[k]; p.root.traverse(o => o.geometry && o.geometry.dispose()); }
+}
+
+/* ---------- where I am ---------- */
+function area() { const { C } = G, { me: m } = C, f = floorOf(m.x, m.y), w = C.place(); if (G.cellar()) return 11; return f === 3 ? 10 : f === 2 ? 9 : f === 1 ? 7 : f === -1 ? 8 : w === 'w' ? 6 : w === 'b' ? 4 : w === 's' ? 5 : m.y < -286 ? 0 : m.x < KIT.dx ? 3 : m.x > 133 ? 2 : 1; }
+function send() {
+  const t = performance.now(); if (t - lastT < RATE) return; const { C } = G, m = C.me, f = floorOf(m.x, m.y), air = f === 2 ? C.floors.roof.air : f === 3 ? C.floors.yard.air : C.jump.air, seat = !!m.seat, stand = !seat && !air && !m.ride;
+  const z = f === 2 && stand ? C.floors.roof.z : m.z - G.eye + (seat ? 20.6 : 0), v = Math.hypot(m.vx, m.vy), R = (q, k = 10) => Math.round(q * k) / k;
+  const s = [R(m.x), R(m.y), R(stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, R(v, 1), area()], k = s.join();
+  if (k === lastS && t - lastT < 5000) return; if (net.send({ t: 'p', s })) { lastS = k; lastT = t; }
+}
+
+/* ---------- hooks ---------- */
+MP.people = people; MP.gone = n => players.gone(n); MP.hid = n => players.hidden.has(n); MP.left = back;
+MP.key = c => { const n = /^(?:Digit|Numpad)([1-6])$/.exec(c); if (!n || !me || net.state !== 'in') return false; phrase(n[1] - 1); return true; };
+MP.ready = g => { G = g; players.ready(G); G.roofTop = (x, y, z) => { const b = G.C.floors.roof.S && G.C.floors.roof.under(x - 2000, y - 2000, z + 3, 0); return b ? b.z : null; }; race.ready(G.C); ui.ready(); };
+MP.tick = dt => {
+  if (net.state === 'lost' && performance.now() - lostT > 15e3 && players.all.size) players.clear();
+  players.tick(dt, net.now()); if (!me) { return; } if (G.C.playing()) { if (net.state === 'in') send(); race.tick(); }
+  const L = [...players.all.values()].map(q => ({ pid: q.pid, nick: q.nick, color: q.color, place: q.s ? PLACE[q.s[6]] : '', away: q.away, pts: q.pts })); ui.list(net.state === 'off' ? [] : [{ pid: net.you, nick: me.nick, color: me.color, me: true, pts: me.pts }, ...L]);
+  ui.net(net.state === 'lost' ? 'Зв’язок зник, повертаємось…' : net.state === 'off' ? 'Гра разом зараз недоступна' : null);
+};
+/* the tab is put away, or the disco game covers everything: the house stands still for me */
+let away = 0; setInterval(() => { const a = document.hidden || G && G.cellar() ? 1 : 0; if (a !== away && net.state === 'in') { if (G && G.cellar()) { lastT = 0; lastS = ''; send(); } away = a; net.send({ t: 'away', on: a }); } }, 500);
+addEventListener('pagehide', e => { if (!e.persisted) net.close(); });
+window.MPX = { net, players, race, ui };
