@@ -8,7 +8,7 @@ import { Person, shepherd } from './people.js';
 import { loop } from './audio.js';
 import { MP } from './multi/hook.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = u => u * u * (3 - 2 * u);
-const EYE = 37, STEP = 3.2, LEDGE = 6, HEAD = 36, FOOT = 3, BODY = 4, LATE = .1, EARLY = .14, PRESS = .13;                 // as in jump.js
+const EYE = 27, STEP = 3.2, LEDGE = 6, HEAD = 36, FOOT = 3, BODY = 4, LATE = .1, EARLY = .14, PRESS = .13;                 // as in jump.js
 const GRACE = .18, TURN = 16, KEY = MULTI ? 'dx-roof-razom' : 'dx-roof', SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];                          // GRACE: a lamp still holds for a moment after it goes out; TURN: seconds the clock needs for a whole turn
 /* the three levels, one route: wide = the pieces, lamp = seconds a lamp of the garland shines, bone = how fast the bones turn, ticket = seconds a ticket holds, lamps = which lanterns burn (none named = all seven),
    best = where the record is kept: 0 and 1 are the numbers the game has always used (ordinary and easy), so old records stay */
