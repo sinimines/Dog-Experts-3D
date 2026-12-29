@@ -104,34 +104,41 @@ export class Chop {
   }
   get cur() { return this.veg[this.i]; }
   get pot() { const P = this.K.meal && this.K.meal.pot; return P && P.parent === this.K.g && Math.abs(P.position.x - STOVE.x) < 1.5 && Math.abs(P.position.y - STOVE.y) < 1.5 ? P : null; }
+  /* one cuts standing in front of the worktop: not from a seat and not over the bench (its edge is at y -86.8) */
+  get here() { const { me } = this.C; return !me.seat && me.y > -86 && me.y < -58; }
   e() {
     const w = this.cur, wait = t => [t, () => { }];
     if (this.s === 'cut') return wait('ріжемо…'); if (this.s === 'pour') return wait('зсипаємо…'); if (this.s === 'come' || this.s === 'go' || this.s === 'after') return wait('несемо овоч…');
+    if (!this.here) return ['підійди до дошки', () => this.C.toast(this.C.me.seat ? 'Спершу встань і підійди до дошки 🔪' : 'Підійди ближче до дошки 🔪')];
     if (this.s === 'empty') return ['взяти: ' + w.v.name, () => { if (this.busy()) this.come(this.i); }];
     if (this.s === 'done') return [this.pot ? 'зсипати в каструлю' : 'зсипати в миску', () => this.pour()];
     return ['нарізати: ' + w.v.name, () => this.cut()];
   }
-  f() { return this.n === 0 && (this.s === 'whole' || this.s === 'hold' || this.s === 'rest' || this.s === 'empty') ? ['інший овоч: ' + VEG[(this.i + 1) % VEG.length].name, () => this.swap()] : null; }
+  f() { return this.here && this.n === 0 && (this.s === 'whole' || this.s === 'hold' || this.s === 'rest' || this.s === 'empty') ? ['інший овоч: ' + VEG[(this.i + 1) % VEG.length].name, () => this.swap()] : null; }
   /* both hands are needed: nothing else may be in them */
   busy() { const H = this.C.hand; if (H.it !== this.it) { if (!H.free()) return false; H.set(this.it); } return true; }
   keep() { this.from.p.copy(this.knife.position); this.from.q.copy(this.knife.quaternion); this.lfrom.copy(this.lpos); }
   flat(o) { o.position.copy(REST); o.quaternion.setFromEuler(new THREE.Euler(0, PI / 2, 0)); }
   cutX(k) { const w = this.cur; return w.G.position.x + w.v.L - (k + 1) * w.v.d; }
-  cut() { if (!(this.s === 'whole' || this.s === 'hold' || this.s === 'rest') || this.n >= CUTS || !this.busy()) return; this.near(); this.keep(); this.s = 'cut'; this.t = 0; this.k = 0; this.two = Math.min(2, CUTS - this.n); this.lead = this.h > .9 ? 0 : .3; if (this.h <= 0) this.C.sfx.tap(); }
+  cut() { if (!(this.s === 'whole' || this.s === 'hold' || this.s === 'rest') || this.n >= CUTS || !this.busy() || !this.near()) return; this.keep(); this.s = 'cut'; this.t = 0; this.k = 0; this.two = Math.min(2, CUTS - this.n); this.lead = this.h > .9 ? 0 : .3; if (this.h <= 0) this.C.sfx.tap(); }
   pour() {
-    if (this.s !== 'done' || !this.busy()) return; this.near(); this.keep(); this.s = 'pour'; this.t = 0; this.into = this.pot; this.lid = this.into && this.K.meal.cap.visible ? this.K.meal.cap : null; this.went = 0; this.binned = 0;
+    if (this.s !== 'done' || !this.busy() || !this.near()) return; this.keep(); this.s = 'pour'; this.t = 0; this.into = this.pot; this.lid = this.into && this.K.meal.cap.visible ? this.K.meal.cap : null; this.went = 0; this.binned = 0;
     const b = this.K.cupboards.bin; this.bin = b && !b.full ? b : null;
   }
   swap() {
-    if (!this.f()) return; if (this.s === 'empty') { this.i = (this.i + 1) % VEG.length; return; } if (!this.busy()) return;
-    this.near(); this.keep(); this.door(); this.s = 'go'; this.t = 0;
+    if (!this.f()) return; if (this.s === 'empty') { this.i = (this.i + 1) % VEG.length; return; } if (!this.busy() || !this.near()) return;
+    this.keep(); this.door(); this.s = 'go'; this.t = 0;
   }
   /* a step to the board, so that the arms are long enough */
-  near() { const { me } = this.C, x = cl(me.x, -233, -222), y = cl(me.y, -77, -74); this.walk = Math.hypot(x - me.x, y - me.y) > .5 ? { t: 0, x0: me.x, y0: me.y, x, y } : null; }
+  near() {
+    const { me, P } = this.C, x = cl(me.x, -233, -222), y = cl(me.y, -77, me.x < -241 ? -77 : -74) /* round the open door of the crate */, d = Math.hypot(x - me.x, y - me.y); this.walk = null; if (d < .5) return true;
+    for (const n in P) { const r = P[n].root; if (!r.visible || Math.hypot(r.position.x - x, r.position.y - y) > 40) continue; const u = cl(((r.position.x - me.x) * (x - me.x) + (r.position.y - me.y) * (y - me.y)) / (d * d)); if (Math.hypot(me.x + (x - me.x) * u - r.position.x, me.y + (y - me.y) * u - r.position.y) < 11) { if (Math.hypot(me.x - BX, me.y - BY) < FAR - 1) return true; this.C.hand.clear(this.it); this.C.toast('Тут хтось стоїть, зачекай трішки 🙂'); return false; } }   // somebody is in the way
+    for (const b of this.K.cupboards.list) if (b !== this.K.cupboards.vegBox && b.want) b.set(0, true); this.walk = { t: 0, d: Math.max(.32, d / 40), x0: me.x, y0: me.y, x, y }; return true;
+  }
   door() { const c = this.K.cupboards, p = c.veg ? c.veg() : null; (this.pan || (this.pan = V(0, 0, 0))).copy(p || PANTRY); const { me } = this.C; if (p && Math.hypot(p.x - me.x, p.y - me.y) < 4) this.pan.set(cl(me.x, -233, -222) - 3, -66.5, 7); /* the crate cannot open now */ }
   /* between the cupboard under the board and the board: up in front of the worktop, then over its edge */
   path(u, o) { const w = this.cur, P = this.pan, k = sm(u), j = 1 - k, x = BX + w.v.end - w.v.L; this.p1.set(P.x, P.y - 1.5, P.z + 10); this.p2.set(x, BY - 8.6, BT + 5); o.position.set(x, BY, BT).multiplyScalar(k * k * k); o.position.addScaledVector(P, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(this.p2, 3 * j * k * k); }
-  come(i) { this.i = i; this.n = 0; const w = this.cur; home(w); w.G.visible = false; this.near(); this.door(); this.keep(); this.path(0, w.G); w.G.scale.setScalar(1); this.s = 'come'; this.t = 0; }
+  come(i) { if (!this.near()) return; this.i = i; this.n = 0; const w = this.cur; home(w); w.G.visible = false; this.door(); this.keep(); this.path(0, w.G); w.G.scale.setScalar(1); this.s = 'come'; this.t = 0; }
   drop() {
     if (this.C.hand.it === this.it) this.C.hand.clear(this.it); this.walk = null; const go = this.s === 'go'; if (go || this.s === 'come') { const w = this.cur; if (go) this.i = (this.i + 1) % VEG.length; w.G.visible = false; w.G.scale.setScalar(1); this.s = 'empty'; this.t = 1; return; }
     if (this.s === 'cut' || this.s === 'hold' || this.s === 'pour') { const left = this.s === 'pour' && !this.went; if (this.s === 'pour' && !left && !this.binned) { this.bin && this.bin.open(); this.waste(); } this.keep(); this.s = this.s === 'pour' && !left ? 'after' : 'rest'; this.t = 0; } }
@@ -218,7 +225,7 @@ export class Chop {
     for (let i = this.fly.length - 1; i >= 0; i--) { const f = this.fly[i]; f.t += dt; if (f.t <= 0) continue; const t = Math.min(f.t, f.T); f.o.position.copy(f.p0).addScaledVector(f.v, t); f.o.position.z -= .5 * GRAV * t * t; f.o.rotation.x += dt * f.spin; f.o.scale.setScalar(mix(f.s0, f.s1, t / f.T)); if (f.t >= f.T) { this.fly.splice(i, 1); f.end && f.end(); } }
     if ((this.s === 'whole' || this.s === 'empty') && !this.h && !this.hl) return;
     const { C, K } = this, t0 = this.t, t = this.t += dt, was = x => t0 < x && t >= x, w = this.cur;
-    { const m = this.walk; if (m) { m.t += dt; const u = sm(m.t / .32); C.me.x = mix(m.x0, m.x, u); C.me.y = mix(m.y0, m.y, u); if (u >= 1) this.walk = null; } }
+    { const m = this.walk; if (m) { m.t += dt; const u = sm(m.t / m.d); C.me.x = mix(m.x0, m.x, u); C.me.y = mix(m.y0, m.y, u); if (u >= 1) this.walk = null; } }
     if (C.hand.it === this.it && (!C.playing() || C.me.up || !this.walk && Math.hypot(C.me.x - BX, C.me.y - BY) > FAR)) return this.drop();
     this.falling(dt);
     if (this.s === 'cut') { if (t0 === 0) this.base = this.n; this.cutting(t); }
