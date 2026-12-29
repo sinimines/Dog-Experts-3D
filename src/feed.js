@@ -9,6 +9,8 @@ import { relight } from './zone.js';
 import { SCALE } from './people.js';
 import { ARNI, DOG, CAT } from './names.js';
 import { FULL } from './hand.js';
+import { circles } from './crowd.js';
+import { clear, pocket } from './nav.js';
 import { toSofa, toFloor, fromFloor, FLOOR, EAT, STAND } from './cat.js';
 import { MP } from './multi/hook.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)];
@@ -86,7 +88,7 @@ export class Feed {
     const walk = sp => { p.setPose(j.load ? 'sack' : 'rest', ''); C.guests.sorry(a, p, r, dt); const end = C.follow(p, sp, dt), left = Math.hypot(r.x - j.goal[0], r.y - j.goal[1]); if (left < j.best - 1) { j.best = left; j.still = 0; } else j.still += dt; return end || j.still > 9 && left < 5; };
     if (j.t > 60) return this.finish(j);                                                       // something went wrong: the sack goes back to its place
     if (j.ph === 'take') { stand(); face(pos.x, pos.y); const z = 13 * b.s, w = 5 * b.s; p.reach = j.t > .3 && j.t < 1.3 ? [V(pos.x + w, pos.y + 4.4 * b.s, z), V(pos.x - w, pos.y + 4.4 * b.s, z)] : [null, null]; if (j.t > 1.3) { this.give(j); if (C.wardrobe.inside() || C.wardrobe.open) C.sfx.kibble(); C.say(j.n, pick([`Корм ${b.gen}, є! 🐾`, 'Важкенький! Несу-несу 💪'])); this.to(j, 'bring', b.x, Y + j.arm + j.mouth * Math.sin(TILT)); } return; }
-    if (j.ph === 'bring') { if (walk(32)) this.to(j, 'pour'); return; }
+    if (j.ph === 'bring') { this.yield(p, ...j.goal, 0); if (walk(32)) this.to(j, 'pour'); return; }
     if (j.ph === 'pour') { stand(); face(b.x, Y); const off = Math.abs(Math.atan2(Math.sin(p.yaw - p.yawTo), Math.cos(p.yaw - p.yawTo))); if (!j.did) { if (off > .06 && j.t < 2) return; j.did = 1; j.t = 0; j.from = b.lvl; } const u = j.t - .7; j.load.rotation.x = TILT * sm(j.t / .7) * (1 - sm((u - POUR) / .6)) + (u > 0 && u < POUR ? Math.sin(T * 23) * .035 : 0);
       if (u > 0 && u < POUR) { p.root.updateMatrixWorld(true); const q = j.load.children[0], m = q.localToWorld(V(0, -.6, 18.6 * b.s)); this.run(b, dt, j.from, u / POUR, m, 1); }
       if (u > POUR + .7) { j.load.rotation.x = 0; if (this.heard()) C.sfx.chime(); C.say(j.n, b.call); this.done(b); this.to(j, 'back', ...C.wardrobe.near(pos.x, pos.y + 13, null, 0)); } return; }
@@ -104,15 +106,24 @@ export class Feed {
   fall(dt) { const L = this.kib, o = this.air; if (!L.length && !o.count) return; for (let i = L.length - 1; i >= 0; i--) { const k = L[i]; k.v.z -= 150 * dt; k.p.addScaledVector(k.v, dt); k.r += dt * 9; if (k.p.z < k.b.food.position.z + .3) L.splice(i, 1); } o.count = L.length; L.forEach((k, i) => { this.dum.position.copy(k.p); this.dum.rotation.set(k.r, k.r * .7, k.r * .3); this.dum.updateMatrix(); o.setMatrixAt(i, this.dum.matrix); o.setColorAt(i, this.tone.set(k.b.f)); }); o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
 
   /* ---------- those who eat ---------- */
-  /* nobody else is over the bowl */
-  clear(b) { const { me } = this.C; return !(this.job && this.job.b === b && ['bring', 'pour'].includes(this.job.ph)) && !(this.mine && this.mine.pour) && (me.seat || Math.hypot(me.x - b.stand[0], me.y - b.stand[1]) > 15); }
+  /* nobody is pouring into the bowl */
+  clear(b) { return !(this.job && this.job.b === b && ['bring', 'pour'].includes(this.job.ph)) && !(this.mine && this.mine.pour); }
+  /* p is almost at x, y, where it will stand looking along a, and the player stands right there: she steps back and lets it by. Never while she walks, jumps or pours */
+  yield(p, x, y, a) {
+    const { me } = this.C, r = p.root.position; if (me.seat || me.ride || me.hop || me.up || me.z > 34 || this.mine && this.mine.pour || Math.hypot(me.vx, me.vy) > 8 || Math.hypot(r.x - x, r.y - y) > 75 || !this.C.playing()) return;
+    const L = circles(p.key, p, x, y, a), far = (u, v) => Math.min(...L.map(([m, n, q]) => Math.hypot(u - m, v - n) - q - 4.5)); if (far(me.x, me.y) > 5) return;
+    /* a straight way back into the room, only then to a side; not through anybody */
+    const x0 = me.x, y0 = me.y, by = (o, u, v) => { const k = cl(((o.x - x0) * (u - x0) + (o.y - y0) * (v - y0)) / ((u - x0) ** 2 + (v - y0) ** 2 || 1)); return Math.hypot(o.x - x0 - (u - x0) * k, o.y - y0 - (v - y0) * k); };
+    const all = Object.values(this.C.P).filter(q => q.root.visible && q.root.parent && q.root.position.z < 9).map(q => q.root.position), find = back => pocket(x0, y0, (u, v, end) => !end || (!back || v - y0 > Math.abs(u - x0)) && far(u, v) > 8 && clear(x0, y0, u, v, 4) && all.every(o => Math.hypot(o.x - u, o.y - v) > 13 && by(o, u, v) > Math.min(10, Math.hypot(o.x - x0, o.y - y0) - .5)), 5), to = find(true) || find(false); if (!to || Math.hypot(to[0] - x0, to[1] - y0) > 45) return;
+    const d = Math.max(.4, Math.hypot(to[0] - x0, to[1] - y0) / 34); let t = 0; me.vx = me.vy = 0; me.ride = dt => { t = Math.min(1, t + dt / d); const k = sm(t); me.x = mix(x0, to[0], k); me.y = mix(y0, to[1], k); if (t === 1) me.ride = null; };
+  }
   hungry(b) { return b.lvl > .3 && this.C.T() > (b.fresh || 0) && this.C.playing(); }
   munch(b, p, dt) { const { C } = this; if (!b.said) { b.said = 1; if (this.heard()) C.say(b.k, b.yum); } this.level(b, b.lvl - dt / 13); if ((b.crunch = (b.crunch || 0) - dt) < 0) { b.crunch = .75 + Math.random() * .5; if (this.heard() && Math.hypot(C.me.x - b.x, C.me.y - Y) < 130) C.sfx.crunch(); if (Math.random() < .3) C.FX.add('❤️', p.headPos().add(V(0, 0, 9)), { size: 3, v: V(0, 0, 8) }); } if (b.lvl > .015) return false; this.level(b, 0); return true; }
   /* the dogs are led here by walk.js (d.ph === 'eat') */
   start(b) { const { C } = this, d = C.walk.dogs[b.k], p = d.p, o = C.P.Teresa, T = C.T(); if (d.ph && d.ph !== 'nap' || C.walk.W[d.n] || !p.root.visible || C.floors.yard.pairs[b.k]) return; if (b.k === 'gsd' ? C.boneBusy() || p.trick > T : C.pillow.on || !C.guests.free('Teresa') && o.s === 'caught') return;
     d.ph = 'eat'; d.bed = null; d.t = 0; b.said = 0; p.home = false; p.way = p.trail = p.aside = null; if (b.k === 'pup' && !C.guests.free('Teresa') && (o.s === 'chase' || o.s === 'back')) { o.s = 'home'; o.t = 0; o.way = o.trail = null; o.there = false; } C.sfx.bark(b.k === 'gsd' ? 1 : 1.25); }
   dog(d, dt) { const { C } = this, b = this.bowl.find(q => q.k === d.k), p = d.p, r = p.root.position; const end = () => { p.eat = 0; d.ph = 'go'; d.next = C.T() + 60; p.happy = C.T() + 3; }; p.set('run'); d.t += dt;
-    if (!p.eat) { if (d.t > 40 || b.lvl < .05) return end(); if (!C.trek(p, ...b.stand, 62, dt)) return; }
+    if (!p.eat) { if (d.t > 40 || b.lvl < .05) return end(); this.yield(p, ...b.stand, -PI / 2); if (!C.trek(p, ...b.stand, 62, dt)) return; }
     p.speed = 0; p.yawTo = -PI / 2; if (!this.clear(b) && !p.eat) return; if (Math.abs(Math.atan2(Math.sin(p.yaw + PI / 2), Math.cos(p.yaw + PI / 2))) > .15) return; p.happy = 0; p.eat = b.eat; r.x += (b.stand[0] - r.x) * Math.min(1, dt * 4); r.y += (b.stand[1] - r.y) * Math.min(1, dt * 4); if (this.munch(b, p, dt)) end(); }
   /* the cat: window, sofa, floor, bowl, and the same way back */
   pet(dt) {
@@ -121,7 +132,7 @@ export class Feed {
     if (!K.ph) { if (!this.hungry(b) || c.jump || busy || (MULTI && MP.cat()) || c.on === 'sofa' && c.want || taken(-34, -48, 15) || taken(FLOOR.x, FLOOR.y, 15) || !open()) return; g.eyes = 1; g.calm = 0; b.said = 0; K.ph = 'down'; K.t = 0; const to = V(FLOOR.x, FLOOR.y, C.floorZ(FLOOR.x, FLOOR.y)); if (this.heard()) C.sfx.meow(); go([...(c.on === 'sill' ? toSofa(c, thump) : []), ...toFloor(c, to, thump), { d: .01, on() { c.on = 'floor'; g.floor = undefined; } }]); return; }
     if (c.jump) return; K.t += dt; const next = ph => { K.ph = ph; K.t = 0; c.way = c.trail = c.aside = null; };
     if (K.ph === 'down') return next('go');
-    if (K.ph === 'go') { g.goal = STAND; g.rate = 9; if (b.lvl < .05 || K.t > 45) return next('home'); if (this.clear(b) ? C.trek(c, ...b.stand, 30, dt) : (c.speed = 0, false)) { c.speed = 0; next('eat'); } return; }
+    if (K.ph === 'go') { g.goal = STAND; g.rate = 9; if (b.lvl < .05 || K.t > 45) return next('home'); this.yield(c, ...b.stand, -PI / 2); if (this.clear(b) ? C.trek(c, ...b.stand, 30, dt) : (c.speed = 0, false)) { c.speed = 0; next('eat'); } return; }
     if (K.ph === 'eat') { c.speed = 0; c.yawTo = -PI / 2; if (K.t < .5) return; g.goal = EAT; g.rate = 7; g.nibble = 1; if (this.munch(b, c, dt)) { g.goal = STAND; g.nibble = 0; if (this.heard()) C.sfx.purr(); C.say('cat', 'Мур-р-р. Дякую 🧡'); next('home'); } return; }
     if (K.ph === 'home') { g.goal = STAND; g.nibble = 0; if (K.t < .7) return; if (C.trek(c, FLOOR.x, FLOOR.y, 30, dt)) { c.speed = 0; next('up'); } return; }
     if (K.ph === 'up') { c.speed = 0; if (busy || taken(-34, -48, 15) || taken(FLOOR.x, FLOOR.y - 1, 9)) return; go([...fromFloor(c, thump), { d: .01, on() { c.on = 'sofa'; } }]); K.ph = 'jump'; return; }
