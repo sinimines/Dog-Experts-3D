@@ -25,7 +25,7 @@ export async function update(env) {
     if (have.has(key)) await drop(r); else await env.FILES.put(key, r.body, { metadata: { v } });
   }
   for (const [name, old] of have) if (MUSIC.test(name)) {
-    let f; try { f = await raw(sha, name); } catch (e) { if (/404/.test(e.message)) continue; throw e; }
+    let f; try { f = await raw(sha, name); } catch (e) { if (!/404/.test(e.message)) throw e; await env.FILES.delete(name); continue; }
     if (f.v === old) await drop(f.r); else await env.FILES.put(name, f.r.body, { metadata: { v: f.v } });
   }
   /* the pages go last: everything they name is already there */

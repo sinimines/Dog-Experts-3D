@@ -7,7 +7,6 @@
 | `room.js` | усі правила кімнати |
 | `node.js` | запуск на звичайному комп'ютері |
 | `worker.js`, `wrangler.toml` | запуск на Cloudflare |
-| `site.js`, `site.toml`, `site-up.mjs` | сама гра за посиланням |
 | `test.mjs` | перевірка кімнати |
 | `site.js`, `site.toml` | сайт гри на Cloudflare |
 | `site-test.mjs` | перевірка сайту |
