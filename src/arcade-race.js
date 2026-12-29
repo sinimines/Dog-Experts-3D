@@ -60,7 +60,7 @@ export function drive(c, k, dt, on) {
   if (!c.done && c.s >= LAPS * LEN) { c.done = c.t - (c.s - LAPS * LEN) / Math.max(1, ds); on('finish'); }
 }
 /* two cars side by side push each other apart, softly */
-export function bump(c, o) { const e = o.s - c.s, b = o.w - c.w, r = cl(e, -LEN / 2, LEN / 2) === e ? e : 1e9; if (Math.abs(r) > 76 || Math.abs(b) > 40 || Math.abs(c.z - o.z) > 18) return false; const side = b || .01, deep = 40 - Math.abs(b); if (Math.abs(r) > 60) { if (r > 0) c.v = Math.min(c.v, Math.max(40, o.v * .96)); } else c.w = cl(c.w - Math.sign(side) * deep * .22, -EDGE, EDGE); return true; }
+export function bump(c, o) { const b = o.w - c.w; let r = ((o.s - c.s) % LEN + LEN) % LEN; if (r > LEN / 2) r -= LEN;   /* a car that is a whole lap behind stands in the way as well */ if (Math.abs(r) > 98 || Math.abs(b) > 55 || Math.abs(c.z - o.z) > 18) return false; const side = b || .01, deep = 55 - Math.abs(b); if (Math.abs(r) > 84) { if (r > 0) c.v = Math.min(c.v, Math.max(40, o.v * .96)); } else c.w = cl(c.w - Math.sign(side) * deep * .12, -EDGE, EDGE); return true; }
 /* a driver for the checks: looks ahead and steers there; skill 0 … 1 */
 export function robot(c, skill = 1) {
   let want = 0; const q = ((c.s % LEN) + LEN) % LEN, L = Math.floor(c.s / LEN); if (skill > .4) for (let i = 0; i < BONES.length; i++) { const e = BONES[i][0] - q; if (e > 0 && e < 260 && !c.got.has(L * 100 + i)) { want = BONES[i][1]; break; } }

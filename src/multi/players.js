@@ -10,7 +10,7 @@ import { HOMIES, EVERYONE } from '../guests.js';
 import DATA from '../people-data.json';
 import { randomWho } from './names.js';
 const PI = Math.PI, LATE = 160, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, u) => a + (b - a) * u;
-export const PLACE = ['на ґанку', 'кімната', 'покерна', 'кухня', 'ванна', 'сходи', 'гардеробна', 'бібліотека', 'спортзал', 'дах', 'надворі', 'дискотека'];
+export const PLACE = ['на ґанку', 'кімната', 'покерна', 'кухня', 'ванна', 'сходи', 'гардеробна', 'бібліотека', 'спортзал', 'дах', 'надворі', 'дискотека', 'на перегонах'];
 export const lookOf = who => who.name ? EVERYONE.find(a => a.name === who.name) : randomWho(who.rnd).over;
 export const nickOf = who => who.name ? lookOf(who).nick || who.name : randomWho(who.rnd).nick;
 export const colorOf = who => DATA.teams[lookOf(who).team] || '#6fdc8c';
@@ -18,7 +18,7 @@ export const colorOf = who => DATA.teams[lookOf(who).team] || '#6fdc8c';
 export const tint = pid => ['#ff6b5e', '#4ea3f2', '#6fdc8c', '#ffd166', '#c792ff', '#7bdff2', '#ff9f43', '#ff8cc4'][(pid - 1) % 8];
 export const newPerson = who => who.name ? new Person(who.name) : new Person('Courier', randomWho(who.rnd).over);
 
-const label = nick => {
+export const label = nick => {
   const t = canvasTex(512, 96, (x, w, h) => { x.font = '700 50px Rubik,sans-serif'; const l = Math.min(w - 8, x.measureText(nick).width + 52); x.fillStyle = '#1a0f30d0'; x.beginPath(); x.roundRect((w - l) / 2, 8, l, 78, 39); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(nick, w / 2, h / 2 + 1, w - 40); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(26, 4.9, 1); s.center.set(.5, 0); return s;
 };
