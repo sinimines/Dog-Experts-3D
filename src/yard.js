@@ -15,7 +15,7 @@ import { Agility } from './agility.js';
 import { Street } from './street.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), $fade = on => document.getElementById('fade').classList.toggle('on', on);
 export const YX = 5000, YY = 2000;
-const DY = 285, EYE = 37, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
+const DY = 285, EYE = 27, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
 /* where one can be: the street, the snow in front of the house, the gate, the playground */
 const ZONES = [[-608, 608, -262, -196], [-300, 300, -288, -9], [160, 398, -206, -44] /* the rink */, [-GATE, GATE, -330, -262], [F.x0, F.x1, F.y0, F.y1]];
 /* where the owners like to stand on the playground */
@@ -173,7 +173,7 @@ export class Yard {
   /* from the hand to the collar */
   leash(q) {
     const { C } = this, L = WHO[q.k].L, { g, p } = q, mine = q.m === 'me', [x, y] = this.at(g), h = V(0, 0, 0); if (!(mine || q.m === 'heel' || q.m === 'sit' && q.back === 'me') || !g.root.visible || !p.root.visible) { L.mesh.visible = false; return; }
-    if (mine || q.back === 'me' && q.m === 'sit') { const { me } = C, a = me.yaw; h.set(me.x - YX - Math.cos(a) * 7 - Math.sin(a) * 15, me.y - YY - Math.sin(a) * 7 + Math.cos(a) * 15, me.z - 12); } else { p.root.updateMatrixWorld(true); p.hands[1].getWorldPosition(h); h.x -= YX; h.y -= YY; }
+    if (mine || q.back === 'me' && q.m === 'sit') { const { me } = C, a = me.yaw; h.set(me.x - YX - Math.cos(a) * 7 - Math.sin(a) * 15, me.y - YY - Math.sin(a) * 7 + Math.cos(a) * 15, me.z - 10); } else { p.root.updateMatrixWorld(true); p.hands[1].getWorldPosition(h); h.x -= YX; h.y -= YY; }
     if (Math.hypot(h.x - x, h.y - y) > 66) { L.mesh.visible = false; return; } g.root.updateMatrixWorld(true); const n = q.d.bandM ? (q.d['band_' + (g.shown || g.state)] || q.d.bandM).localToWorld(V(-q.d.R * 1.25, 0, .4)) : g.headPos(); n.x -= YX; n.y -= YY; const l = Math.hypot(h.x - n.x, h.y - n.y), sag = Math.max(.8, (TOW * 1.3 - l) * .35), pt = u => [mix(h.x, n.x, u), mix(h.y, n.y, u), Math.max(1, mix(h.z, n.z, u) - Math.sin(u * PI) * sag)], c = 1.3; L.set(0, [0, .25, .5, .75, 1].map(pt), [.36, .36, .36, .36, .36]); L.set(1, [0, 1, 2, 3, 4].map(i => { const a = i / 4 * 2 * PI; return [h.x + Math.sin(a) * c * .3, h.y + Math.cos(a) * c, h.z + Math.sin(a) * c]; }), [.34, .34, .34, .34, .34]); L.done(); L.mesh.visible = true;
   }
   /* ---------- visitors: along the street, from behind the last lamp to the door and back ---------- */

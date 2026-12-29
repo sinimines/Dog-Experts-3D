@@ -6,7 +6,7 @@ import { Room, ORIGIN, LOCAL, PATH } from './room.js';
 
 const DEV = process.env.DEV === '1', PORT = +(process.env.PORT ?? 8787), BIG = 4096, ROOMS = 200, TTL = 12 * 3600e3;
 const rooms = new Map(), store = new Map(); let nextCid = 0;
-const allowed = o => o === ORIGIN || (DEV && (o === undefined || o === 'null' || LOCAL.test(o)));
+const allowed = o => ORIGIN.includes(o) || (DEV && (o === undefined || o === 'null' || LOCAL.test(o)));
 
 function frame(op, body = Buffer.alloc(0)) {
   const n = body.length, head = n < 126 ? Buffer.from([128 | op, n]) : n < 65536 ? Buffer.from([128 | op, 126, n >> 8, n & 255]) : Buffer.from([128 | op, 127, 0, 0, 0, 0, n >>> 24, n >> 16 & 255, n >> 8 & 255, n & 255]);

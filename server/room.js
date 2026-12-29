@@ -4,7 +4,8 @@
 
 /* the same 27 as src/people-data.json without Courier; server/test.mjs compares them */
 export const NAMES = ['Ashlyn', 'Teresa', 'Ave', 'Lisa', 'Daimon', 'Dana', 'Fred', 'Dean', 'Bobert', 'Taylor', 'Ashley', 'Sophia', 'Melissa', 'April', 'Anna', 'Anastasiia', 'Bohdan', 'Borys', 'Julie', 'Matthew', 'Sarah', 'Lily', 'Rose', 'Alina', 'Vitaliia', 'Nastya', 'Daryna'];
-export const ORIGIN = 'https://sinimines.github.io', LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/, PATH = /^\/room\/([abcdefghjkmnpqrstuvwxyz23456789]{6})$/;
+/* the pages that may enter: the game on Cloudflare and on GitHub Pages */
+export const ORIGIN = ['https://game.dog-experts-3d.workers.dev', 'https://sinimines.github.io'], LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/, PATH = /^\/room\/([abcdefghjkmnpqrstuvwxyz23456789]{6})$/;
 
 const MAX = 8, CONNS = 24, RECORDS = 100, TTL = 12 * 3600e3, HI = 60e3, QUIET = 30e3, QUIET_AWAY = 180e3, GRACE = 15e3, WAIT = 8e3, COUNT = 3e3, AFTER = 90e3, LONG = 900e3, SHOW = 15e3, MIN_RUN = 20e3, TOP = 40, PLACE = [5, 3, 2];
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, flag = v => v === 0 || v === 1, enc = new TextEncoder();

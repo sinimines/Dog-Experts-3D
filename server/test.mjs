@@ -137,7 +137,7 @@ await test('bye frees the place and the name; the score is stored for 12 h', () 
 
 await test('worker.js checks the code, the Origin and the upgrade', async () => {
   const env = { ROOMS: { idFromName: c => c, get: () => ({ fetch: () => 'room' }) } };
-  const go = (path, h) => worker.fetch(new Request('https://x.dev' + path, { headers: h }), env), ok = { Origin: 'https://sinimines.github.io', Upgrade: 'websocket' };
+  const go = (path, h) => worker.fetch(new Request('https://x.dev' + path, { headers: h }), env), ok = { Origin: 'https://game.dog-experts-3d.workers.dev', Upgrade: 'websocket' };
   assert.equal(await go('/room/abc234', ok), 'room'); assert.equal(await go('/room/abc234', { ...ok, Origin: 'http://localhost:8000' }), 'room');
   assert.equal((await go('/room/abc10l', ok)).status, 404);
   for (const Origin of ['null', 'https://evil.example', 'http://localhost.evil.example']) assert.equal((await go('/room/abc234', { ...ok, Origin })).status, 403);
@@ -199,7 +199,7 @@ try {
 
   await test('net.js: connect, clock, taken, resume after a drop, bye', async () => {
     globalThis.location = { search: `?server=ws://localhost:${dev.port}`, hash: '#abc234' };
-    const { Net, newCode, codeFromHash } = await import('../src/multi/net.js');
+    const { Net, SERVER, newCode, codeFromHash } = await import('../src/multi/net.js');
     assert.match(newCode(), /^[a-hj-km-np-z2-9]{6}$/); assert.equal(codeFromHash(), 'abc234'); assert.equal(codeFromHash('#abc10l'), null);
     const a = new Net('netaaa'), seen = []; a.on('state', s => seen.push(s)); a.hello({ name: 'Julie' });
     await until(() => a.state === 'in'); const you = a.you;
@@ -210,7 +210,10 @@ try {
     let race; a.on('welcome', m => { race = m; }); await until(() => a.state === 'in', 4000); assert.equal(a.you, you); assert(race);
     a.send({ t: 'bye' }); assert.equal(a.state, 'room'); a.hello({ name: 'Sophia' }); await until(() => a.state === 'in');
     a.close(); assert.equal(a.state, 'off'); assert.deepEqual(seen.slice(0, 3), ['in', 'lost', 'in']);
-    for (const search of ['', '?server=wss://evil.example']) { location.search = search; const off = new Net('netaaa'), s = []; off.on('state', v => s.push(v)); assert.equal(off.state, 'off'); assert.equal(off.send({ t: 'bye' }), false); await sleep(0); assert.deepEqual(s, ['off']); }
+    { const WS = globalThis.WebSocket, went = []; globalThis.WebSocket = class { constructor(u) { went.push(u); } close() { } send() { } };          // never the real server from a test
+      for (const search of ['', '?server=wss://evil.example']) { location.search = search; const n = new Net('netaaa'); assert.equal(n.url, SERVER + '/room/netaaa'); n.close?.(); }
+      assert.ok(went.every(u => String(u).startsWith(SERVER + '/room/'))); globalThis.WebSocket = WS; }
+    { const off = new Net('bad code'), s = []; off.on('state', v => s.push(v)); assert.equal(off.state, 'off'); assert.equal(off.send({ t: 'bye' }), false); await sleep(0); assert.deepEqual(s, ['off']); }
   });
 } finally { prod.p.kill(); dev.p.kill(); }
 console.log('all passed');

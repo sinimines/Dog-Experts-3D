@@ -3,3 +3,5 @@ blender/out/
 __pycache__/
 .DS_Store
 tools/probe/*.json
+_site/
+_site.json
