@@ -57,7 +57,8 @@ class Bin {
   get count() { return this.list.length; }
   get full() { return this.list.length >= this.max; }
   get isOpen() { return this.box.want > 0; }
-  open() { this.box.set(1); }
+  /* opened by a throw it shuts by itself; opened by hand it stays */
+  open() { const b = this.box; if (!b.want || b.until) { b.set(1); b.until = b.P.C.T() + 3; } }
   add(kind) {
     const P = this.box.P, C = P.C; if (this.full) { P.say('Повний! Винеси пакет 🗑️'); return false; }
     this.list.push([JUNK[kind] ? kind : 'foil', Math.random(), Math.random()]); this.draw(); if (P.near()) { C.noise2(.14, .09, 'highpass', 2200, .8); C.noise2(.08, .12, 'lowpass', 320, 1, .05); }
@@ -149,17 +150,17 @@ export class Cupboards {
   hits(b) {
     const { C } = this, shut = () => b.type === 'bin' ? b.rect(-b.w / 2 + .2, b.w / 2 - .2, -1.6, .2, b.cut[4], b.cut[5]) : b.rect(...b.face), toggle = () => b.set(!b.want);
     const verb = () => [b.want ? 'зачинити' : 'відчинити', toggle];
-    if (b.type === 'bin') return C.hit({ kit: 1, box: () => b.out > 1 ? b.rect(-b.w / 2 + .6, b.w / 2 - .6, -b.out - 1, -1, 2.2, 14) : shut(), name: 'Смітник', e: () => { const it = C.hand.it; if (it && it.trash) return ['викинути', () => this.toss()]; return verb(); }, f: () => this.bin.count && !C.hand.it ? ['зав’язати пакет', () => this.tie()] : null });
+    if (b.type === 'bin') return C.hit({ kit: 1, box: () => b.out > 1 ? b.rect(-b.w / 2 + .6, b.w / 2 - .6, -b.out - 1, -1, 2.2, 14) : shut(), name: 'Смітник', e: () => { const it = C.hand.it; if (it && it.trash) return ['викинути', () => this.toss()]; const T = this.K.treats; if (!it && T && T.pocket.length && !this.bin.full) return ['викинути з кишені', () => T.dumpPocket()]; return verb(); }, f: () => this.bin.count && !C.hand.it ? ['зав’язати пакет', () => this.tie()] : null });
     const moved = () => { const f = b.face; if (b.type === 'drawer') return b.rect(f[0], f[1], f[2] - b.out, f[3] - b.out, f[4], f[5]); return b.k > .6 ? [b.hx - 3, b.hx + .8, b.hy - 15, b.hy - 1, b.cut[4], b.cut[5]] : b.rect(...f); };
-    C.hit({ kit: 1, box: () => b.k > .5 ? moved() : shut(), name: b.name, e: verb });
+    this.hit({ kit: 1, box: () => b.k > .5 ? moved() : shut(), name: b.name, e: verb });
     /* looking past the things into the depth: shut it from there */
-    if (b.liner) { const [z0, z1, depth] = b.liner; C.hit({ kit: 1, box: () => b.rect(-b.w / 2, b.w / 2, depth - .8, depth, z0, b.type === 'drawer' ? b.cut[5] : z1), name: b.name, when: () => b.k > .5 && !(b.pair && b.pair.want), e: ['зачинити', toggle] }); }
+    if (b.liner) { const [z0, z1, depth] = b.liner; this.hit({ kit: 1, box: () => b.rect(-b.w / 2, b.w / 2, depth - .8, depth, z0, b.type === 'drawer' ? b.cut[5] : z1), name: b.name, when: () => b.k > .5 && !(b.pair && b.pair.want), e: ['зачинити', toggle] }); }
   }
   /* a named thing inside: box in the frame of the section, what E (and F) do */
   thing(b, name, box, verb, react, f) {
     const at = () => b.rect(box[0], box[1], box[2] - b.out, box[3] - b.out, box[4], box[5]), mid = () => { const q = at(); return V((q[0] + q[1]) / 2, (q[2] + q[3]) / 2, q[5] + 5); };
     const go = fn => () => { this.spot = mid(); fn(this.spot); };
-    this.C.hit({ kit: 1, box: at, name, when: () => b.k > .9, e: [verb, go(react)], f: f ? [f[0], go(f[1])] : null });
+    this.hit({ kit: 1, box: at, name, when: () => b.k > .9, e: [verb, go(react)], f: f ? [f[0], go(f[1])] : null });
   }
   rustle(t) { const C = this.C; return () => { C.noise2(.25, .09, 'highpass', 2600, .8); C.noise2(.2, .07, 'bandpass', 1500, 1.5, .16); this.say(pick(t)); }; }
   clink(t) { const C = this.C; return () => { for (let i = 0; i < 3; i++) C.after(i * .09, () => C.sfx.glass()); this.say(pick(t)); }; }
@@ -261,7 +262,7 @@ export class Cupboards {
   /* the liner of a pair of drawers is made after the fact: the second of them owns it */
   hole(b) {
     const w = b.w / 2, lo = b.low || [], hole = make(q => { const c = mat('#cdbb9d', .7), [z0, z1, depth] = b.liner; q.box(-w, w, .1, depth, z0, z0 + .15, c, .04); q.box(-w, w, depth - .3, depth, z0, z1, c, .04); q.box(-w, -w + .2, .1, depth, z0, lo[0] || z1, c, .04); q.box(w - .2, w, .1, depth, z0, lo[1] || z1, c, .04); }); hole.material = LIT.cab; hole.position.set(b.o[0], b.o[1], 0); hole.visible = false; this.root.add(hole); b.hole = hole; const [z0, z1, depth] = b.liner;
-    this.C.hit({ kit: 1, box: () => b.rect(-w, w, depth - .8, depth, z0, z1), name: b.name, when: () => b.k > .5 || b.pair.k > .5, e: ['зачинити', () => { b.set(0); b.pair.set(0, true); }] });
+    this.hit({ kit: 1, box: () => b.rect(-w, w, depth - .8, depth, z0, z1), name: b.name, when: () => b.k > .5 || b.pair.k > .5, e: ['зачинити', () => { b.set(0); b.pair.set(0, true); }] });
   }
   /* ---------- the sweets ---------- */
   sweets(b) {
@@ -270,7 +271,7 @@ export class Cupboards {
     SW.forEach((s, i) => { for (let j = 0; j < 3; j++) { const o = s.mesh(), x = -(b.w - 1.4) / 2 + step * (i + .5) + (j - 1) * .12, y = 1.9 + j * 2.6; o.position.set(x, y, z); o.rotation.z = (j - 1) * .08; o.scale.setScalar(Math.min(1, (step - .3) / 3.4)); b.g.add(o); this.all.push(o);
         const take = () => { const T = this.K.treats; if (!T || !T.takeSweet) return; if (!C.hand.free()) return; if (T.takeSweet(s.id, o)) { o.visible = false; if (this.all.every(q => !q.visible)) { this.emptied = C.T(); this.say('Усе зʼїли! Поповнимо трохи згодом 🍫'); } } };
         const at = () => b.rect(x - step / 2 + .5, x + step / 2 - .5, y - 1 - b.out, y + 1 - b.out, z, z + .8);
-        C.hit({ kit: 1, box: at, name: s.name, when: () => b.k > .9 && o.visible, e: () => ['взяти', () => { this.spot = V(b.o[0] + x, KY + y - b.out, z + 7); take(); }] }); } });
+        this.hit({ kit: 1, box: at, name: s.name, when: () => b.k > .9 && o.visible, e: () => ['взяти', () => { this.spot = V(b.o[0] + x, KY + y - b.out, z + 7); take(); }] }); } });
     b.onOpen = () => { if (this.emptied != null && C.T() - this.emptied > 40) { this.emptied = null; for (const o of this.all) o.visible = true; C.after(.3, () => this.say('Хтось підклав смаколиків 🍬', V(b.o[0], -64, 20))); } };
   }
   sweetBack(obj) { obj.visible = true; if (this.all.includes(obj)) this.emptied = null; }
@@ -296,6 +297,12 @@ export class Cupboards {
     this.thing(plaids, 'Пледи', [-8, 8, 1, 11, 1.2, 5], 'помʼяти', this.soft(['Теплий… можна й подрімати 😴', 'Один точно в котячій шерсті 🐈']));
     this.thing(slippers, 'Капці', [-8, 8, 1, 10, 1.2, 4], 'порахувати пари', this.soft(['Три пари для гостей. І жодного лівого капця в зубах 🐶', 'Капці з помпонами! Мʼяко']));
     this.thing(balls, 'Ялинкові кулі', [-8.4, 8.4, .6, 11, 1.2, 5.2], 'дзенькнути', this.clink(['Обережно! Бабусині, скляні 🎄', 'Дзінь! Свято близько ✨']));
+  }
+
+  /* while something is being eaten, E and F go on with it and do not open or shut what happens to be behind it */
+  hit(o) {
+    const { C, K } = this, on = () => K.treats && K.treats.what ? K.treats : null, val = q => typeof q === 'function' ? q() : q, n = o.name;
+    delete o.name; C.hit(Object.assign(Object.defineProperty(o, 'name', { get: () => on() ? '' : n, enumerable: true }), { e: (e => () => on() ? on().e() : val(e))(o.e), f: (f => () => on() ? on().f() : val(f))(o.f) }));
   }
 
   /* ---------- the vegetables ---------- */
