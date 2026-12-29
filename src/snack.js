@@ -91,8 +91,8 @@ export class Treats {
   f() { return this.s === 'held' && this.left === 3 || this.s === 'whole' ? ['покласти назад', () => this.putBack()] : null; }
   hits() {
     const { K, C } = this, { sfx } = C, hit = o => C.hit({ ...o, kit: 1 });
-    hit({ box: [-277, -268, -58, -48, 15.4, 19.4], name: 'Печиво', e: () => this.what === 'cookie' ? this.e() : this.s !== 'none' ? ['взяти печиво', () => C.hand.free()] : K.cookies ? ['взяти печиво', () => this.takeCookie()] : ['порожньо. Спекти в духовці', () => sfx.click()], f: () => this.what === 'cookie' ? this.f() : null });
-    hit({ box: [-218, -209, -58, -48, 15.4, 22.4], name: 'Мандаринки', e: () => this.what === 'mand' ? this.e() : this.s !== 'none' ? ['взяти мандаринку', () => C.hand.free()] : K.mands ? ['взяти мандаринку', () => this.takeMand()] : ['досипати', () => this.fill()], f: () => this.what === 'mand' ? this.f() : null });
+    hit({ box: [-277, -268, -58, -48, 15.4, 19.4], name: 'Печиво', e: () => this.what === 'cookie' ? this.e() : K.cookies ? ['взяти печиво', () => this.s !== 'none' ? C.hand.free() : this.takeCookie()] : ['порожньо. Спекти в духовці', () => sfx.click()], f: () => this.what === 'cookie' ? this.f() : null });
+    hit({ box: [-218, -209, -58, -48, 15.4, 22.4], name: 'Мандаринки', e: () => this.what === 'mand' ? this.e() : K.mands ? ['взяти мандаринку', () => this.s !== 'none' ? C.hand.free() : this.takeMand()] : ['досипати', () => this.fill()], f: () => this.what === 'mand' ? this.f() : null });
   }
   /* and wherever the player aims at nothing. The hands (hand.js) are made after the kitchen, so this waits for the first frame */
   low() { const { C } = this; this.lows = 1; C.hand.hits(() => !!this.what && !C.me.on, '', () => this.e(), () => this.f()); }
@@ -253,7 +253,7 @@ export class Espresso {
   /* the hands are needed for something else, or the player left the game */
   drop() { if (!this.held && this.s !== 'out') return; this.giveBack(); }
   treat() {
-    const { C } = this; if (!(this.s === 'ready' || this.s === 'held' && this.n)) return; const latte = this.name === 'лате', D = C.P.Daimon, near = Object.entries(C.P).filter(([k, p]) => !p.S && p.root.visible && p.root.parent && k !== 'Courier' && Math.hypot(p.root.position.x - C.me.x, p.root.position.y - C.me.y) < 90 && C.doors.sees(C.me.x, C.me.y, p.root.position.x, p.root.position.y)).sort((a, b) => Math.hypot(a[1].root.position.x - C.me.x, a[1].root.position.y - C.me.y) - Math.hypot(b[1].root.position.x - C.me.x, b[1].root.position.y - C.me.y))[0]; const who = latte && D ? 'Daimon' : near && near[0]; if (!who) { C.toast('Тут поки нікого немає. Поклич когось 📞'); return; }
+    const { C } = this; if (!(this.s === 'ready' || this.s === 'held' && this.n)) return; const latte = this.name === 'лате', D = C.P.Daimon, near = Object.entries(C.P).filter(([k, p]) => !p.S && p.root.visible && p.root.parent && k !== 'Courier' && Math.hypot(p.root.position.x - C.me.x, p.root.position.y - C.me.y) < 90 && C.doors.sees(C.me.x, C.me.y, p.root.position.x, p.root.position.y)).sort((a, b) => Math.hypot(a[1].root.position.x - C.me.x, a[1].root.position.y - C.me.y) - Math.hypot(b[1].root.position.x - C.me.x, b[1].root.position.y - C.me.y))[0]; const who = latte && D && (kitchen(C.me) || near && near[0] === 'Daimon') ? 'Daimon' : near && near[0]; if (!who) { C.toast('Тут поки нікого немає. Поклич когось 📞'); return; }
     this.giveBack(); C.sfx.glass(); const p = C.P[who]; p.eng = C.T() + 3; p.wave && p.wave(1.6); if (who === 'Daimon' && latte) { C.toast('Відправила лате Даймону ☕'); C.after(1, () => { p.angry = false; C.say('Daimon', 'Оце — лате! Нарешті! 😍', null, 4); C.FX.add('❤️', p.headPos().add(V(0, 0, 10)), { size: 5, v: V(0, 0, 7) }); }); } else C.say(who, pick(['Ммм, дякую! ☕', 'Те, що треба! 🥰', 'Ти чудо! 💛']));
   }
   /* the surface: stays level while the cup leans, as far as the walls allow; tilt = how far the top of the cup leans to the eyes */

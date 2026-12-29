@@ -148,7 +148,7 @@ export class Kitchen {
   tick(dt) {
     const { C } = this, T = this.T(), { N, FX } = C; this.light(1 - Math.exp(-dt * 4)); for (const f of this.anim) f(); for (const j of this.jobs.slice()) { j.t += dt; const u = cl(j.t / j.d); j.f(u); if (u >= 1) { this.jobs.splice(this.jobs.indexOf(j), 1); if (j.end) j.end(); } }
     if (this.open && T > this.oT) { this.open = 0; C.sfx.thud(); } this.fk += (this.open - this.fk) * (1 - Math.exp(-dt * 6)); N.kfrdoor.rotation.z = -this.fk * 1.75; this.inside.visible = this.fk > .02; this.fl.material.opacity = .34 * this.fk * (C.st.power ?? 1);
-    this.sink.tick(dt); const w = this.sway > T ? Math.sin((this.sway - T) * 2.4) * .1 * (this.sway - T) / 5 : Math.sin(T * .5) * .004; this.lantern.position.x = -264 + w * 26; this.lh.position.x = this.lantern.position.x;
+    this.grip.rig.visible = !(C.slot && C.slot.cam > 0);   /* not in front of the close-up of the slot machine */ this.sink.tick(dt); const w = this.sway > T ? Math.sin((this.sway - T) * 2.4) * .1 * (this.sway - T) / 5 : Math.sin(T * .5) * .004; this.lantern.position.x = -264 + w * 26; this.lh.position.x = this.lantern.position.x;
     this.coffees.tick(dt); this.treats.tick(dt); this.meal.tick(dt);
   }
 }
