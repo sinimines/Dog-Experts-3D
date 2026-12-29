@@ -51,7 +51,7 @@ function area() { const { C } = G, { me: m } = C, f = floorOf(m.x, m.y), w = C.p
 function send() {
   const t = performance.now(); if (t - lastT < RATE) return; const { C } = G, m = C.me, f = floorOf(m.x, m.y), air = f === 2 ? C.floors.roof.air : f === 3 ? C.floors.yard.air : C.jump.air, seat = !!m.seat, stand = !seat && !air && !m.ride;
   const z = f === 2 && stand ? C.floors.roof.z : m.z - (seat ? 16.4 : G.eye), v = Math.hypot(m.vx, m.vy), R = (q, k = 10) => Math.round(q * k) / k;
-  const s = [R(m.x), R(m.y), R(stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, acts.code(seat, seat ? C.hookah.code() : R(v, 1)), area()], k = s.join();
+  const as = seat && m.seat.as /* where the others see her sit, when she herself lies */, s = [R(as ? as[0] : m.x), R(as ? as[1] : m.y), R(as ? as[2] : stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, acts.code(seat, seat ? C.hookah.code() : R(v, 1)), area()], k = s.join();
   if (k === lastS && t - lastT < 5000) return; if (net.send({ t: 'p', s })) { lastS = k; lastT = t; }
 }
 
