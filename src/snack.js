@@ -1,11 +1,14 @@
-/* What is eaten and drunk in the kitchen, seen in the first person: a cookie from the plate, a mandarin from the bowl, and coffee made step by step on the machine.
+/* What is eaten and drunk in the kitchen, seen in the first person: a cookie from the plate, a mandarin from the bowl, the sweets from the cupboards (sweets.js), and coffee made step by step on the machine.
+   Rubbish (peel, paper, stick) stays in the hand until it is thrown into the bin (it.trash, it.toss()) or put into the pocket.
    What is held hangs with a hand in the camera. One hand, one thing: everything goes through C.hand (hand.js).
-   Timings (seconds): a bite .1 dip, .4 up, .18 at the mouth, .47 down; a sip .55 up, .75 drinking, .6 down; peel 1.6; segments .9; grind 2.45; cup 1.25; brew 2.6; milk 2.75. */
+   Timings (seconds): a bite .1 dip, .4 up, .18 at the mouth, .47 down; a sip .55 up, .75 drinking, .6 down; peel 1.6; segments .9; unwrap 1.3 … 1.7; a lick 1.55; crumpling .55; a throw .88 with .62 in the air; grind 2.45; cup 1.25; brew 2.6; milk 2.75. */
 import * as THREE from 'three';
 import { make, mat, fabric, LITMAT } from './mesh.js';
 import { moving } from './render.js';
 import { inHand, flight, fly, side, V } from './hand.js';
 import { cookie } from './jar.js';
+import { model, scrap, SWEETS } from './sweets.js';
+export { SWEETS };
 const PI = Math.PI, GRAV = 230 /* as in cat.js */, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, pick = a => a[Math.floor(Math.random() * a.length)], rnd = k => (Math.random() - .5) * k;
 const kitchen = me => !me.up && me.x < -134 && me.x > -334 && me.y < -42 && me.y > -226;
 
@@ -37,11 +40,14 @@ export class Grip {
 
 /* ---------- the cookie and the mandarin ---------- */
 const CROT = new THREE.Euler(-.35, .12, 2.25), MROT = new THREE.Euler(-.95, .1, 0), MR = 1.4, SQ = .87;
+/* how each sweet lies in the fingers: where its middle is, how it is turned, and the grip */
+const HOLD = { choco: { p: [.2, -.25, .16], r: [-.12, .38, -.72] }, bar: { p: [.15, -.2, .12], r: [-.2, .48, -.72] }, candy: { p: [.25, -.35, -.3], r: [.5, 0, -.6] }, lolly: { p: [.5, .42, -.24], r: [-.1, 0, -1.22] } };
+const OPEN = { choco: 1.7, bar: 1.5, candy: 1.6, lolly: 1.3 }, LICK = 1.55, FLOWER = .57, FOLD = .46;
 const GAP = .07, CRUMB = '#c98f4e', BITE = 1.15, PEEL = 1.6, EAT = .95, ORDER = [[1, 2], [3, 4], [0, 7], [5, 6]];
 /* the peel of one petal: a sixth of the skin, as a strip with a light inside. It is bent in place while it opens */
 const NU = 18, NV = 6, TH = .17;
 function petalGeo() {
-  const n = (NU + 1) * (NV + 1), total = n * 2 + (NU + 1) * 4, P = new Float32Array(total * 3), M = new Float32Array(total), I = [], out = mat('#f08a24', .55, { kind: 'noise', scale: 4, c2: '#e07a18', bump: .2 }), inn = mat('#ffe3ae', .8, { emit: .1 });
+  const n = (NU + 1) * (NV + 1), total = n * 2 + (NU + 1) * 4, P = new Float32Array(total * 3), M = new Float32Array(total), I = [], out = mat('#f08a24', .55, { kind: 'noise', scale: 4, c2: '#e07a18', bump: .2 }), inn = mat('#ffc56e', .8, { emit: .03 });
   M.fill(inn); M.fill(out, 0, n);
   for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + 1, c = a + NV + 1, d = c + 1; I.push(a, b, c, b, d, c, n + a, n + c, n + b, n + b, n + c, n + d); }
   for (let s = 0; s < 2; s++) for (let i = 0; i < NU; i++) { const a = n * 2 + s * (NU + 1) * 2 + i * 2; s ? I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -82,13 +88,18 @@ export class Treats {
     this.stem = make(q => q.cyl(0, 0, MR - .06, MR + .24, .15, mat('#4a7a3a', .6), .1, 6)); this.peel.add(this.stem);
     const wedge = make(segment).geometry; this.wedges = Array.from({ length: 8 }, (_, i) => { const o = new THREE.Mesh(wedge, LITMAT); o.rotation.z = i * PI / 4 + PI / 8; this.segs.add(o); return o; });
     this.core = make(q => q.cyl(0, 0, -.72, .72, .24, mat('#fff0cf', .7, { emit: .1 }), .2, 10)); this.segs.add(this.core); moving(f);
-    this.it = { out: true, drop: () => this.drop() }; this.fly = []; this.d = V(0, 0, 0); this.w = V(0, 0, 0); this.q = new THREE.Quaternion(); this.hits();
+    const self = this; this.it = { out: true, drop: () => this.drop(), get trash() { return self.s === 'trash' ? self.kind : undefined; }, toss: () => this.toss() }; this.fly = []; this.d = V(0, 0, 0); this.w = V(0, 0, 0); this.q = new THREE.Quaternion(); this.hits();
+    /* the sweets from the cupboards, what flies to the bin, and what waits in the pocket */
+    this.models = {}; this.air = []; this.pocket = []; this.queue = [];
   }
-  get full() { return this.what === 'cookie' ? this.left === 3 : this.s === 'whole' || this.s === 'take'; }
+  get full() { return this.what === 'cookie' ? this.left === 3 : this.what === 'sweet' ? this.s === 'wrapped' || this.s === 'take' : this.s === 'whole' || this.s === 'take'; }
   /* E and F while this thing is held, wherever the hint is shown */
-  e() { const c = this.what === 'cookie'; if (this.s === 'held') return ['відкусити', () => this.bite()]; if (this.s === 'whole') return ['почистити', () => this.startPeel()]; if (this.s === 'open') return ['з’їсти часточку', () => this.eat()];
+  e() {
+    if (this.s === 'trash') return ['викинути в смітник', () => this.discard()]; if (this.s === 'throw') return ['викидаєш…', () => { }];
+    if (this.what === 'sweet') { const m = this.m2; if (this.s === 'wrapped') return ['розгорнути', () => this.unwrap()]; if (this.s === 'ready') return [m.lick ? 'лизнути' : 'відкусити', () => this.bite()]; return [this.s === 'unwrap' ? 'розгортаєш…' : this.s === 'take' || this.s === 'back' ? 'смаколик' : 'смакуєш…', () => { }]; }
+    const c = this.what === 'cookie'; if (this.s === 'held') return ['відкусити', () => this.bite()]; if (this.s === 'whole') return ['почистити', () => this.startPeel()]; if (this.s === 'open') return ['з’їсти часточку', () => this.eat()];
     return [this.s === 'bite' || this.s === 'eat' ? 'смакуєш…' : this.s === 'peel' ? 'чиститься…' : c ? 'печиво' : 'мандаринка', () => { }]; }
-  f() { return this.s === 'held' && this.left === 3 || this.s === 'whole' ? ['покласти назад', () => this.putBack()] : null; }
+  f() { if (this.s === 'trash') return ['сховати в кишеню', () => this.stash()]; return this.what === 'cookie' && this.s === 'held' && this.left === 3 || this.what === 'mand' && this.s === 'whole' || this.s === 'wrapped' ? ['покласти назад', () => this.putBack()] : null; }
   hits() {
     const { K, C } = this, { sfx } = C, hit = o => C.hit({ ...o, kit: 1 });
     hit({ box: [-277, -268, -58, -48, 15.4, 19.4], name: 'Печиво', e: () => this.what === 'cookie' ? this.e() : K.cookies ? ['взяти печиво', () => this.s !== 'none' ? C.hand.free() : this.takeCookie()] : ['порожньо. Спекти в духовці', () => sfx.click()], f: () => this.what === 'cookie' ? this.f() : null });
@@ -105,25 +116,29 @@ export class Treats {
   takeCookie() { const { K, C } = this; if (this.s !== 'none' || !K.cookies || !C.hand.free()) return; this.left = 3; this.cky.geometry = this.shapes[2]; this.start('cookie', this.cky, this.from = K.cook[--K.cookies], CROT, 'pinch', 1); }
   takeMand() { const { K, C } = this; if (this.s !== 'none' || !K.mands || K.filling || !C.hand.free()) return; this.closed(); this.start('mand', this.fruit, this.from = K.mand[--K.mands], MROT, 'cradle', 1.12); }
   /* the mandarin of the hand whole again */
-  closed() { this.petals.forEach(o => bend(o.geometry, 0)); this.peel.position.set(0, 0, 0); this.peel.visible = true; this.stem.visible = true; this.wedges.forEach(o => this.home(o)); this.core.visible = true; this.n = 0; }
+  closed() { this.petals.forEach(o => bend(o.geometry, 0)); this.fruit.visible = true; this.peel.position.set(0, 0, 0); this.peel.visible = true; this.stem.visible = true; this.wedges.forEach(o => this.home(o)); this.core.visible = true; this.n = 0; }
   home(o) { const i = this.wedges.indexOf(o); if (o.parent !== this.segs) { o.parent && o.parent.remove(o); this.segs.add(o); o.traverse(q => q.layers.disable(6)); if (this.what === 'mand') o.traverse(q => q.layers.enable(6)); } const a = i * PI / 4 + PI / 8; o.position.set(Math.cos(a) * GAP, Math.sin(a) * GAP, 0); o.rotation.set(0, 0, a); o.scale.setScalar(1); o.visible = true; }
   putBack() {
-    const { K, C } = this; if (!this.f()) return; const c = this.what === 'cookie', L = c ? K.cook : K.mand, n = c ? K.cookies : K.mands;
+    const { K, C } = this; if (!this.f()) return; if (this.what === 'sweet') return this.sweetBack(); const c = this.what === 'cookie', L = c ? K.cook : K.mand, n = c ? K.cookies : K.mands;
     if (n >= L.length) return this.end(); this.to = L[n]; if (c) K.cookies++; else K.mands++; if (!kitchen(C.me) || Math.hypot(C.me.x - this.to.position.x, C.me.y - this.to.position.y) > 45) return this.end(true);
     inHand(C, this.obj, false, K.g); this.m = flight(this.obj, this.to.position, this.to.rotation, .55, 1, 4); this.s = 'back'; this.t = 0; C.sfx.swoosh();
   }
   /* everything out of the hand; back = it goes to where it came from */
   end(back) {
-    const { C, K, G, obj: o } = this; if (!o) return; if (back && this.to) this.to.visible = true; this.fly.length = 0; inHand(C, o, false, K.g); o.visible = false; if (this.what === 'mand') this.wedges.forEach(w => this.home(w)); o.traverse(q => q.layers.disable(6)); G.close(); this.s = 'none'; this.what = this.obj = this.m = this.to = null; C.hand.clear(this.it);
+    const { C, K, G, obj: o } = this; if (!o) return; if (back && this.to) this.to.visible = true; this.fly.length = 0; inHand(C, o, false, K.g); o.visible = false; if (this.what === 'mand') this.wedges.forEach(w => this.home(w)); o.traverse(q => q.layers.disable(6)); G.close(); this.s = 'none'; this.what = this.obj = this.m = this.to = this.kind = this.look = null; C.hand.clear(this.it);
   }
   /* interrupted: an untouched one goes back, a started one is gone */
   drop() {
     if (this.s === 'none') return; const { K } = this, c = this.what === 'cookie';
+    /* rubbish goes into the pocket; a treat that was begun is over, its paper is pocketed too */
+    if (this.s === 'throw') { if (!this.gone) this.pocket.push({ kind: this.kind, look: this.look }); return this.what === 'sweet' ? this.endSweet() : this.end(); }
+    if (this.s === 'trash' || this.what === 'mand' && !this.full && this.s !== 'back') { this.pocket.push({ kind: this.kind || 'peel', look: this.look || 'peel' }); return this.what === 'sweet' ? this.endSweet() : this.end(); }
+    if (this.what === 'sweet') { if (this.s === 'back' || this.full) return this.endSweet(true); this.pocket.push({ kind: this.m2.trash, look: this.m2.look }); return this.endSweet(); }
     if (this.s === 'back') return this.end(true);
     if (this.full) { const L = c ? K.cook : K.mand, n = c ? K.cookies : K.mands; if (n < L.length) { L[n].visible = true; if (c) K.cookies++; else K.mands++; } }
     this.end();
   }
-  bite() { if (this.s !== 'held') return; this.s = 'bite'; this.t = 0; }
+  bite() { if (this.s !== 'held' && this.s !== 'ready') return; this.s = 'bite'; this.t = 0; }
   startPeel() { if (this.s !== 'whole') return; this.s = 'peel'; this.t = 0; }
   eat() {
     if (this.s !== 'open' || this.n >= 4) return; const { C } = this; this.s = 'eat'; this.t = 0;
@@ -132,10 +147,95 @@ export class Treats {
   spray(at, color, n, size, v) { const { C } = this; for (let i = 0; i < n; i++) C.FX.add('puff', at, { size: size * (.7 + Math.random() * .6), a: .85, color, v: V(rnd(v), rnd(v), Math.random() * v * .6), g: 30, life: .45 }); }
   juice(v = 1) { const { C } = this; C.noise2(.16, .08 * v, 'lowpass', 1400, 5, 0, 350); C.noise2(.06, .05 * v, 'bandpass', 2600, 2, .05); C.tone(260, .09, 'sine', .035 * v, .02, 520); }
   crunch(v = 1, k = 0) { const { C } = this; C.noise2(.07, .11 * v, 'bandpass', 1800 + k * 180, 1.4); C.noise2(.04, .08 * v, 'highpass', 3200, 1, .06); C.noise2(.05, .06 * v, 'bandpass', 900, 2, .03); }
+  /* ---------- the sweets from the cupboards ---------- */
+  takeSweet(id, obj) {
+    const { K, C, G } = this; if (this.s !== 'none') { C.hand.free(); return false; } if (!C.hand.free()) return false;
+    let e = this.models[id]; if (!e) { const m = model(id), w = new THREE.Group(), h = HOLD[id]; m.o.position.set(0, 0, 0); const mid = new THREE.Group(); mid.position.set(...h.p); mid.rotation.set(...h.r); m.o.position.z = -.25; mid.add(m.o); w.add(mid); w.name = 'смаколик'; moving(w); const ball = scrap(m.stick ? 'cello' : m.look); ball.visible = false; mid.add(ball); e = this.models[id] = { m, w, ball }; }
+    const { m, w, ball } = e; m.reset(); ball.visible = false; m.o.visible = true; m.o.scale.setScalar(1); m.o.position.set(0, 0, -.25); K.g.add(w); w.scale.setScalar(1); w.position.set(0, 0, 0); w.quaternion.identity(); w.updateMatrixWorld(true);
+    /* it starts exactly where the one in the cupboard lies */
+    obj.updateWorldMatrix(true, false); const M = obj.matrixWorld.clone().multiply(m.o.matrixWorld.clone().invert()); M.decompose(w.position, w.quaternion, w.scale); obj.visible = false;
+    this.what = 'sweet'; this.m2 = m; this.e2 = e; this.obj = w; this.src = obj; this.home0 = { p: w.position.clone(), r: new THREE.Euler().setFromQuaternion(w.quaternion) }; this.kind = m.trash; this.look = m.look; this.n = 0; this.s = 'take'; this.t = 0; C.hand.set(this.it); inHand(C, w, true); G.open('pinch'); this.m = flight(w, G.rest().clone(), null, .55, 1, 1.5); C.sfx.swoosh(); return true;
+  }
+  sweetBack() {
+    const { K, C } = this, o = this.obj; if (!kitchen(C.me) || Math.hypot(C.me.x - this.home0.p.x, C.me.y - this.home0.p.y) > 60) return this.endSweet(true);
+    inHand(C, o, false, K.g); this.m = flight(o, this.home0.p, this.home0.r, .55, 1, 3); this.s = 'back'; this.t = 0; C.sfx.swoosh();
+  }
+  /* the hand empty again; back = the thing is in its cupboard */
+  endSweet(back) {
+    const { C, K, G } = this, o = this.obj, src = this.src; inHand(C, o, false, K.g); o.removeFromParent(); G.close(); C.hand.clear(this.it); this.s = 'none'; this.what = this.obj = this.m = this.src = this.m2 = null; this.kind = this.look = null;
+    if (back && src) { src.visible = true; if (K.cupboards.sweetBack) K.cupboards.sweetBack(src); }
+  }
+  unwrap() { if (this.s !== 'wrapped') return; this.s = 'unwrap'; this.t = 0; }
+  rustle(v = 1) { const { C } = this; C.noise2(.1, .07 * v, 'highpass', 3200 + Math.random() * 1800, .9); C.noise2(.06, .05 * v, 'bandpass', 1500 + Math.random() * 900, 2, .05); }
+  tickSweet(t, was, dt) {
+    const { C, G, m2: m } = this, { w, ball } = this.e2;
+    if (this.s === 'wrapped' || this.s === 'ready' || this.s === 'trash') return G.idle();
+    if (this.s === 'unwrap') {
+      const d = OPEN[m.id], u = cl((t - .2) / (d - .4)), k = sm(t / .3) * (1 - sm((t - d + .25) / .25)); G.to(1.9, -2.3, -8.2, k, .18, .1); m.open(u); G.rig.position.y += Math.sin(t * 23) * .05 * k * (u < 1 ? 1 : 0);
+      for (const at of [.22, .4, .55, .72, .9, 1.1]) if (was(at) && at < d - .2) this.rustle(at === .22 && m.id === 'bar' ? 2 : 1);
+      if (m.id === 'lolly' && was(.9)) this.pocket.push({ kind: 'wrap', look: 'cello' });
+      if (t >= d) { m.open(1); this.s = 'ready'; this.t = 0; } return;
+    }
+    if (this.s === 'crumple') {
+      /* the empty paper is squeezed into a ball in the fingers */
+      G.idle(); const u = sm(t / .55), c = this.e2.ball; c.visible = true; c.position.set(.55, 0, 0); c.scale.setScalar(.35 + .65 * u); c.rotation.set(u * 2.3, u * 1.7, 0); m.o.scale.set(mix(1, .2, u), mix(1, .35, u), mix(1, .5, u)); m.o.position.set(.5 * u, 0, -.25); G.hand.position.set(Math.sin(t * 26) * .06 * (1 - u), Math.sin(t * 31) * .06 * (1 - u), 0);
+      for (const at of [.03, .17, .31]) if (was(at)) this.rustle(1.3); if (t >= .55) { m.o.visible = false; this.s = 'trash'; this.t = 0; } return;
+    }
+    /* up to the mouth: a bite, or a long lick */
+    const h = HOLD[m.id], p = this.w.copy(m.at(this.n)); p.z -= .25; p.applyEuler(w.children[0].rotation).add(w.children[0].position);
+    const lick = m.lick, T = lick ? LICK : BITE, up = lick ? .45 : .4, stay = lick ? 1.05 : .68;
+    const k = !lick && t < .1 ? -.07 * Math.sin(t / .1 * PI) : t < up + .1 ? sm((t - .1) / up) : t < stay ? 1 : 1 - sm((t - stay) / (T - stay));
+    G.to(-p.x, -1.55 - p.y + (lick && t > .5 && t < 1.05 ? .28 * Math.sin((t - .5) * 2 * PI / .55) : 0), -6.4 - p.z, k, .12, .1);
+    if (was(lick ? .66 : .52)) { this.n++; m.bite(this.n); if (lick && this.n < m.n) { C.noise2(.22, .07, 'lowpass', 900, 5, 0, 1800); C.tone(330, .08, 'sine', .04, .06, 520); } else { this.crunch(1, this.n % 3); w.getWorldPosition(this.w); for (let i = 0; i < 7; i++) C.FX.add('puff', this.w.clone().add(V(rnd(1.2), rnd(1.2), rnd(.8))), { size: .2 + Math.random() * .14, a: .95, color: m.crumb, v: V(rnd(4), rnd(4), Math.random() * 2), g: 45, life: .5 }); } }
+    if (!lick && was(.84)) this.crunch(.45, 1); if (!lick && was(1.04)) this.crunch(.3, 0);
+    if (t < T) return; this.t = 0; if (this.n < m.n) { this.s = 'ready'; return; }
+    C.toast(pick({ choco: ['Шоколад тане в роті 🍫', 'Квадратик за квадратиком… і все!'], bar: ['Карамель і горішки! 🥜', 'Енергії тепер на три тікети ⚡'], candy: ['Цукерка щастя 🍬'], lolly: ['Малиновий язик гарантовано 🍭'] }[m.id]));
+    if (m.stick) { this.s = 'trash'; return; } this.s = 'crumple';
+  }
+  /* ---------- the bin ---------- */
+  get bin() { return this.K.cupboards && this.K.cupboards.bin || null; }
+  discard() {
+    const { C, bin } = this; if (this.s !== 'trash') return; if (!bin) return this.stash();
+    if (!kitchen(C.me) || Math.hypot(C.me.x - bin.at.x, C.me.y - bin.at.y) > 70) return C.toast('Смітник на кухні, біля плити 🗑️'); this.toss();
+  }
+  toss() {
+    const { C, bin } = this; if (this.s !== 'trash') return false; if (!bin) { this.stash(); return false; } if (bin.full) { C.toast('Смітник повний, винеси пакет 🗑️'); return false; }
+    bin.open(); this.s = 'throw'; this.t = 0; this.gone = 0; return true;
+  }
+  stash() { if (this.s !== 'trash') return; this.s = 'throw'; this.t = 0; this.gone = 0; this.pockets = 1; this.C.sfx.swoosh(); }
+  /* a piece of rubbish on its way: from where it is to the bin, under gravity */
+  launch(o, kind) { const b = this.bin, to = b.at, T = .62, p0 = o.position.clone(); this.K.put(o); this.air.push({ o, kind, t: 0, T, p0, v: to.clone().sub(p0).divideScalar(T).add(V(0, 0, .5 * GRAV * T)) }); this.C.sfx.swoosh(); }
+  /* everything in the pocket after it, one after another; also for the bin itself when the hands are empty */
+  dumpPocket() { if (!this.bin || !this.pocket.length || this.queue.length) return false; this.bin.open(); this.queue = this.pocket.splice(0); this.wait = .35; return true; }
+  flying(dt) {
+    const { C, bin } = this;
+    if (this.queue.length && (this.wait -= dt) <= 0) { const it = this.queue.shift(); this.wait = .3; if (!bin || bin.full || !kitchen(C.me)) { this.pocket.push(it, ...this.queue.splice(0)); } else { const o = this.scrapOf(it.look), y = C.me.yaw; o.position.set(C.cam.position.x + Math.cos(y) * 5 - Math.sin(y) * 4, C.cam.position.y + Math.sin(y) * 5 + Math.cos(y) * 4, C.cam.position.z - 16); this.launch(o, it.kind); } }
+    for (let i = this.air.length - 1; i >= 0; i--) { const f = this.air[i]; const t = Math.min(f.t += dt, f.T); f.o.position.copy(f.p0).addScaledVector(f.v, t); f.o.position.z -= .5 * GRAV * t * t; f.o.rotation.x += dt * 9; f.o.rotation.y += dt * 5; if (f.t >= f.T) { this.air.splice(i, 1); f.o.removeFromParent(); this.bin && this.bin.add(f.kind); C.noise2(.07, .09, 'lowpass', 700, 2); } }
+  }
+  /* the loose thing that is thrown; the peel is the flower itself, half folded */
+  scrapOf(look) {
+    if (look !== 'peel') return moving(scrap(look));
+    if (!this.flower) { this.flower = new THREE.Group(); const f = new THREE.Group(); f.scale.set(1, 1, SQ); for (let i = 0; i < 6; i++) { const g = petalGeo(); bend(g, FOLD); const o = new THREE.Mesh(g, LITMAT); o.rotation.z = i * PI / 3 + .3; f.add(o); } this.flower.add(f); moving(this.flower); }
+    return this.flower.clone();
+  }
+  tickThrow(t, was) {
+    const { C, G, K, obj: o } = this;
+    if (this.pockets) { G.idle(); const u = sm(t / .4); G.rig.position.x += 2.5 * u; G.rig.position.y -= 8 * u; if (t >= .42) { this.pockets = 0; this.gone = 1; this.pocket.push({ kind: this.kind, look: this.look }); this.what === 'sweet' ? this.endSweet() : this.end(); C.toast('Сміття в кишені. Біля смітника викинеш 🗑️'); } return; }
+    /* back a little, a flick of the wrist forwards, the thing leaves the fingers at the top of the swing */
+    const back = sm(t / .26), flick = sm((t - .26) / .18), down = sm((t - .55) / .3); G.to(mix(5.2, 1.5, flick), mix(-4.2, -1.4, flick), mix(-8.5, -12, flick), back * (1 - down), mix(.35, -.6, flick), 0); G.rig.position.y -= 8 * down;
+    if (was(.4)) {
+      this.gone = 1; const s = this.scrapOf(this.look), at = this.what === 'sweet' ? (this.m2.stick ? this.m2.o : this.e2.ball) : this.fruit; at.getWorldPosition(s.position); at.getWorldQuaternion(s.quaternion); at.visible = false;
+      this.launch(s, this.kind); this.dumpPocket();
+    }
+    if (t >= .88) { this.what === 'sweet' ? this.endSweet() : this.end(); }
+  }
   tick(dt) {
+    if (this.air.length || this.queue.length) this.flying(dt);
     if (!this.lows && this.C.hand) this.low(); if (this.s === 'none') return; const { C, G, obj: o } = this, t0 = this.t, t = this.t += dt, was = x => t0 < x && t >= x;
-    if (this.s === 'back') { if (fly(this.m, dt)) this.end(true); else G.slide(1 - cl(t / .4)); return; }
-    if (this.s === 'take') { this.m.to.copy(G.rest()); G.slide(cl((t - .12) / .38)); if (fly(this.m, dt)) { this.m = null; G.idle(); G.hold(o); o.position.set(0, 0, 0); this.s = this.what === 'cookie' ? 'held' : 'whole'; this.t = 0; } return; }
+    if (this.s === 'back') { if (fly(this.m, dt)) this.what === 'sweet' ? this.endSweet(true) : this.end(true); else G.slide(1 - cl(t / .4)); return; }
+    if (this.s === 'take') { this.m.to.copy(G.rest()); G.slide(cl((t - .12) / .38)); if (fly(this.m, dt)) { this.m = null; G.idle(); G.hold(o); o.position.set(0, 0, 0); this.s = this.what === 'cookie' ? 'held' : this.what === 'sweet' ? 'wrapped' : 'whole'; this.t = 0; } return; }
+    if (this.s === 'throw') return this.tickThrow(t, was);
+    if (this.what === 'sweet') return this.tickSweet(t, was, dt);
     if (this.what === 'cookie') this.tickCookie(t, was); else this.tickMand(t, was, dt);
   }
   tickCookie(t, was) {
@@ -150,19 +250,20 @@ export class Treats {
   }
   tickMand(t, was, dt) {
     const { C, G, fruit: f } = this;
-    if (this.s === 'whole' || this.s === 'open') return G.idle();
-    if (this.s === 'out') { G.idle(); G.rig.position.y -= 9 * sm(t / .4); if (t >= .4) this.end(); return; }
-    G.idle();
+    if (this.s === 'whole') return G.idle();
+    /* the opened flower stays in the palm, under the fruit */
+    if (this.s === 'open' || this.s === 'trash') { G.idle(); G.hand.position.set(.3, -.62, -.4); if (this.s === 'trash' && t < .5) { const u = sm(t / .45); this.petals.forEach(o => bend(o.geometry, mix(FLOWER, FOLD, u))); this.peel.position.z = -.2 * (1 - u); G.hand.position.y += Math.sin(cl(t / .45) * PI) * .16; } return; }
+    G.idle(); if (this.s === 'eat') G.hand.position.set(.3, -.62, -.4);
     if (this.s === 'peel') {
-      /* squeeze, tear from the top petal after petal, the flower falls */
-      f.scale.setScalar(1.12 * (1 + .05 * Math.sin(cl(t / .2) * PI))); if (t < 1.25) this.petals.forEach((o, i) => { const u = cl((t - .15 - i * .055) / .7); if (u > 0 && t - .15 - i * .055 < .8) bend(o.geometry, u); });
+      /* squeeze, tear from the top petal after petal; the flower stays under the fruit */
+      f.scale.setScalar(1.12 * (1 + .05 * Math.sin(cl(t / .2) * PI))); if (t < 1.25) this.petals.forEach((o, i) => { const u = cl((t - .15 - i * .055) / .7); if (u > 0 && t - .15 - i * .055 < .8) bend(o.geometry, u * FLOWER); });
       /* while it opens the hand waits a little lower, not to be in the way of the petals */
-      const low = sm((t - .1) / .4) * (1 - sm((t - 1.3) / .3)); G.hand.position.set(.35 * low, -.75 * low, -.45 * low);
+      const low = sm((t - .1) / .4); G.hand.position.set(.3 * low, -.62 * low, -.4 * low);
       if (was(.18)) { this.stem.visible = false; f.getWorldPosition(this.w); this.spray(this.w.clone().add(V(0, 0, 1.6)), '#ffc04a', 9, .2, 9); }
       for (const [at, f0] of [[.18, 1500], [.36, 1100], [.55, 1300], [.74, 950]]) if (was(at)) { C.noise2(.14, .055, 'bandpass', f0, 1.6, 0, f0 * 1.7); C.noise2(.05, .04, 'highpass', 3000, 1, .08); }
       if (was(.5)) { f.getWorldPosition(this.w); this.spray(this.w.clone().add(V(0, 0, .8)), '#ffd27a', 5, .16, 7); }
-      if (t > 1.2) { const u = t - 1.2, d = .5 * GRAV * u * u; this.d.set(0, -d, u * 5).applyQuaternion(this.q.copy(f.quaternion).invert()).divide(f.scale); this.peel.position.copy(this.d); }
-      if (t >= PEEL) { this.peel.visible = false; this.s = 'open'; this.t = 0; f.scale.setScalar(1.12); }
+      this.peel.position.z = -.2 * sm((t - .5) / .6);
+      if (t >= PEEL) { this.s = 'open'; this.t = 0; f.scale.setScalar(1.12); }
       return;
     }
     /* two segments come off the ring and go to the mouth, one just behind the other */
@@ -172,7 +273,7 @@ export class Treats {
     if (was(.78)) this.juice(.5);
     if (t < EAT) return; this.fly.forEach(q => { q.o.visible = false; }); this.fly.length = 0;
     if (this.n < 4) { this.s = 'open'; return; }
-    this.s = 'out'; this.t = 0;
+    this.s = 'trash'; this.t = 0; this.kind = this.look = 'peel'; this.wedges.forEach(w => this.home(w)); this.wedges.forEach(w => { w.visible = false; });
     C.toast(pick(['Солодка! 🍊', 'Пахне святом 🎄', 'Вітамінка! 🧡']) + (this.K.mands ? '' : ' Миска порожня!'));
   }
 }
