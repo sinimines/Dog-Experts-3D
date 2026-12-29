@@ -10,5 +10,17 @@ export const MP = {
   smoke() { },                   // I have just sat down at the hookah
   yes: () => false,              // Y or N while an invitation is on the screen
   kart: null,                    // the racing cabinet for two (kart.js)
+  /* what the person one plays does in the house (acts.js) */
+  roll: false,                   // I am on skates
+  view() { },                    // the camera, after it has been placed
+  skates: () => null,            // E on the skates
+  pet: () => null,               // E and F on a pet
+  gear: () => null,              // E on a leash or an overall in the wardrobe
+  cat: () => false,              // the cat is wanted on the sofa
+  soft: () => false,             // my own dog lets me by
+  dog: () => false,              // a dog walked by a player: true = it has been moved
+  yard: () => false,             // the same outside
+  outside: () => undefined,      // E and F on it there
+  hold: () => null,              // where my hand with the leash is
   hid: () => false,              // and has the computer one already left the room
 };
