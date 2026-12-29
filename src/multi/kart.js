@@ -32,7 +32,7 @@ export class Kart {
       else { this.drop(); if (A.busy) { this.toast(`Місця потрібні для гонки: ${this.nick(k.on[0])} і ${this.nick(k.on[1])}`); A.stand(); } }
     }
     if (A.duel) {
-      if (k.ph === 'idle' && (k.why || !this.started)) { if (this.started) this.lost = true; else { this.drop(); this.toast(k.pid && k.pid !== you ? 'Гонку скасовано: друга машинка вийшла' : 'Гонку скасовано'); if (A.s !== 'in') A.toMenu(); } }
+      if (k.ph === 'idle' && (k.why || !this.started)) { if (this.started) this.lost = true; else { this.drop(); this.toast(k.pid && k.pid !== you ? 'Гонку скасовано: друга машинка вийшла' : 'Гонку скасовано'); if (A.busy && A.s !== 'in') A.toMenu(); } }
       if (k.at === this.at) {
         const f = k.fin.find(q => q.pid === this.riv.pid); if (f && !this.riv.done) { this.riv.done = 1; this.riv.end = this.now; if (!this.over) A.big(`${this.riv.nick}: фініш!`, 1.6, '#ffffff'); }
         if (k.out.includes(this.riv.pid) && !this.riv.gone) { this.riv.gone = true; if (!this.over) this.toast(`${this.riv.nick}: вихід із гонки. Твій час іде далі`); }
@@ -63,7 +63,7 @@ export class Kart {
   begin(k) {
     const { A, C } = this, you = this.net.you, pid = k.on.find(q => q !== you), q = this.players.all.get(pid); if (!q || !C.playing()) { this.net.send({ t: 'koff' }); return; }
     this.at = k.at; this.started = this.lost = this.over = false; this.ended = null; this.mate = k.on[1] === you; this.late = null; this.paint = this.mate ? 'blue' : 'red'; this.other = this.mate ? 'red' : 'blue';
-    this.riv = Object.assign(newCar(this.mate ? 26 : -26), { pid, nick: q.nick, who: q.who, st: 0 }); A.duel = this; C.tone(660, .12, 'triangle', .1); C.tone(990, .2, 'triangle', .1, .12);
+    this.riv = Object.assign(newCar(this.mate ? 28 : -28), { pid, nick: q.nick, who: q.who, st: 0 }); A.duel = this; C.tone(660, .12, 'triangle', .1); C.tone(990, .2, 'triangle', .1, .12);
     if (A.s === 'in') return; if (A.busy) return A.start();
     /* from anywhere in the house, the roof or the yard */
     $('#fade').classList.add('on'); C.me.hop = 1; C.after(.45, () => {
@@ -98,7 +98,7 @@ export class Kart {
       const u = 1 - Math.exp(-dt * 11); r.w += (w - r.w) * u; r.h += (h / 100 - r.h) * u; r.vz = (z - r.z) * 11; r.z += (z - r.z) * (1 - Math.exp(-dt * 20)); r.air = r.z > 3;
     }
     /* the line is always a little late, so the picture sees to it that the two bodies never stand in each other: aside, or behind if the snow is too near */
-    let dw = 0, ds = 0; { const [e, b] = [gap(r.s - m.s), r.w - m.w]; if (Math.abs(e) < 78 && Math.abs(b) < 51 && Math.abs(r.z - m.z) < 22) { const sd = Math.sign(b) || (this.mate ? 1 : -1), w = [m.w + sd * 52, m.w - sd * 52].find(q => Math.abs(q) <= EDGE + 3 && (q === m.w + sd * 52 || Math.abs(e) > 60 || A.s !== 'race')); if (w != null) dw = w - r.w; else ds = (Math.sign(e) || -1) * 80 - e; } }
+    let dw = 0, ds = 0; { const [e, b] = [gap(r.s - m.s), r.w - m.w]; if (Math.abs(e) < 98 && Math.abs(b) < 55 && Math.abs(r.z - m.z) < 22) { const sd = Math.sign(b) || (this.mate ? 1 : -1), w = [m.w + sd * 56, m.w - sd * 56].find(q => Math.abs(q) <= EDGE + 3 && (q === m.w + sd * 56 || Math.abs(e) > 84 || A.s !== 'race')); if (w != null) dw = w - r.w; else ds = (Math.sign(e) || -1) * 101 - e; } }
     const q = 1 - Math.exp(-dt * 30); r.dw = (r.dw || 0) + (dw - (r.dw || 0)) * q; r.ds = (r.ds || 0) + (ds - (r.ds || 0)) * q;
     const on = !r.gone && !this.lost && !(r.end && now - r.end > 5000 && A.s === 'race'); c.visible = c.sh.visible = on; if (on) { A.pose(c, { ...r, s: r.s + r.ds, w: r.w + r.dw }, r.st, dt); if (this.tag) this.tag.scale.set(64, 12, 1).multiplyScalar(cl(c.position.distanceTo(A.cp) / 230, .75, 5)); }
     if ((A.s === 'race' || A.s === 'over') && now - this.sent > SEND) { this.sent = now; const R = q => Math.round(q); this.net.send({ t: 'k', s: [R(m.s), R(m.w), R(m.h * 100), R(m.z), R(m.v), m.nt > 0 ? 1 : 0, A.k.steer] }); }
