@@ -7,6 +7,7 @@ import { canvasTex } from './fx.js';
 import { WORK, EVERYONE } from './guests.js';
 import { PRINTS } from './printer.js';
 import { floorOf } from './nav.js';
+import { Cctv } from './cctv.js';
 import { ARNI, DOG, CAT } from './names.js';
 const PI = Math.PI, W = 1024, H = 658, Y0 = 715, TILT = .28, KEY = 'ny3d.work', V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = u => u * u * (3 - 2 * u), pick = a => a[Math.floor(Math.random() * a.length)];
 const OURS = { Ashlyn: 'Ешлін', Teresa: 'Оля', Lisa: 'Ліза', Daimon: 'Даймон', Ave: 'Соня', April: 'Даша' }, nick = n => OURS[n] || (EVERYONE.find(a => a.name === n) || {}).nick || n;
@@ -117,19 +118,20 @@ function photo(C, k) {
   const x = c.getContext('2d'), im = x.createImageData(S, S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const a = (j * S + i) * 4, b = ((S - 1 - j) * S + i) * 4; for (let q = 0; q < 3; q++) im.data[a + q] = 255 * Math.pow(Math.min(1, px[b + q] / 255 * 2.6), 1 / 2.2); im.data[a + 3] = 255; } x.putImageData(im, 0, 0); return c;
 }
 
-/* ---------- 5. who is where ---------- */
+/* ---------- 5. a camera in every room ---------- */
+/* the live picture (cctv.js) lies on the screen as a sheet of its own, in this place of the 1024 × 658 */
+const LIVE = [32, 92, 960, 450];
 const ROOMS = [['Головна кімната', -130, 130, -285, 0], ['Покерна', 136, 336, -285, -95], ['Кухня', -330, -138, -222, -46], ['Бібліотека', 40, 336, 715, 886], ['Спортзал', -326, -86, 715, 886]];
 function room(C, p) { const f = floorOf(p.x, p.y); if (f === 3) return 'надворі'; if (f === 2) return 'на даху'; if (p.y < 400 && C.wardrobe.has(p.x, p.y)) return 'у гардеробній'; const i = ROOMS.findIndex(r => p.x >= r[1] - 4 && p.x <= r[2] + 4 && p.y >= r[3] - 4 && p.y <= r[4] + 4); return i >= 0 ? ['у головній кімнаті', 'у покерній', 'на кухні', 'у бібліотеці', 'у спортзалі'][i] : p.x < -131 ? 'у ванній' : 'десь у будинку'; }
 class Cams {
-  constructor(o) { this.o = o; this.i = 0; this.hi = -9; }
+  constructor(o) { this.o = o; this.i = 0; this.hi = -9; this.newsAt = 560; }
   here() { const { C } = this.o, r = ROOMS[this.i]; return Object.keys(C.P).map(k => ({ k, p: C.P[k], q: C.P[k].root })).filter(({ k, q }) => q.parent && q.visible && !(C.floors.yard.pairs || {})[k] && !(q.position.y < 400 && C.wardrobe.has(q.position.x, q.position.y)) && q.position.x >= r[1] - 4 && q.position.x <= r[2] + 4 && q.position.y >= r[3] - 4 && q.position.y <= r[4] + 4); }
-  e() { return ['помахати в камеру', () => { const { C } = this.o, L = this.here().filter(a => a.p.wave && !/^(gsd|pup|cat)$/.test(a.k)); C.sfx.chime(); this.hi = C.T(); this.n = L.length; for (const a of L) a.p.wave(2.4); }]; }
-  f() { return ['інша камера', () => { this.o.C.sfx.click(); this.i = (this.i + 1) % ROOMS.length; this.hi = -9; }]; }
+  e() { return ['помахати в камеру', () => { const { C } = this.o, L = this.here().filter(a => a.p.wave && !/^(gsd|pup|cat)$/.test(a.k)); C.sfx.chime(); this.hi = C.T(); this.o.next = 0; this.n = L.length; for (const a of L) a.p.wave(2.4); }]; }
+  f() { return ['інша камера', () => { this.o.C.sfx.click(); this.i = (this.i + 1) % ROOMS.length; this.hi = -9; this.o.next = 0; }]; }
   draw(x, T) {
-    const r = ROOMS[this.i], L = this.here(), w = r[2] - r[1], h = r[4] - r[3], su = 940 / w, sv = 440 / h, ox = 42, oy = 98, { me } = this.o.C; x.fillStyle = '#101820'; x.fillRect(0, 0, W, H); bar(x, 'Камера: ' + r[0] + ' 📹', '#24505a', Math.floor(T) % 2 ? '🔴 REC' : 'REC'); box(x, ox, oy, 940, 440, 16, '#1d3a40'); x.strokeStyle = '#3f7f80'; x.lineWidth = 4; x.beginPath(); x.roundRect(ox, oy, 940, 440, 16); x.stroke(); x.fillStyle = '#ffffff10'; for (let i = 1; i < 8; i++) x.fillRect(ox + i * 940 / 8, oy, 2, 440); for (let i = 1; i < 5; i++) x.fillRect(ox, oy + i * 440 / 5, 940, 2);
-    const put = (a, b, c, icon, name) => { const u = cl(ox + (a - r[1]) * su, ox + 26, ox + 940 - 26), v = cl(oy + (r[4] - b) * sv, oy + 26, oy + 440 - 40); x.fillStyle = c; x.beginPath(); x.arc(u, v, 21, 0, 7); x.fill(); text(x, icon, u, v + 11, 28, '#fff', 600, 40, 'center'); text(x, name, cl(u, ox + 70, ox + 940 - 70), v + 46, 24, '#eafffb', 600, 150, 'center'); };
-    for (const { k, q } of L) put(q.position.x, q.position.y, { gsd: '#b57f49', pup: '#4c4b57', cat: '#ee8f3c' }[k] || '#2f8f88', T - this.hi < 2.4 && !/^(gsd|pup|cat)$/.test(k) ? '👋' : { gsd: '🐕', pup: '🐕', cat: '🐈' }[k] || '🙂', { gsd: ARNI, pup: DOG.nom, cat: CAT.short }[k] || nick(k)); if (r[3] > 400 && me.x >= r[1] && me.x <= r[2] && me.y > 400) put(me.x, me.y, '#ffd166', '⭐', 'Ти');
-    text(x, T - this.hi < 4 ? (this.n ? `Помахали у відповідь: ${this.n} 👋` : 'Нікого. Помахала рослина 🌿') : L.length ? `У кадрі: ${L.length}` : 'У кадрі тихо й порожньо', W / 2, 612, 36, '#bfeee6', 600, 940, 'center');
+    const r = ROOMS[this.i], L = this.here(), me = r[0] === 'Бібліотека'; x.fillStyle = '#101820'; x.fillRect(0, 0, W, H); bar(x, 'Камера: ' + r[0] + ' 📹', '#24505a', Math.floor(T) % 2 ? '🔴 наживо' : 'наживо'); box(x, ...LIVE, 4, '#1d3a40'); text(x, 'Вмикаю камеру…', W / 2, 330, 40, '#7fb8b4', 600, 900, 'center');
+    const who = L.map(({ k }) => ({ gsd: ARNI, pup: DOG.nom, cat: CAT.short }[k] || nick(k))); if (me) who.push('ти ⭐');
+    const s = T - this.hi < 4 ? (this.n ? `Помахали у відповідь: ${this.n} 👋` : 'Нікого. Помахала рослина 🌿') : who.length ? 'У кадрі: ' + who.join(', ') : 'У кадрі тихо й порожньо', a = lines(x, s, 30, 940).slice(0, 2); a.forEach((t, i) => text(x, t, W / 2, (a.length > 1 ? 584 : 604) + i * 40, 30, '#bfeee6', 600, 950, 'center'));
   }
 }
 
@@ -168,10 +170,15 @@ export class Laptops {
     this.big = canvasTex(W, H, () => { }); this.big.generateMipmaps = false; this.big.minFilter = THREE.LinearFilter; const mat = map => { const m = new THREE.MeshBasicMaterial({ map }); m.userData.dim = 1; return m; }; this.bigM = mat(this.big);
     this.list = APPS.map(([x, s, App]) => { const r = new THREE.Group(), l = new THREE.Group(), t = canvasTex(256, 165, () => { }), m = mat(t), i = WORK.findIndex(w => w.do === 'type' && w.x === 248 + x && Math.sign(w.y - 807) === s); r.position.set(248 + x, Y0 + 92 + s * 12.6, 18); r.rotation.z = s < 0 ? 0 : PI; l.position.set(0, 3.5, .6); l.rotation.x = -TILT; const p = new THREE.Mesh(new THREE.PlaneGeometry(9.8, 6.3), m); p.rotation.x = PI / 2; p.position.set(0, -.1, 3.6); l.add(p); r.add(l); L.g.add(r); r.updateMatrixWorld(true); const c = p.getWorldPosition(V()), n = V(0, 0, 1).transformDirection(p.matrixWorld); return { i, s, seat: WORK[i], t, m, p, c, n, app: new App(this) }; });
     for (const o of this.list) { const q = o.seat, b = [q.x - 6, q.x + 6, 807 + o.s * 9 - 6, 807 + o.s * 9 + 6, 18, 27]; C.hit({ box: b, name: 'Ноутбук', when: () => !this.on && (this.mine(o) || !C.me.seat && this.taken(o)), e: () => this.mine(o) ? ['до екрана', () => this.open(o)] : ['зазирнути через плече', () => this.open(o, true)] }); }
+    /* the live picture: a sheet just before the screen of that laptop */
+    { const o = this.tv = this.list.find(q => q.app instanceof Cams), [a, b, w, h] = LIVE, u = 9.8 / W, v = 6.3 / H; this.live = new Cctv(C, 768, 360); this.next = 0; this.liveM = mat(this.live.rt.texture); const p = this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(w * u, h * v), this.liveM); p.position.set((a + w / 2) * u - 4.9, 3.15 - (b + h / 2) * v, .03); p.visible = false; o.p.add(p); }
     /* what E, F and R do while the screen is in front of the eyes */
     this.aim = { name: 'Ноутбук', low: 1, e: () => this.peek ? ['відійти', () => this.close()] : this.on ? this.on.app.e() : null, f: () => this.peek || !this.on ? null : this.on.app.f(), r: () => this.peek ? null : ['озирнутися', () => this.close()] };
   }
-  mats() { return [...this.list.map(o => o.m), this.bigM]; }
+  mats() { return [...this.list.map(o => o.m), this.bigM, this.liveM]; }
+  get watched() { return this.on === this.tv; }
+  /* a new picture about once a second, a little faster while people wave; on a weak computer less often */
+  shoot() { const T = this.C.T(); if (!this.watched || T < this.next || this.C.st.floor !== 1) return; const q = this.C.quality(), a = this.tv.app; this.live.size(q); if (!this.live.take(a.i, this.tv.p)) return; this.sheet.visible = true; this.next = T + (T - a.hi < 2.6 ? [.7, .4, .25][q] : [2, 1.2, .8][q]); }
   taken(o) { return this.C.guests.taken('work', o.i); }
   mine(o) { const m = this.C.me.seat; return !!m && Math.hypot(m.x - o.seat.x, m.y - o.seat.y) < 4; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) { /* only this visit then */ } }
@@ -182,7 +189,7 @@ export class Laptops {
   close() { if (!this.on) return; this.last = this.on; this.on = null; this.peek = false; document.body.classList.remove('lap'); }
   paint(o, big) {
     const T = this.C.T(), t = big ? this.big : o.t, c = t.userData.c, x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); x.textBaseline = 'alphabetic'; o.app.draw(x, T, big);
-    if (big && !this.peek) { if (this.news) { box(x, 470, 86, 534, 66, 20, '#1a0f30f2'); text(x, this.news, 494, 129, 29, '#fff', 600, 490); } const p = this.pop; if (p && T - p.t < 1.4) { const u = (T - p.t) / 1.4; x.globalAlpha = 1 - u; for (let i = 0; i < 7; i++) text(x, p.e, W / 2 + (i - 3) * 120, 430 - u * (180 + i * 53 % 90), 54, '#fff', 600, 90, 'center'); x.globalAlpha = 1; } }
+    if (big && !this.peek) { if (this.news) { const y = o.app.newsAt || 86; box(x, 470, y, 534, 66, 20, '#1a0f30f2'); text(x, this.news, 494, y + 43, 29, '#fff', 600, 490); } const p = this.pop; if (p && T - p.t < 1.4) { const u = (T - p.t) / 1.4; x.globalAlpha = 1 - u; for (let i = 0; i < 7; i++) text(x, p.e, W / 2 + (i - 3) * 120, 430 - u * (180 + i * 53 % 90), 54, '#fff', 600, 90, 'center'); x.globalAlpha = 1; } }
     t.needsUpdate = true;
   }
   /* leans the eyes to the screen; after the game has put the camera where the player is */
