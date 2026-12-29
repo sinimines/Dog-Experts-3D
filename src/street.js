@@ -78,7 +78,7 @@ export class Street {
     for (let i = 0; i < n && !q.t; i++) {
       const was = P.x; P.x += q.v.x * h; P.y += q.v.y * h; const f = Math.exp(-h * .55); q.v.x *= f; q.v.y *= f;
       const off = (x, y, r, vx, vy, e) => { const dx = P.x - x, dy = P.y - y, d = Math.hypot(dx, dy) || .01; if (d >= r) return; const a = dx / d, b = dy / d, v = (q.v.x - vx) * a + (q.v.y - vy) * b; P.x = x + a * r; P.y = y + b * r; if (v < 0) { q.v.x -= v * a * (1 + e); q.v.y -= v * b * (1 + e); if (v < -30) C.noise2(.05, .08, 'highpass', 1500); } };
-      if (me.z < 34) off(me.x - YX, me.y - YY, 7.4, me.vx, me.vy, .6); for (const o of this.y.L) if (o[3] !== 'ball') off(o[0], o[1], o[2] + 2.4, 0, 0, .5);
+      if (me.z < 37) off(me.x - YX, me.y - YY, 7.4, me.vx, me.vy, .6); for (const o of this.y.L) if (o[3] !== 'ball') off(o[0], o[1], o[2] + 2.4, 0, 0, .5);
       if (was <= gx - 1 && P.x > gx - 1 && Math.abs(P.y - gy) < 11.4) { q.t = 1.7; P.x = gx + 6; this.goal(); break; }
       for (const s of [-1, 1]) off(gx, gy + s * 13, 3.3, 0, 0, .7); if (P.x > gx - 1 && P.x < gx + 14 && Math.abs(P.y - gy) < 15.5) { if (was <= gx - 1) { P.x = gx - 1.1; q.v.x *= -.5; } else { const s = Math.sign(P.y - gy) || 1; P.y = gy + s * 15.5; q.v.y = Math.abs(q.v.y) * s * .6; } }
       const u = (P.x - px) / (rx - 4), v = (P.y - py) / (ry - 4), e = Math.hypot(u, v); if (e > 1) { P.x = px + u / e * (rx - 4); P.y = py + v / e * (ry - 4); let a = u / (rx - 4), b = v / (ry - 4); const l = Math.hypot(a, b); a /= l; b /= l; const c = q.v.x * a + q.v.y * b; if (c > 0) { q.v.x -= 1.6 * c * a; q.v.y -= 1.6 * c * b; if (c > 25) C.noise2(.07, .12, 'lowpass', 500); } }
