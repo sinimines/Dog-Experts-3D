@@ -10,7 +10,7 @@ import { HOMIES, EVERYONE } from '../guests.js';
 import DATA from '../people-data.json';
 import { randomWho } from './names.js';
 const PI = Math.PI, LATE = 160, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, u) => a + (b - a) * u;
-export const PLACE = ['на ґанку', 'кімната', 'покерна', 'кухня', 'ванна', 'сходи', 'гардеробна', 'бібліотека', 'спортзал', 'дах', 'надворі', 'дискотека'];
+export const PLACE = ['на ґанку', 'кімната', 'покерна', 'кухня', 'ванна', 'сходи', 'гардеробна', 'бібліотека', 'спортзал', 'дах', 'надворі', 'дискотека', 'на перегонах'];
 export const lookOf = who => who.name ? EVERYONE.find(a => a.name === who.name) : randomWho(who.rnd).over;
 export const nickOf = who => who.name ? lookOf(who).nick || who.name : randomWho(who.rnd).nick;
 export const colorOf = who => DATA.teams[lookOf(who).team] || '#6fdc8c';
@@ -18,7 +18,7 @@ export const colorOf = who => DATA.teams[lookOf(who).team] || '#6fdc8c';
 export const tint = pid => ['#ff6b5e', '#4ea3f2', '#6fdc8c', '#ffd166', '#c792ff', '#7bdff2', '#ff9f43', '#ff8cc4'][(pid - 1) % 8];
 export const newPerson = who => who.name ? new Person(who.name) : new Person('Courier', randomWho(who.rnd).over);
 
-const label = nick => {
+export const label = nick => {
   const t = canvasTex(512, 96, (x, w, h) => { x.font = '700 50px Rubik,sans-serif'; const l = Math.min(w - 8, x.measureText(nick).width + 52); x.fillStyle = '#1a0f30d0'; x.beginPath(); x.roundRect((w - l) / 2, 8, l, 78, 39); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(nick, w / 2, h / 2 + 1, w - 40); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(26, 4.9, 1); s.center.set(.5, 0); return s;
 };
@@ -70,7 +70,7 @@ export class Players {
       const s = k < .5 ? a : c, x = mix(a[0], c[0], k), y = mix(a[1], c[1], k), z = mix(a[2], c[2], k); r.set(x, y, z);
       if (!q.seen) { q.seen = 1; p.yaw = a[3] + PI; } p.yawTo = mix(0, wrap(c[3] - a[3]), k) + a[3] + PI; p.yaw += wrap(p.yawTo - p.yaw) * (1 - Math.exp(-dt * 14)); p.yawTo = p.yaw;
       const pose = s[4], fast = B && !far ? Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.max(.05, (B.at - A.at) / 1000) : 0; p.speed = pose === 0 && fast > 4 ? fast : 0; p.setPose(p.speed > 80 ? 'run' : 'rest', pose === 1 ? 'sit' : pose === 2 ? 'lift' : '');
-      { const m = C.me; p.root.visible = !(q.away && q.s[6] === 11) && !(z > 0 && Math.abs(z - m.z + G.eye) < 40 && Math.hypot(x - m.x, y - m.y) < (floorOf(x, y) === 2 ? 15 : 0)); }   /* on the roof people pass through each other: not through my eyes */
+      { const m = C.me; p.root.visible = !(q.away && q.s[6] === 11) && !(z > 0 && Math.abs(z - m.z + this.G.eye) < 40 && Math.hypot(x - m.x, y - m.y) < (floorOf(x, y) === 2 ? 15 : 0)); }   /* on the roof people pass through each other: not through my eyes */
       if (q.away !== q.dim) { q.dim = q.away; q.tag.material.opacity = q.away ? .5 : 1; }
       const f = floorOf(x, y), zone = f || s[6] === 7 ? null : inWard(x, y) ? C.wardrobe.z : s[6] === 4 ? C.bath.z : s[6] === 5 ? C.stairs.z : null; if (zone !== p.zone || zone && (q.n = (q.n || 0) + 1) % 15 === 0) { relight(p.root, zone); relight(p.sh, zone); p.zone = zone; }
       const top = f === 2 ? this.G.roofTop(x, y, z) : f === 3 || pose ? null : C.floorZ(x, y); p.sh.visible = p.root.visible && top != null && z - top < 60; if (p.sh.visible) p.sh.position.set(x, y, top + .4);

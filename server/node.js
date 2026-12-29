@@ -68,5 +68,5 @@ server.on('upgrade', (req, sock, head) => {
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
   accept(sock, head, r);
 });
-setInterval(() => { for (const [code, d] of store) if (!rooms.has(code) && d.scores.every(s => Date.now() - s[3] >= TTL)) store.delete(code); }, 3600e3).unref();
+setInterval(() => { for (const [code, d] of store) if (!rooms.has(code) && [...d.scores, ...d.top || []].every(s => Date.now() - s[3] >= TTL)) store.delete(code); }, 3600e3).unref();
 server.listen(PORT, () => console.log(`rooms on ws://localhost:${server.address().port}/room/CODE${DEV ? ' (DEV)' : ''}`));

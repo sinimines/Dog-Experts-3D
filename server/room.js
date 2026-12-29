@@ -7,8 +7,10 @@ export const NAMES = ['Ashlyn', 'Teresa', 'Ave', 'Lisa', 'Daimon', 'Dana', 'Fred
 /* the pages that may enter: the game on Cloudflare and on GitHub Pages */
 export const ORIGIN = ['https://game.dog-experts-3d.workers.dev', 'https://sinimines.github.io'], LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/, PATH = /^\/room\/([abcdefghjkmnpqrstuvwxyz23456789]{6})$/;
 
-const MAX = 8, CONNS = 24, RECORDS = 100, TTL = 12 * 3600e3, HI = 60e3, QUIET = 30e3, QUIET_AWAY = 180e3, GRACE = 15e3, WAIT = 8e3, COUNT = 3e3, AFTER = 90e3, LONG = 900e3, SHOW = 15e3, MIN_RUN = 20e3, TOP = 40, PLACE = [5, 3, 2];
+const MAX = 8, CONNS = 24, RECORDS = 100, TTL = 12 * 3600e3, HI = 60e3, QUIET = 30e3, QUIET_AWAY = 180e3, GRACE = 15e3, WAIT = 8e3, COUNT = 3e3, AFTER = 90e3, LONG = 900e3, SHOW = 15e3, MIN_RUN = 20e3, TOP = 40, PLACE = [5, 3, 2],
+  ASK = 20e3, SEAT = 7e3, ROAD = 90e3, ROAD_MAX = 170e3, ROAD_MIN = 50e3, TOPS = 30;   // the arcade: time to answer, to sit down, the limit of the road, the end for everybody, faster is impossible
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, flag = v => v === 0 || v === 1, enc = new TextEncoder();
+const parked = (why = '', pid = 0) => ({ ph: 'idle', by: 0, on: [], no: [], at: 0, until: 0, fin: [], out: [], res: null, win: 0, why, pid });
 const idle = () => ({ ph: 'idle', at: 0, until: 0, on: [], steps: {}, fin: [], out: [], bones: {}, res: null });
 
 function cleanWho(w) {
@@ -17,11 +19,13 @@ function cleanWho(w) {
   return int(w.rnd, 0, 2 ** 31) && typeof w.nick === 'string' && w.nick.length <= 24 && /^\p{L}[\p{L} '’ʼ-]*$/u.test(w.nick) ? { rnd: w.rnd, nick: w.nick } : null;
 }
 const cleanPos = s => Array.isArray(s) && s.length === 7 && s.every(v => Number.isFinite(v) && Math.abs(v) < 1e6) && int(s[4], 0, 2) && int(s[6], 0, 12) ? s.slice() : null;
+const cleanCar = s => Array.isArray(s) && s.length === 7 && s.every(v => Number.isFinite(v) && Math.abs(v) < 1e5) ? s.slice() : null;
 
 export class Room {
   constructor(env) {
-    this.env = env; this.conns = new Map(); this.players = new Map(); this.records = new Map(); this.racers = new Map(); this.race = idle(); this.level = 1; this.nextPid = 1; this.due = Infinity; this.cancel = null;
+    this.env = env; this.conns = new Map(); this.players = new Map(); this.records = new Map(); this.racers = new Map(); this.race = idle(); this.kart = parked(); this.top = []; this.level = 1; this.nextPid = 1; this.due = Infinity; this.cancel = null;
     const d = env.load(); if (d) { this.level = int(d.level, 0, 2) ? d.level : 1; for (const [id, pid, pts, at] of d.scores || []) if (env.now() - at < TTL) { this.records.set(id, { pid, pts, at }); this.nextPid = Math.max(this.nextPid, pid + 1); } }
+    if (d) this.top = (d.top || []).filter(q => env.now() - q[3] < TTL);
     this.saved = this.pack();
   }
   get empty() { return !this.conns.size && !this.players.size; }
@@ -71,7 +75,7 @@ export class Room {
     }
     const changed = back && JSON.stringify(p.who) !== JSON.stringify(who);
     p.who = who; p.cid = c.cid; p.gone = 0; c.pl = p; p.rec.at = now;
-    this.env.send(c.cid, { t: 'welcome', you: p.rec.pid, now, players: [...this.players.values()].map(o => this.card(o)), level: this.level, race: this.race });
+    this.env.send(c.cid, { t: 'welcome', you: p.rec.pid, now, players: [...this.players.values()].map(o => this.card(o)), level: this.level, race: this.race, kart: this.kart, ktop: this.tops() });
     if (changed) this.others(p, { t: 'left', pid: p.rec.pid });
     if (!back || changed) { this.others(p, { t: 'join', player: this.card(p) }); this.roomChanged(); }
     this.save();
@@ -85,7 +89,7 @@ export class Room {
   leave(p) {
     this.save(); this.players.delete(p.id); this.others(p, { t: 'left', pid: p.rec.pid }); this.roomChanged();
     if (this.race.ph === 'go') this.out(p.rec.pid); else this.lineUp();
-    if (!this.players.size) { this.race = idle(); this.racers.clear(); }
+    this.kartOff(p.rec.pid); if (!this.players.size) { this.kart = parked(); this.race = idle(); this.racers.clear(); }
   }
 
   /* ---------- what a player does ---------- */
@@ -110,6 +114,17 @@ export class Room {
         if (!run || !(R.steps[pid] >= TOP) || now - R.at < MIN_RUN) return;
         p.backBy = 0; R.fin.push({ pid, ms: now - R.at }); if (R.fin.length === 1) R.until = Math.min(R.until, now + AFTER);
         if (!this.finishIfDone()) this.sendRace(); return;
+      /* the arcade: two cars */
+      case 'kask': if (this.kart.ph === 'ask' && this.kart.by !== pid) return this.kartGo(pid); if (this.kart.ph === 'idle' || this.kart.ph === 'end') { this.kart = { ...parked(), ph: 'ask', by: pid, until: now + ASK }; this.sendKart(); } return;
+      case 'kyes': if (this.kart.ph === 'ask' && this.kart.by !== pid) this.kartGo(pid); return;
+      case 'kno': { const K = this.kart; if (K.ph !== 'ask' || K.by === pid || K.no.includes(pid)) return; K.no.push(pid); if ([...this.players.values()].every(o => o.rec.pid === K.by || K.no.includes(o.rec.pid))) this.kart = parked('no', K.by); this.sendKart(); return; }
+      case 'koff': this.kartOff(pid); return;
+      case 'k': {
+        const s = cleanCar(m.s), K = this.kart; c.ktok = Math.min(5, (c.ktok ?? 5) + (now - (c.kAt ?? now)) * .012); c.kAt = now; if (!s || c.ktok < 1 || K.ph !== 'race' || !K.on.includes(pid)) return;
+        c.ktok--; for (const o of this.players.values()) if (o !== p && o.cid !== null && K.on.includes(o.rec.pid)) this.env.send(o.cid, { t: 'k', pid, s, at: now }); return;
+      }
+      case 'kfin': { const K = this.kart; if (K.ph !== 'race' || !this.driving(pid) || !int(m.ms, ROAD_MIN, ROAD_MAX) || m.ms > now - K.at + 1500) return; K.fin.push({ pid, ms: m.ms }); this.record(p, m.ms); if (!this.kartEnd()) this.sendKart(); return; }
+      case 'ktime': if (int(m.ms, ROAD_MIN, ROAD)) this.record(p, m.ms); return;
       case 'bye': c.pl = null; c.hiBy = now + HI; this.leave(p); this.env.send(c.cid, this.roomMsg()); return;
     }
   }
@@ -145,6 +160,27 @@ export class Room {
     this.all({ t: 'pts', pts }); this.save();
   }
 
+  /* ---------- the arcade: idle → ask → race → end; `end` stays until the next invitation ---------- */
+  sendKart() { this.all({ t: 'kart', kart: this.kart }); }
+  driving(pid) { const K = this.kart; return K.on.includes(pid) && !K.out.includes(pid) && !K.fin.some(f => f.pid === pid); }
+  kartGo(pid) { const at = this.env.now() + SEAT; this.kart = { ...parked(), ph: 'race', by: this.kart.by, on: [this.kart.by, pid], at, until: at + ROAD_MAX }; this.sendKart(); }
+  kartOff(pid) {
+    const K = this.kart; if (K.ph === 'ask' && K.by === pid) { this.kart = parked('off', pid); this.sendKart(); }
+    else if (K.ph === 'race' && this.driving(pid)) { if (this.env.now() < K.at) { this.kart = parked('off', pid); this.sendKart(); } else { K.out.push(pid); if (!this.kartEnd()) this.sendKart(); } }
+  }
+  /* in time and first = won; nobody in time = nobody won */
+  kartEnd(force) {
+    const K = this.kart; if (!force && K.on.some(pid => this.driving(pid))) return false;
+    K.res = K.on.map(pid => ({ pid, ms: K.fin.find(f => f.pid === pid)?.ms ?? null })).sort((a, b) => (a.ms ?? 1e9) - (b.ms ?? 1e9));
+    K.win = K.res[0].ms !== null && K.res[0].ms <= ROAD ? K.res[0].pid : 0; K.ph = 'end'; K.until = 0; this.sendKart(); return true;
+  }
+  /* the board of the evening: the best time of every player */
+  tops() { return this.top.slice(0, 5).map(q => [q[1], q[2]]); }
+  record(p, ms) {
+    if (ms > ROAD) return; const was = this.top.find(q => q[0] === p.id); if (was && was[2] <= ms) return;
+    this.top = this.top.filter(q => q !== was).concat([[p.id, p.who.name || p.who.nick, ms, this.env.now()]]).sort((a, b) => a[2] - b[2]).slice(0, TOPS); this.all({ t: 'ktop', top: this.tops() }); this.save();
+  }
+
   /* ---------- one timer for all deadlines ---------- */
   quietBy(c) { return c.last + (c.pl?.away ? QUIET_AWAY : QUIET); }
   arm() {
@@ -152,6 +188,7 @@ export class Room {
     for (const c of this.conns.values()) d = Math.min(d, this.quietBy(c), c.pl ? Infinity : c.hiBy);
     for (const p of this.players.values()) d = Math.min(d, p.gone || Infinity, p.backBy || Infinity);
     if (R.ph === 'count') d = Math.min(d, R.at); else if (R.until) d = Math.min(d, R.until);
+    if (this.kart.until) d = Math.min(d, this.kart.until);
     if (this.cancel && d === this.due) return;
     if (d > this.due && d !== Infinity) return;                                  // fires early, looks, sets itself again
     this.cancel?.(); this.cancel = null; this.due = d;
@@ -164,6 +201,7 @@ export class Room {
       if (p.gone && now >= p.gone) this.leave(p);
       else if (p.backBy && now >= p.backBy) { p.backBy = 0; if (!p.roof && this.race.ph === 'go') this.out(p.rec.pid); }
     }
+    { const K = this.kart; if (K.until && now >= K.until) { if (K.ph === 'ask') { this.kart = parked('time', K.by); this.sendKart(); } else this.kartEnd(true); } }
     if (this.race === R) {
       if (R.ph === 'wait' && now >= R.until) { Object.assign(R, { ph: 'count', at: now + COUNT, until: 0 }); this.sendRace(); }
       else if (R.ph === 'count' && now >= R.at) this.go();
@@ -176,12 +214,12 @@ export class Room {
   /* ---------- the score outlives the room for 12 h; positions are never stored ---------- */
   pack() {
     const scores = [...this.records].filter(([, r]) => r.pts > 0).sort((a, b) => b[1].at - a[1].at).slice(0, RECORDS).map(([id, r]) => [id, r.pid, r.pts, r.at]);
-    return { level: this.level, scores };
+    return this.top.length ? { level: this.level, scores, top: this.top } : { level: this.level, scores };
   }
   save() {
     const now = this.env.now(), here = new Set(); for (const p of this.players.values()) { p.rec.at = now; here.add(p.rec); }
     for (const [id, r] of this.records) if (!here.has(r) && (now - r.at >= TTL || (this.records.size > RECORDS && !r.pts))) this.records.delete(id);
-    const d = this.pack(); if (!d.scores.length && !this.saved.scores.length && d.level === this.saved.level) return;
+    const d = this.pack(); if (!d.scores.length && !this.saved.scores.length && !d.top && d.level === this.saved.level) return;
     this.saved = d; this.env.save(d);
   }
 }

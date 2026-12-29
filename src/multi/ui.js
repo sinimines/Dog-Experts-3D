@@ -22,8 +22,8 @@ const clock = ms => { if (ms == null) return '—'; const t = Math.floor(ms / 10
 const drop = e => { if (e.detail > 0) e.currentTarget.blur(); };
 
 export class UI {
-  constructor({ people = [], onPick = () => {}, onSay = () => {}, onSolo = () => {}, portrait = () => Promise.resolve(null) } = {}) {
-    Object.assign(this, { people, onPick, onSay, onSolo, portrait });
+  constructor({ people = [], onPick = () => {}, onSay = () => {}, onSolo = () => {}, onAnswer = () => {}, portrait = () => Promise.resolve(null) } = {}) {
+    Object.assign(this, { people, onPick, onSay, onSolo, onAnswer, portrait });
     this.isReady = false; this.room = { taken: [], n: 0, full: false, state: 'connecting', link: '' };
     this.tab = 'me'; this.name = null; this.seed = null; this.load();
     if (this.seed == null) this.seed = newSeed();
@@ -162,7 +162,7 @@ export class UI {
   left() {
     this.start.classList.remove('hide'); document.body.classList.remove('mp-in');
     this.phrases(false); this.listBox.classList.remove('open'); this.listBtn.setAttribute('aria-expanded', false);
-    this.list([]); this.race(null); this.result(null); this.net(null);
+    this.list([]); this.race(null); this.result(null); this.net(null); this.invite(null);
     this.drawPick();
   }
 
@@ -186,6 +186,10 @@ export class UI {
     addEventListener('keydown', e => { if (e.code === 'Escape' || /^(Digit|Numpad)[1-6]$/.test(e.code)) this.phrases(false); });
     /* the connection */
     this.netBox = add(el('p.hide', { id: 'mp-net', role: 'status' }));
+    /* somebody calls to the racing cabinet */
+    const no = btn('button.mp-soft', {}, el('kbd', null, 'N'), 'Не зараз'), yes = btn('button.mp-enter', {}, el('kbd', null, 'Y'), 'Їду!');
+    no.onclick = e => { drop(e); this.onAnswer(false); }; yes.onclick = e => { drop(e); this.onAnswer(true); };
+    this.invText = el('b'); this.invBar = el('i'); this.invBox = add(el('div.hide', { id: 'mp-inv', role: 'alert' }, this.invText, el('span', null, 'Перегони PawChamp, 1:30 на трасу'), el('div.mp-invbar', null, this.invBar), el('div.mp-foot', null, no, yes)));
     /* the race */
     this.raceHead = el('b'); this.raceUl = el('ul');
     this.raceBox = add(el('div.mp-panel.hide', { id: 'mp-race' }, this.raceHead, this.raceUl));
@@ -215,6 +219,12 @@ export class UI {
         el('span.mp-nm', null, (p.away ? '⏳ ' : '') + p.nick), where ? el('span.mp-at', null, where) : null,
         p.pts ? el('em', { title: 'Очки за вечір' }, String(p.pts)) : null);
     }));
+  }
+
+  /* { nick, left, all } in seconds, or null */
+  invite(v) {
+    const s = v ? `${v.nick} кличе на гонку!` : ''; if (s !== this.keys.inv) { this.keys.inv = s; if (s) text(this.invText, s); show(this.invBox, !!s); document.body.classList.toggle('mp-invited', !!s); }
+    if (v) this.invBar.style.transform = `scaleX(${Math.max(0, Math.min(1, v.left / v.all)).toFixed(3)})`;
   }
 
   net(msg) {

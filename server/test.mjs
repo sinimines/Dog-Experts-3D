@@ -87,6 +87,29 @@ await test('wait, count, false start, go', () => {
   w.run(2000); assert.equal(w.room.race.ph, 'go'); w.say(1, { t: 'level', n: 0 }); assert.equal(w.room.level, 2);
 });
 
+await test('the arcade: invitation, answers, race of two, board', () => {
+  const w = world(), a = w.join(1), b = w.join(2), c = w.join(3), K = cid => w.last(cid, 'kart').kart;
+  w.say(2, { t: 'kyes' }); assert.equal(w.all(1, 'kart').length, 0);                       // nobody asked
+  w.say(1, { t: 'kask' }); assert.deepEqual([K(3).ph, K(3).by, K(3).until - w.t], ['ask', a, 20e3]);
+  w.say(1, { t: 'kyes' }); assert.equal(K(1).ph, 'ask'); w.say(2, { t: 'kno' }); assert.deepEqual(K(1).no, [b]); w.say(3, { t: 'kno' }); assert.deepEqual([K(1).ph, K(1).why], ['idle', 'no']);
+  w.say(1, { t: 'kask' }); w.run(20000); assert.deepEqual([K(2).ph, K(2).why], ['idle', 'time']);
+  w.say(1, { t: 'kask' }); w.say(1, { t: 'koff' }); assert.equal(K(2).why, 'off');
+  w.say(1, { t: 'kask' }); w.say(3, { t: 'kask' }); assert.deepEqual([K(2).ph, K(2).on], ['race', [a, c]]);      // two who ask at once meet
+  w.say(2, { t: 'kyes' }); w.say(2, { t: 'kask' }); assert.deepEqual(K(2).on, [a, c]);
+  w.say(3, { t: 'koff' }); assert.deepEqual([K(1).ph, K(1).pid], ['idle', c]);            // before the start: called off
+  w.say(1, { t: 'kask' }); w.say(2, { t: 'kyes' }); w.clear(); w.say(1, { t: 'k', s: [1, 2, 3, 0, 5, 0, 0] }); assert.equal(w.all(2, 'k').length, 1); assert.equal(w.all(3, 'k').length + w.all(1, 'k').length, 0);
+  for (const s of [[1], [1, 2, 3, 0, 5, 0, 'x'], null]) w.say(1, { t: 'k', s }); w.say(3, { t: 'k', s: [1, 2, 3, 0, 5, 0, 0] }); assert.equal(w.all(2, 'k').length, 1);
+  for (let i = 0; i < 30; i++) w.say(1, { t: 'k', s: [1, 2, 3, 0, 5, 0, 0] }); assert(w.all(2, 'k').length <= 6);
+  w.say(1, { t: 'kfin', ms: 60000 }); assert.equal(w.room.kart.fin.length, 0); w.keep(77000, [1, 2, 3]); w.say(1, { t: 'kfin', ms: 1000 }); assert.equal(w.room.kart.fin.length, 0);
+  w.say(2, { t: 'kfin', ms: 69800 }); w.say(1, { t: 'kfin', ms: 69500 }); assert.deepEqual([K(3).ph, K(3).win, K(3).res], ['end', a, [{ pid: a, ms: 69500 }, { pid: b, ms: 69800 }]]);   // by the clock, not by who told first
+  assert.deepEqual(w.last(3, 'ktop').top, [[NAMES[0], 69500], [NAMES[1], 69800]]);
+  w.say(2, { t: 'ktime', ms: 64000 }); w.say(2, { t: 'ktime', ms: 80000 }); w.say(3, { t: 'ktime', ms: 95000 }); assert.deepEqual(w.last(3, 'ktop').top, [[NAMES[1], 64000], [NAMES[0], 69500]]);
+  /* late: finishes, but nobody wins; a lost line: the other goes on alone */
+  w.say(1, { t: 'kask' }); w.say(2, { t: 'kyes' }); w.keep(107000, [1, 2, 3]); w.say(1, { t: 'kfin', ms: 99000 }); w.room.closed(2); w.keep(16000, [1, 3]); assert.deepEqual([K(1).ph, K(1).win, K(1).out], ['end', 0, [b]]);
+  const w2 = world(w.disk); w2.join(4); assert.deepEqual(w2.last(4, 'welcome').ktop[0], [NAMES[1], 64000]); assert.equal(w2.last(4, 'welcome').kart.ph, 'idle');
+  /* nobody finishes: it ends by itself */
+  w.join(2); w.say(1, { t: 'kask' }); w.say(2, { t: 'kyes' }); w.keep(178000, [1, 2, 3]); assert.deepEqual([K(1).ph, K(1).win], ['end', 0]);
+});
 await test('finish rules, 90 s, score, bones once, total for the evening', () => {
   const { w, cids } = started(5);
   w.say(1, { t: 'step', i: 45 }); w.say(1, { t: 'step', i: 3 }); assert.equal(w.room.race.steps[1], 45); assert.equal(w.all(2, 'step').length, 1);
