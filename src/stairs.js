@@ -53,9 +53,9 @@ export class Stairs {
   areas(up) { const land = [X0 + 5.6, X1 - 5.6, -9, Y1 - 5.4]; return up ? [land, [B0 + 5.2, B1 - 5.4, TY + 9, -8]] : [[F0 + 5.2, F1 - 5.2, -106, -8], land]; }
   /* how high the ground is */
   height(x, y, up) { if (up) return 48 + 48 * cl((-13 - y) / 72); return x > X0 - 2 && x < X1 && y > -95 ? 48 * cl((y + 91) / 72) : 0; }
-  /* the wall above the opening to the poker room: with the head higher than the opening one bumps into it, from either side, and slides down along it. feet = how high they are */
+  /* the wall above the opening to the poker room: with the head higher than the opening one bumps into it, from either side, and slides down along it. feet = how high they are; a jump from the floor of the poker room (20) just fits under it */
   bump(oy, x, y, feet) {
-    if (this.C.me.up || x < X0 - 4 || x > OX1 + 4 || feet + 40 < OZ) return y; const to = oy >= FACE && y < FACE ? FACE : oy <= BACK && y > BACK ? BACK : y;
+    if (this.C.me.up || x < X0 - 4 || x > OX1 + 4 || feet + (oy <= BACK ? 37 : 40) < OZ) return y; const to = oy >= FACE && y < FACE ? FACE : oy <= BACK && y > BACK ? BACK : y;
     if (to !== y && Math.abs(this.C.me.vy) > 40 && this.C.T() - (this.hit || -9) > .5) { this.hit = this.C.T(); noise(.1, .22, 'lowpass', 320); tone(92, .12, 'sine', .1, 0, 60); } return to;
   }
   has(x, y, up) { return !!up || (y < 20 && x > X0 - 2 && x < X1 + 2 && y > -97); }
