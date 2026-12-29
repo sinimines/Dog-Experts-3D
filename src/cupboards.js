@@ -315,7 +315,7 @@ export class Cupboards {
   }
 
   /* ---------- the vegetables ---------- */
-  veg() { const b = this.vegBox, was = b.want, { me } = this.C; if (!was && this.someone(b)) return V(me.x, me.y, me.z - 19); /* somebody stands before the crate: the vegetable comes from the player's side */ if (!was) { b.set(1); b.until = this.C.T() + 2.2; } else if (b.until) b.until = this.C.T() + 2.2; return V(b.o[0], KY + 3 - b.ext, 7); }
+  veg() { const b = this.vegBox, was = b.want, { me } = this.C; if (!was && this.someone(b)) return V(me.x, me.y, me.z - 22); /* somebody stands before the crate: the vegetable comes from the player's side */ if (!was) { b.set(1); b.until = this.C.T() + 2.2; } else if (b.until) b.until = this.C.T() + 2.2; return V(b.o[0], KY + 3 - b.ext, 7); }
 
   /* ---------- the bin: throwing into it, tying the bag, taking it out ---------- */
   toss() { const { C } = this, it = C.hand.it; if (!it || !it.trash) return; if (this.bin.full) return this.say('Повний! Спершу винеси пакет 🗑️', V(-269, -66, 20)); if (this.bin.open()) it.toss(); }
