@@ -7,6 +7,7 @@ import { Picture, moving, solid } from './render.js';
 import { Suitcase } from './suitcase.js';
 import { Neon } from './neon.js';
 import { Guests, EVERYONE, HOMIES } from './guests.js';
+import { April } from './april.js';
 import { Hookah } from './hookah.js';
 import { Poker } from './poker.js';
 import Lounge from './lounge.js';
@@ -221,7 +222,7 @@ function objects() {
   pet('cat', 9, 13, 'Котик', ['погладити', () => { love('cat'); P.cat.wake = T + 6; sfx.purr(); say('cat', claws.on ? 'Не заважай, я зайнятий! 😼' : P.cat.on === 'sofa' ? 'Мур-р-р… ще! 🧡' : 'Мур-р-р 🧡'); }], ['розбудити', () => { P.cat.wake = T + 6; sfx.meow(); say('cat', 'Мяу?! 🐾'); }]);
 }
 /* ---------- setup ---------- */
-let neon, picM = [], dogT = [], scr, rgb, steamT = 0, guests, hookah, poker, lounge, envs = [];
+let neon, picM = [], dogT = [], scr, rgb, steamT = 0, guests, april, hookah, poker, lounge, envs = [];
 const YF_ = -285; async function build() { const ANX = [await loadAnnex(window.FLOOR2FPS), await loadAnnex(window.GYMFPS)]; delete window.FLOOR2FPS; delete window.GYMFPS;
   Object.assign(N, await loadRoom(window.ROOMFPS, window.KITCHENFPS)); delete window.ROOMFPS; delete window.KITCHENFPS; const room = home, kit = annex; scene.add(room, kit); const BZ = new Zone('b', [-330, -138, -315, -228, 0, 90], [-236, -262, 40]), SZ = new Zone('s', [172, 236, -89, 10, 0, 150], [204, -42, 92]); await loadZones(window.BATHFPS, [BZ, SZ]); delete window.BATHFPS;
   for (const n of ['shell', 'trim']) { cutHole(N[n], [-134, -126, -251, -229, -1, 58]); cutHole(N[n], [173, 206, -100, -92, -1, 58]); cutHole(N[n], [WGAP[0], WGAP[1], -297, -282, -1, 58]); } cutHole(N.porch, [WX0 - 6, WX1 + 6, WY0 - 6, WY1 + 3, -12, 114]); cutHole(N.porch, [WGAP[0], WGAP[1], -300, -282, -12, 58]); cutHole(N.porch, [-345, -137.5, -330, -222.5, -12, 60]);                                       // the ways to the bathroom and to the stairs
@@ -266,6 +267,7 @@ const YF_ = -285; async function build() { const ANX = [await loadAnnex(window.F
     jump = new Jump(C, meshes.filter(m => m.name !== 'dogbed').concat([N.chair], ward.solid().filter(m => m.name !== 'dogbed'), Object.values(BZ.N))); C.jump = jump; guests.stands(); for (const n of ['Ashlyn', 'Ave']) { HOME[n].from = beside(HOME[n], [[69, -149, 17]]); P[n].at = HOME[n].from; } for (const k in P) P[k].key = k; crowd(P, me, () => T); Person.floor = Beast.floor = ground; }
   /* reflections: a picture of the room itself */
   relight(1); lounge.tick(.016); const pm = new THREE.PMREMGenerator(R), SH = [N.shell, N.kshell], shell = SH.map(o => o.material); SH.forEach((o, i) => { o.material = shell[i].userData.plain; }); kitchen.shine(1, 1); scene.updateMatrixWorld(true); envs = [V(0, -150, 40), V(236, -205, 34), V(-236, -150, 40)].map(p => pm.fromScene(scene, .01, 1, 2600, { position: p }).texture); SH.forEach((o, i) => { o.material = shell[i]; }); scene.environment = envs[0]; scene.environmentIntensity = .8; for (const k in N) N[k].material.needsUpdate = true; for (const [z, o] of [[BZ, bath], [SZ, stairs], [ward.z, ward]]) { SH.forEach((o, i) => { o.material = shell[i].userData.plain; }); o.tick(3, true); z.reflect(R, scene, pm); SH.forEach((o, i) => { o.material = shell[i]; }); }
+  april = new April(C); extra.push(april); april.home();
   floors.env(pm); pic = new Picture(R, scene, cam); pic.shells = [N.shell, N.kshell, BZ.shell, SZ.shell, ...floors.shells]; pic.before.push(bath.reflect.bind(bath)); floors.pic = pic; pic.outdoors = [N.porch, OUT.g]; pic.smoky = () => hookah.smoke.L.length; pic.cut = unseen; R.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.near ?? a.z) - (b.object.near ?? b.z) || a.id - b.id);                  // near things first: what they cover is not coloured at all
   if (MULTI) { Object.setPrototypeOf(P, MP.people); MP.ready({ C, enter, eye: EYE, mode: () => mode, cellar: () => hatch.cellar.full }); }
   size();
@@ -314,7 +316,7 @@ const PLUG = new Set(['Люстра', 'Пульт світла', 'Неон «lo-
 function act(k) { if (mode !== 'play' || paused || floors.yard.key(k)) return; if (hookah.use) { if (k === 'f') hookah.next(); return; } if (!aim) return; const a = val(aim[k]); if (a && st.power < .5 && PLUG.has(aim.name) && !(blackout.e > .5 && GARL.has(aim.name))) { sfx.click(); toast(pick(['Світла ж нема 🔌', 'Клац… і нічого 🙃', 'Без струму не працює 🔦'])); return; } if (a) a[1](); hintKey = '?'; }
 
 /* ---------- enter / leave ---------- */
-const intro = { t: 0 }; function enter() { if (mode !== 'porch') return; sndInit(); lock(); mode = 'enter'; intro.t = 0; intro.y0 = me.yaw; intro.p0 = me.pitch; intro.k = 0; $('start').classList.add('hide'); sfx.knock(); }
+const intro = { t: 0 }; function enter() { if (mode !== 'porch') return; april.home(); sndInit(); lock(); mode = 'enter'; intro.t = 0; intro.y0 = me.yaw; intro.p0 = me.pitch; intro.k = 0; $('start').classList.add('hide'); sfx.knock(); }
 function introTick(dt) { const t = intro.t += dt; const op = cl((t - .7) / .9, 0, 1) * (1 - cl((t - 3.7) / .7, 0, 1)); doors.intro(op); if (t > .7 && !intro.k) { intro.k = 1; sfx.creak(); } const u = ez(cl((t - 1.1) / 2.4, 0, 1)); me.x = 0; me.y = mix(-372, -263, u); me.z = EYE + Math.abs(Math.sin(u * 9)) * .8; me.yaw = mix(intro.y0, 0, cl(t / 1, 0, 1)); me.pitch = mix(intro.p0, -.07, cl(t / 1.4, 0, 1));
   if (t > 2.6 && intro.k === 1) { intro.k = 2; mode = 'enter'; for (const n of TEAM) P[n].lookAt = [null, T + 5]; }
   if (t > 3.7 && intro.k === 2) { intro.k = 3; sfx.thud(); mode = 'play'; document.body.classList.add('play'); TEAM.forEach((n, i) => after(.2 + i * .25, () => P[n].wave(1.8))); P.Ashlyn.eng = T + 4; say('Ashlyn', 'О, привіт! Заходь, заходь! 👋', null, 3.6); after(1.2, () => { say('Daimon', 'Йо! 👋', null, 2.4); sfx.bark(); P.gsd.happy = T + 4; P.gsd.hop = 1; }); after(2.4, () => say('Teresa', 'Обережно, тут погоня! 🧦', null, 2.8)); after(4.2, () => say('Lisa', 'Ліворуч тепер кухня, праворуч покерна! 🍲♠️', null, 4)); } }
