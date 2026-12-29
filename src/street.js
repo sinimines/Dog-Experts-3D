@@ -1,5 +1,6 @@
 /* What one can do on the street: skate and shoot the puck, roast a marshmallow at the camp fire, roll a snowman, pour a cup of cocoa and carry it anywhere.
    Looks are in street-set.js, walking and the dogs in yard.js. Coordinates of the yard: the front door is at (0, 0). */
+import { MP } from './multi/hook.js';
 import * as THREE from 'three';
 import { Person } from './people.js';
 import { make, mat, fabric } from './mesh.js';
@@ -174,7 +175,7 @@ export class Street {
   scan(L) { for (const c of this.cast) if (c.on) { const r = c.p.root.position; L.push([r.x - YX, r.y - YY, 7.3, c.p]); } if (this.roll) L.push([this.rb.x, this.rb.y, this.rb.r, 'ball']); }
   /* somebody is called to the house: where they set off from, if they were here */
   called(n) { const L = this.cast && this.cast.find(c => c.n === n && c.on); if (!L) return null; L.on = false; L.p.root.visible = false; const [x, y] = this.y.at(L.p), a = onIce(x, y) ? RIM : x < -150 && Math.hypot(x - FIRE[0], y - FIRE[1]) < 60 ? seat(1, 32) : [x, y]; return [...a, L.p.yaw]; }
-  who() { for (const L of this.cast) { const busy = this.y.walkers.some(q => q.p.name === L.n && (q.t <= 0 || q.out)); if (busy === L.on) { L.on = !busy; if (L.on && L === this.daimon) { L.ph = 'fire'; L.t = 40; L.p.hold(null); } } L.p.root.visible = L.on; } }
+  who() { for (const L of this.cast) { const busy = MULTI ? MP.gone(L.n) || this.y.walkers.some(q => q.p.name === L.n && (q.t <= 0 || q.out)) : this.y.walkers.some(q => q.p.name === L.n && (q.t <= 0 || q.out)); if (busy === L.on) { L.on = !busy; if (L.on && L === this.daimon) { L.ph = 'fire'; L.t = 40; L.p.hold(null); } } L.p.root.visible = L.on; } }
   tick(dt) {
     const { C, S } = this, T = C.T(), { me } = C, x = me.x - YX, y = me.y - YY; this.who(); this.skaters(dt); this.daim(dt); this.puckTick(dt); this.toast(dt); this.man(dt); this.thief(); this.beg();
     S.flames.forEach((m, i) => { const k = 1 + .11 * Math.sin(T * (9 + i * 2.3) + i) + .07 * Math.sin(T * 17.3 + i * 2); m.scale.set(1 + .05 * Math.sin(T * 7 + i), 1 + .05 * Math.cos(T * 6.1 + i), k); m.rotation.z = Math.sin(T * .7 + i) * .25; }); S.glow.on = .9 + .08 * Math.sin(T * 11) + .06 * Math.sin(T * 6.7); { const d = Math.hypot(x - FIRE[0], y - FIRE[1]); this.fire.vol(.05 * cl(1 - d / 190) ** 2 * (.8 + .2 * Math.sin(T * 9))); if (d < 230 && (this.spark = (this.spark || 0) - dt) < 0) { this.spark = .22 + Math.random() * .3; C.FX.add('puff', V(YX + FIRE[0] + (Math.random() - .5) * 9, YY + FIRE[1] + (Math.random() - .5) * 9, 24), { size: .8, a: .9, color: '#ffb347', v: V((Math.random() - .5) * 5, (Math.random() - .5) * 5, 15 + Math.random() * 9), life: 1.3, sway: 1 }); if (Math.random() < .35) C.noise2(.03, .09 * cl(1 - d / 190), 'highpass', 1400 + Math.random() * 1500, 1.2); } }

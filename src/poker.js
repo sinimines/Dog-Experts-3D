@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mat, make, LITMAT } from './mesh.js';
 import { canvasTex } from './fx.js';
+import { MP } from './multi/hook.js';
 import { SEAT, EVERYONE, HOMIES } from './guests.js';
 import { RANKS, SUITS, rk, su, shuffle, score, kind, NAMES, pots, decide } from './cards.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PX = 236, PY = -196, TZ = 17.35, PI = Math.PI, label = r => RANKS[r] === 'T' ? '10' : RANKS[r].replace('J', 'В').replace('Q', 'Д').replace('K', 'К').replace('A', 'Т');
@@ -24,7 +25,7 @@ export class Poker {
   uv(m, c) { const u = m.geometry.attributes.uv, X = c % 8 * 132 / (8 * 132), Y = 1 - Math.floor(c / 8) * 188 / (7 * 188), w = 132 / (8 * 132), h = 188 / (7 * 188); u.setXY(0, X, Y); u.setXY(1, X + w, Y); u.setXY(2, X, Y - h); u.setXY(3, X + w, Y - h); u.needsUpdate = true; }
   flip(m) { m.fl = 0; } clear() { for (const m of this.cards) { this.root.remove(m); m.geometry.dispose(); } this.cards = []; this.show = 0; }
   /* ---------- sitting down ---------- */
-  sit() { const { C } = this; if (this.on) return; const s = SEAT[0]; C.sit(s.x, s.y - 1, 33, 0, [s.x - 14, s.y - 10]); C.me.pitch = -.42; C.me.on = this; this.on = true; C.free(true); this.el.classList.remove('hide'); this.stack = this.stack > 0 ? this.stack : 1000; const n = C.guests.list.filter(a => a.dest === 'poker' && a.mode !== 'leave').length; if (n < 3) { const L = EVERYONE.map(a => a.name).filter(q => !HOMIES.includes(q) && !C.guests.A[q]).sort(() => Math.random() - .5).slice(0, 3 - n); L.forEach(q => C.guests.invite(q, 'poker', true)); C.toast('Кличу ' + L.join(', ') + ' за стіл…'); } this.phase = 'idle'; this.wait = 1; this.draw(); }
+  sit() { const { C } = this; if (this.on) return; const s = SEAT[0]; C.sit(s.x, s.y - 1, 33, 0, [s.x - 14, s.y - 10]); C.me.pitch = -.42; C.me.on = this; this.on = true; C.free(true); this.el.classList.remove('hide'); this.stack = this.stack > 0 ? this.stack : 1000; const n = C.guests.list.filter(a => a.dest === 'poker' && a.mode !== 'leave').length; if (n < 3) { const L = EVERYONE.map(a => a.name).filter(MULTI ? q => !HOMIES.includes(q) && !C.guests.A[q] && !MP.gone(q) : q => !HOMIES.includes(q) && !C.guests.A[q]).sort(() => Math.random() - .5).slice(0, 3 - n); L.forEach(q => C.guests.invite(q, 'poker', true)); C.toast('Кличу ' + L.join(', ') + ' за стіл…'); } this.phase = 'idle'; this.wait = 1; this.draw(); }
   leave() { this.on = false; this.C.free(false); this.el.classList.add('hide'); const me = this.pl.find(p => p.me); if (me) this.stack = me.stack + (this.phase !== 'idle' && !me.fold ? me.put : 0); this.pl = []; this.queue = []; this.phase = ''; this.turn = null; this.clear(); this.chips(); this.dbtn.visible = false; }
   hint() { return [['W', 'встати з-за столу'], ['G', 'покликати ще когось']]; }
   /* ---------- one hand ---------- */
