@@ -17,7 +17,7 @@ const DOGS = [
   { k: 'pup', n: 'Teresa', D: 29, side: 18, R: 3.75, print: 4.4, wait: [-100, -222], spot: [-114, -331], name: DOG.name, nom: DOG.nom }];
 /* the dog is still turning round: where to stand next to it is not known yet */
 const turning = p => Math.abs(Math.atan2(Math.sin(p.yawTo - p.yaw), Math.cos(p.yawTo - p.yaw))) > .06;
-const OWNER = ['Ешлін', 'Оля'], HALL = [-46, -232], SINK = [-181, -283.5], PAIL = [-148, -279], ATPAIL = [-161, -276], FADE = 55, WET = 60;
+const OWNER = ['Ешлін', 'Оля'], HALL = [-46, -232], SINK = [-168.5, -286], PAIL = [-148, -279], ATPAIL = [-161, -276], FADE = 55, WET = 60;
 /* what a dog wears outside: the overall (only the standing dog has it) and a wide collar. The torso bends together with the dog, the sleeves follow its legs (gait.js) */
 const overall = (big, c, c2) => { const F = fabric(c, 1.4), T = fabric(c2, 2), D = fabric(shade(c, -.25), 1.6), o = new THREE.Group();
   const m = make(g => {
@@ -96,10 +96,10 @@ export class Walk {
       if (w.t > .7 && (w.tr > .16)) { w.tr = 0; C.FX.add(pick(['💧', '🫧', '🫧']), V(lx + (Math.random() - .5) * 4, ly + (Math.random() - .5) * 4, 3), { size: 1.7, v: V((Math.random() - .5) * 9, (Math.random() - .5) * 9, 9), g: 20, life: .8 }); if (Math.random() < .3 && C.me.y < 0 && C.me.y > -290) noise(.22, .07, 'bandpass', 900 + Math.random() * 500, 1.2); }
       at(.6, () => C.say(d.n, pick(['Одна лапка… 🐾', 'Стій-стій, ще трішки 🫧']))); at(4.4, () => C.say(d.n, 'І ще дві! Молодець 🧼')); if (w.t > 8.2) { d.p.set('sit'); C.FX.burst(d.p.headPos(), ['✨', '🫧'], 9); C.sfx.bark(big ? 1 : 1.25); C.say(d.n, pick(['Чисто! Біжи 💛', 'Готово, лапки блищать ✨'])); d.wet = T + WET; d.ph = 'shake'; d.sh = d.shook = 0; d.next = T + WET; this.dirt = 1; this.give(p); next('back', ...SINK); } return; }
     if (w.ph === 'back') { if (this.carry(w, walk)) next('pour'); return; }
-    if (w.ph === 'pour') { this.sink(w); this.level = cl(1 - w.t / 1.4); at(.1, () => { if (this.near()) C.sfx.pour(); }); if (w.t < 1.4 && w.tr > .07) { w.tr = 0; C.FX.add('💧', V(-181 + Math.random() * 4, -302, 26), { size: 1.6, v: V(0, -3, 2), g: 40, life: .4 }); } at(1.8, () => { this.dirt = 0; this.tap(1); }); if (w.t > 4) { this.tap(0); next('put', ...ATPAIL); } return; }
+    if (w.ph === 'pour') { this.sink(w); this.level = cl(1 - w.t / 1.4); at(.1, () => { if (this.near()) C.sfx.pour(); }); if (w.t < 1.4 && w.tr > .07) { w.tr = 0; C.FX.add('💧', V(-179 + Math.random() * 4, -301, 26), { size: 1.6, v: V(0, -3, 2), g: 40, life: .4 }); } at(1.8, () => { this.dirt = 0; this.tap(1); }); if (w.t > 4) { this.tap(0); next('put', ...ATPAIL); } return; }
     if (w.ph === 'put') { if (!w.said) { if (!this.carry(w, walk)) return; w.said = 1; w.t = 0; } kneel(PAIL[0], PAIL[1], 7, 0); if (w.t > .8) { this.home(); p.setPose('rest', ''); next('tohands', ...SINK); } return; }
     if (w.ph === 'tohands') { if (walk()) next('hands'); return; }
-    if (w.ph === 'hands') { p.speed = 0; p.setPose('rest', ''); p.yawTo = face(p, -179, -306); const s = Math.sin(T * 9) * 1.2; p.reach = [V(-180.5 + s, -301, 28), V(-177.5 - s, -301, 28.5)]; at(.3, () => this.tap(1)); if (w.t > .6 && w.tr > .3) { w.tr = 0; C.FX.add('🫧', V(-179, -303, 28), { size: 1.4, v: V((Math.random() - .5) * 5, 2, 6), life: 1 }); } if (w.t > 3.2) { this.tap(0); this.done(w); } return; }
+    if (w.ph === 'hands') { p.speed = 0; p.setPose('rest', ''); p.yawTo = face(p, -179, -306); const s = Math.sin(T * 9) * 1.2; p.reach = [V(-176.4 + s * .6, -300, 26.8), V(-174 - s * .6, -298.2, 27)]; at(.3, () => this.tap(1)); if (w.t > .6 && w.tr > .3) { w.tr = 0; C.FX.add('🫧', V(-179, -303, 28), { size: 1.4, v: V((Math.random() - .5) * 5, 2, 6), life: 1 }); } if (w.t > 3.2) { this.tap(0); this.done(w); } return; }
   }
   /* everything is done: back to one's own business */
   done(w) { const { C } = this, { a, p } = w; p.reach = [null, null]; p.setPose('rest', ''); p.trail = null; p.fixed = 0; p.root.visible = true; a.walk = 0; a.act = null; a.mode = 'leave'; a.path = null; a.near = false; delete this.W[a.n]; if (this.user === w) { this.user = null; this.last = w; } if (C.guests.wait2 === w) C.guests.wait2 = null; C.guests.draw(); }
