@@ -5,9 +5,9 @@ import { make, mat, LITMAT } from './mesh.js';
 import { moving } from './render.js';
 import { inHand, flight, fly, side, V } from './hand.js';
 const PI = Math.PI, Y0 = 715, X = 329.6, Y = 6, TOP = 17.8, N = 6, HAND = V(2.6, -2.1, -9.5), sm = u => u * u * (3 - 2 * u), cl = v => Math.max(0, Math.min(1, v)), pick = a => a[Math.floor(Math.random() * a.length)];
-/* a cookie is a flat disc; every bite takes half circles out of its edge. left = bites still to take. It is drawn into q, so that the resting ones can share a mesh */
+/* a cookie is a flat disc; every bite takes half circles out of its edge. left = bites still to take. It is drawn into q, so that the resting ones can share a mesh. Also on the kitchen plate (snack.js) */
 const R0 = 1.75, BITE = [[[1.95, .62, .78], [1.95, -.62, .78]], [[.75, 1.05, .8], [.5, 0, .85], [.75, -1.05, .8]]];
-function cookie(q, left) {
+export function cookie(q, left) {
   const bites = BITE.slice(0, 3 - left).flat(), cx = left < 2 ? -.85 : 0, inside = (x, y) => Math.hypot(x, y) <= R0 && bites.every(([a, b, r]) => Math.hypot(x - a, y - b) >= r);
   const pts = Array.from({ length: 56 }, (_, i) => { const a = i / 56 * 2 * PI, c = Math.cos(a), n = Math.sin(a); let lo = 0, hi = 0; while (hi < 4 && inside(cx + c * (hi + .08), n * (hi + .08))) hi += .08; lo = hi; hi += .08; for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (inside(cx + c * m, n * m)) lo = m; else hi = m; } return new THREE.Vector2(cx + c * lo, n * lo); });
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: .34, bevelEnabled: true, bevelThickness: .09, bevelSize: .06, bevelOffset: -.06, bevelSegments: 1, curveSegments: 1 }).translate(0, 0, -.17), P = g.attributes.position.array;
