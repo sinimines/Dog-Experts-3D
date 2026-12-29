@@ -28,7 +28,7 @@ for (const p of ['audio/none.mp3', 'package.json', 'src/game.js', 'site', 'game.
 
 /* a new commit with the same files: only the pages are written; what is two versions old goes away */
 const s = JSON.parse(kv.get('site').b); kv.get('site').b = Buffer.from(JSON.stringify({ ...s, sha: '0'.repeat(40) })); puts = [];
-await update(env); assert.deepEqual(puts, ['index.html', 'razom.html', 'site']); assert.deepEqual(dels, ['game.js']);
+await update(env); assert.deepEqual(puts, ['index.html', 'razom.html', 'basement/index.html', 'site']); assert.deepEqual(dels, ['game.js']);
 
 /* GitHub fails in the middle: the site stays as it was */
 kv.get('site').b = Buffer.from(JSON.stringify({ ...s, sha: '1'.repeat(40) })); puts = [];
