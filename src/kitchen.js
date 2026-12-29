@@ -11,6 +11,8 @@ import { Meal } from './meal.js';
 import { Sink } from './sink.js';
 import { Grip, Treats, Espresso } from './snack.js';
 import { cookie } from './jar.js';
+import { Chop } from './chop.js';
+import { Cupboards } from './cupboards.js';
 import { TEA, EAT, TEAS } from './guests.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, S2 = [-1, 1], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, pick = a => a[Math.floor(Math.random() * a.length)], back = u => { u = cl(u); return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; };
 export const CT = 15.4, WALLY = -46;
@@ -27,7 +29,7 @@ export class Kitchen {
     this.C = C; const { scene, N, st } = C; this.g = new THREE.Group(); this.g.name = 'кухня'; scene.add(this.g); this.level = {}; this.off = {}; for (const k of GROUPS) this.level[k] = new THREE.Color(0, 0, 0); this.jobs = []; this.anim = []; st.kmood = 0; st.kfull = 0; this.T = C.T;
     for (const [n, k, s] of [['kch0', 13, 1], ['kch1', 13, 1], ['ksofa', 13, 1], ['kcurt', 1, 1.4], ['kcurtR', 1, 1.4]]) weave(N[n].geometry, k, s);
     this.spill = C.neon.line([-127, -126, 26], [-127, -102, 26], 34);                                             // warm light that falls out of the open door
-    this.grip = new Grip(C); this.solids(); this.lamps(); this.coffee(); this.kettle(); this.fridge(); this.small(); this.pictures(); this.meal = new Meal(C, this); this.coffees = new Espresso(this); this.treats = new Treats(this); this.hits(); this.light(1);
+    this.grip = new Grip(C); this.solids(); this.lamps(); this.coffee(); this.kettle(); this.fridge(); this.small(); this.pictures(); this.meal = new Meal(C, this); this.coffees = new Espresso(this); this.cupboards = new Cupboards(this); this.treats = new Treats(this); this.chop = new Chop(this); this.hits(); this.light(1);
   }
   put(o) { this.g.add(o); return o; } make(f, x = 0, y = 0, z = 0) { const o = moving(make(f)); o.position.set(x, y, z); return this.put(o); }
   run(d, f, end) { const j = { t: 0, d, f, end }; this.jobs.push(j); return j; }                                                    // f(0 … 1) for d seconds
@@ -91,9 +93,6 @@ export class Kitchen {
     this.fl = glow('#fff2d8', 22, .0); this.fl.position.set(-160.5, -60, 28); this.put(this.fl); this.inside.visible = false; }
   small() {
     const { C } = this;
-    /* the chopping board with a beetroot (as in the old kitchen), carrots, a knife */
-    this.make(q => { q.box(-6.4, 6.4, -4, 4, 0, .8, mat('#b98a55', .5, { kind: 'woodx', scale: 8 }), .3); const B = mat('#8a1f45', .35), B2 = mat('#c23a68', .4), G2 = mat('#5f9a4a', .5); q.se(-3.2, .6, 2, 1.7, 1.7, 1.35, B, 1, 1, 20, 12); q.tube([[-4.6, .8, 2.4], [-6.4, 1.4, 3.4], [-7.6, 1.2, 3.1]], [.3, .24, .1], G2); q.tube([[-4.6, .5, 2.4], [-6.2, -.4, 3.6], [-7.4, -1, 3.4]], [.3, .24, .1], G2); for (let i = 0; i < 4; i++) q.sub(-.4 + i * .9, .2, 1 + i * .04, { ry: .5 }).cyl(0, 0, 0, .3, 1.25, i % 2 ? B2 : B, 1.25, 18); for (const [x, y, a] of [[2.4, 2.4, .2], [3.2, 3, -.1]]) q.sub(x, y, 1.3, { rz: a, ry: PI / 2 }).lathe(0, 0, [[.06, -2.6], [.62, 1.8], [.4, 2.4]], mat('#f08a2a', .45), 12); }, -228, -53.4, CT);
-    this.knife = this.make(q => { q.box(-.1, .1, -2.6, 1.6, 0, 1.1, mat('#e6eaf0', .18, { metal: .35 }), .05); q.box(-.3, .3, 1.5, 4, .3, 1.2, mat('#4a2f1f', .5), .2); }, -224.8, -55, CT + .9); this.knife.rotation.z = .5;
     /* mandarins */
     this.make(q => { q.lathe(0, 0, [[1.6, 0], [3.4, 1.4], [4, 3], [3.7, 3], [3, 1.7]], mat('#f2ece0', .25), 32); q.torus(0, 0, 2.9, 3.85, .16, mat('#7f957c', .3)); }, -213.6, -53, CT); this.mands = 7; this.mand = [[0, 0, 2.6], [1.9, .3, 2.8], [-1.7, .8, 2.8], [.4, 1.9, 2.8], [.2, -1.8, 2.8], [.9, .9, 4.6], [-.7, -.2, 4.7]].map(([x, y, z]) => { const o = this.make(q => { q.se(0, 0, 0, 1.4, 1.4, 1.2, mat('#f08a24', .55, { kind: 'noise', scale: 4, c2: '#e07a18', bump: .2 }), 1, 1, 16, 10); q.cyl(0, 0, 1.1, 1.4, .14, mat('#4a7a3a', .6), .1, 6); }, -213.6 + x, -53 + y, CT + z); o.userData.z = CT + z; return o; });
     /* cookies: they appear when the oven rings */
@@ -128,14 +127,13 @@ export class Kitchen {
     hit({ box: [-261, -241, -63, -58, 1, 13], name: 'Духовка', e: () => this.ot ? ['печеться…', () => { }] : ['спекти печиво', () => { this.ot = this.T(); sfx.click(); sfx.whoosh(); this.say('ov', -251, -64, 20)('Шість секунд терпіння… 🍪'); this.run(6, u => { const k = Math.min(1, u * 5) * (1 - cl((u - .94) * 16)); this.oven.material.color.setRGB(1.25 * k, .5 * k, .12 * k); }, () => { this.ot = 0; this.oven.material.color.set('#000'); sfx.chime(); this.cookies = 7; this.cook.forEach((o, i) => { o.visible = true; this.run(.3 + i * .06, u => o.scale.setScalar(Math.max(.01, back(u)))); }); this.say('ov', -272, -54, 26)('Дзинь! Печиво готове 🍪'); }); }] });
     hit({ box: [-298, -282, -61, -47, CT - 2, CT + 12], name: 'Мийка', e: () => [this.sink.on ? 'закрутити кран' : 'помити руки', () => this.sink.turn()] });
     /* small things */
-    hit({ box: [-236, -220, -58, -49, CT, CT + 4], name: 'Дошка', e: ['нарізати буряк', () => { this.run(1.3, u => { this.knife.position.z = CT + .9 + Math.abs(Math.sin(u * PI * 5)) * 2; this.knife.position.x = -226.4 + u * 2; this.knife.rotation.z = 0; }, () => { this.knife.position.set(-224.8, -55, CT + .9); this.knife.rotation.z = .5; }); for (let i = 0; i < 5; i++) C.after(i * .26 + .1, () => sfx.tap()); this.say('bo', -228, -54, 25)(pick(['Чик-чик-чик! Руки рожеві 💗', 'Буряк підкорився 🔪', 'Соломкою, як вчила бабуся 👵'])); }] });
     hit({ box: [-235, -212, -55, -46, 34, 42], name: 'Спеції', e: ['понюхати', () => { sfx.glass(); this.say('sp', -223, -52, 46)(spice()); }] }); const spice = nxt(['Паприка. Апчхи! 🌶️', 'Куркума: тепер усе жовте 💛', 'Любисток. Пахне бабусею 🌿', 'Сіль. Просто сіль 🧂', 'Кориця: сьогодні печемо! 🍪', 'Секретна суміш. Не питай 🤫']);
     hit({ box: [-211.5, -197, -55, -46, 34, 46], name: 'Кулінарні книжки', e: ['почитати рецепт', () => { sfx.page ? sfx.page() : sfx.swoosh(); this.say('bk', -204, -52, 49)(recipe()); }] }); const recipe = nxt(['Борщ: буряк, терпіння й багато любові ❤️', 'Пампушки: часнику забагато не буває 🧄', 'Вареники: ліпити краще вдвох 🥟', 'Деруни: терти картоплю, не пальці 🥔', 'Кутя: секрет бабуся не записала 🤫']);
     hit({ box: [-196.5, -179, -55, -46, 34, 40], name: 'Чашки', e: ['дзенькнути', () => { for (let i = 0; i < 4; i++) C.after(i * .11, () => sfx.glass()); this.say('cu', -188, -52, 44)(pick(['По чашці для кожного, хто зазирне ☕', 'Теракотова чашка: улюблена Даші 🧡'])); }] });
     hit({ box: [-318, -285, -55, -46, 34, 40], name: 'Посуд', e: ['дзенькнути', () => { for (let i = 0; i < 4; i++) C.after(i * .12, () => sfx.glass()); this.say('pl', -304, -51, 45)(pick(['Сервіз на всю команду 🍽️', 'Обережно, це улюблена тарілка Лізи!'])); }] });  hit({ box: [-262, -240, -50, -46, 20, 31], name: 'Ополоники', e: ['подзеленчати', () => { for (let i = 0; i < 3; i++) C.after(i * .1, () => sfx.glass()); this.say('la', -251, -50, 34)('Дзень-бом! Обід? 🥄'); }] });
     hit({ box: [-264, -238, -61, -46, 45, 90], name: 'Витяжка', reach: 100, e: ['увімкнути', () => { C.noise2(2.4, .07, 'bandpass', 420, .8); this.say('ho', -251, -60, 44)('Шшшш… і жодного запаху 💨'); }] }); hit({ box: [-142, -138, -76, -54, 14, 47], name: 'Фартухи', e: ['приміряти', () => { sfx.swoosh(); C.toast(pick(['Тепер ти шеф-кухар! 👩‍🍳', 'Фартух личить. Борщ чекає 🍲'])); }] });
     hit({ box: [-206, -166, -224, -220, 30, 66], name: 'Картина', reach: 100, e: ['роздивитися', () => { sfx.click(); this.say('ar', -186, -218, 68)(pick(['Сонце сідає за чашками ☀️', 'Мінімалізм: три арки й гілочка 🌿'])); }] }); hit({ box: [-141, -137, -190, -158, 28, 67], name: 'Меню', reach: 100, e: ['прочитати', () => { sfx.click(); this.say('me', -142, -174, 68)(menu()); }] }); const menu = nxt(['Сьогодні борщ! Завтра… теж борщ 🍲', 'Дедлайни не подаємо 😌', 'Кава на вибір: чотири види ☕']);
-    hit({ box: [-198, -188, -218.5, -212.5, 15, 21], name: 'Радіо', e: () => [SND.music ? 'вимкнути' : 'лоу-фай для кухні', () => { if (SND.music) C.stopMusic(); else C.playMusic('lofi'); sfx.click(); }] }); hit({ box: [-174, -163, -220, -210, 15, 46], name: 'Сухоцвіти', e: ['торкнутися', () => { sfx.swoosh(); this.say('dr', -169, -214, 48)('Шурх-шурх 🌾'); }] }); hit({ box: [-212, -162, -222, -208.6, 0, 15], name: 'Комод', e: ['зазирнути', () => { sfx.creak(); this.say('cr', -186, -210, 22)(pick(['Скатертини, гірлянди й настільні ігри 🎲', 'Запас чаю на три зими 🍵'])); }] });
+    hit({ box: [-198, -188, -218.5, -212.5, 15, 21], name: 'Радіо', e: () => [SND.music ? 'вимкнути' : 'лоу-фай для кухні', () => { if (SND.music) C.stopMusic(); else C.playMusic('lofi'); sfx.click(); }] }); hit({ box: [-174, -163, -220, -210, 15, 46], name: 'Сухоцвіти', e: ['торкнутися', () => { sfx.swoosh(); this.say('dr', -169, -214, 48)('Шурх-шурх 🌾'); }] }); 
     
     const wea = nxt(['Сніг тихо сідає на ялинки 🌲', 'А надворі як у казці ❄️', 'Чай, вікно, сніг. Що ще треба? ☕']); hit({ box: [-334, -327, -166, -94, 25, 78], name: 'Вікно', reach: 110, e: ['змінити погоду', () => { C.weather(); this.say('wi', -326, -130, 70)(wea()); }] });
     /* places to sit */
@@ -149,6 +147,6 @@ export class Kitchen {
     const { C } = this, T = this.T(), { N, FX } = C; this.light(1 - Math.exp(-dt * 4)); for (const f of this.anim) f(); for (const j of this.jobs.slice()) { j.t += dt; const u = cl(j.t / j.d); j.f(u); if (u >= 1) { this.jobs.splice(this.jobs.indexOf(j), 1); if (j.end) j.end(); } }
     if (this.open && T > this.oT) { this.open = 0; C.sfx.thud(); } this.fk += (this.open - this.fk) * (1 - Math.exp(-dt * 6)); N.kfrdoor.rotation.z = -this.fk * 1.75; this.inside.visible = this.fk > .02; this.fl.material.opacity = .34 * this.fk * (C.st.power ?? 1);
     this.grip.rig.visible = !(C.slot && C.slot.cam > 0);   /* not in front of the close-up of the slot machine */ this.sink.tick(dt); const w = this.sway > T ? Math.sin((this.sway - T) * 2.4) * .1 * (this.sway - T) / 5 : Math.sin(T * .5) * .004; this.lantern.position.x = -264 + w * 26; this.lh.position.x = this.lantern.position.x;
-    this.coffees.tick(dt); this.treats.tick(dt); this.meal.tick(dt);
+    this.cupboards.tick(dt); this.chop.tick(dt); this.coffees.tick(dt); this.treats.tick(dt); this.meal.tick(dt);
   }
 }
