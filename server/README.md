@@ -7,6 +7,7 @@
 | `room.js` | усі правила кімнати |
 | `node.js` | запуск на звичайному комп'ютері |
 | `worker.js`, `wrangler.toml` | запуск на Cloudflare |
+| `site.js`, `site.toml`, `site-up.mjs` | сама гра за посиланням |
 | `test.mjs` | перевірка |
 
 ## Запустити вдома
@@ -39,7 +40,11 @@ DEV=1 node server/node.js
 ## Викласти саму гру на Cloudflare
 Сторінка живе окремо від сервера: https://game.dog-experts-3d.workers.dev (основна гра) і https://game.dog-experts-3d.workers.dev/razom (гра разом). Сама вона не оновлюється: після злиття в main з кореня гри:
 1. `node tools/site.mjs` складає папку `_site` (файл приходить із PR 63).
-2. `npx wrangler deploy -c server/site.toml`
+2. `node server/site-up.mjs` робить із неї один список `_site.json`.
+3. `npx wrangler kv bulk put _site.json --remote -c server/site.toml --binding FILES` викладає файли.
+4. `npx wrangler deploy -c server/site.toml`, лише якщо змінився сам `server/site.js`.
+
+Файли лежать у сховищі Workers KV, а не в «static assets»: так їх можна викласти й із хмарної сесії Claude.
 
 ## Ліміти
 Безкоштовно близько 100 000 запитів на добу, 20 повідомлень гравця рахуються за один. Восьмеро, що весь час рухаються, це приблизно 15 000 запитів на годину, тобто 6–7 годин гри на добу. Перед розгортанням звірте на сторінці цін Cloudflare: developers.cloudflare.com/durable-objects/platform/pricing
