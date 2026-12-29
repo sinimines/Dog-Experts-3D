@@ -6,6 +6,7 @@ import { glow, canvasTex } from './fx.js';
 import { SND, tone, noise } from './audio.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ez = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2, S2 = [-1, 1];
 const X0 = 172, X1 = 236, Y1 = 10, OX0 = 173, OX1 = 206, OZ = 58, YS = -88, TZ = 96, TY = -114, F0 = 173.2, F1 = 203.6, B0 = 207.2, B1 = 235.6, WIN = [190, 90, 13], BUL = [[204, -4, 116, 4.6], [196, -14, 104, 3.6], [212, -20, 126, 3.8]];
+const FACE = -83, BACK = -103;                                                                              // where the body stops at that wall: on the stairs, in the poker room
 const list = a => { let i = 0; return () => a[i++ % a.length]; };
 export class Stairs {
   constructor(C, zone) {
@@ -52,6 +53,11 @@ export class Stairs {
   areas(up) { const land = [X0 + 5.6, X1 - 5.6, -9, Y1 - 5.4]; return up ? [land, [B0 + 5.2, B1 - 5.4, TY + 9, -8]] : [[F0 + 5.2, F1 - 5.2, -106, -8], land]; }
   /* how high the ground is */
   height(x, y, up) { if (up) return 48 + 48 * cl((-13 - y) / 72); return x > X0 - 2 && x < X1 && y > -95 ? 48 * cl((y + 91) / 72) : 0; }
+  /* the wall above the opening to the poker room: with the head higher than the opening one bumps into it, from either side, and slides down along it. feet = how high they are; a jump from the floor of the poker room (20) just fits under it */
+  bump(oy, x, y, feet) {
+    if (this.C.me.up || x < X0 - 4 || x > OX1 + 4 || feet + (oy <= BACK ? 37 : 40) < OZ) return y; const to = oy >= FACE && y < FACE ? FACE : oy <= BACK && y > BACK ? BACK : y;
+    if (to !== y && Math.abs(this.C.me.vy) > 40 && this.C.T() - (this.hit || -9) > .5) { this.hit = this.C.T(); noise(.1, .22, 'lowpass', 320); tone(92, .12, 'sine', .1, 0, 60); } return to;
+  }
   has(x, y, up) { return !!up || (y < 20 && x > X0 - 2 && x < X1 + 2 && y > -97); }
   slide() {
     const { C } = this, { me, sfx } = C, R = F1 + 2.4, K = [[me.x, me.y, me.z, 0], [R, -84, 96 + 33, .42], [R, -20, 48 + 31, 1.05], [199, -5, 48 + 36, .42], [183, -13, 48 + 34, .3], [183, -84, 34, .95], [188, -112, 37, .5]], yaw = [0, 0, 0, PI * .55, PI, PI, PI]; let i = 1, t = 0; const y0 = me.yaw; sfx.whoosh(); C.say('stairs', 'Уі-і-і-і-і! 🎢', () => V(me.x - Math.sin(me.yaw) * 26, me.y + Math.cos(me.yaw) * 26, me.z + 4), 2.6); me.vx = me.vy = 0;
