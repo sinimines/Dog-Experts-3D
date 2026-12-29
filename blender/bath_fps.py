@@ -175,12 +175,12 @@ for i in range(210):
     rr = rng.uniform(.8, 2.1); _se(g, x, y, WL+rr*.25+max(0, (tx-x)/9), rr, rr, rr, FO, 1, 1, 13, 8)
 
 # ───────── corner behind the shower: toilet, paper, a basket of magazines
-g = Gp('btoi'); TL = mat('#8b2f42', .1); g.box(-308, -292, Y+.4, Y+6.4, 14, 32, TL, 1.6); g.box(-308.6, -291.4, Y+.2, Y+6.8, 32, 33.4, TL, .6); g.lathe(-300, Y+14, [(4, 0), (4.6, 1), (5.2, 8), (7, 13), (7.4, 14.4), (6, 14.5), (5, 11), (1, 9)], TL, 40, 1.25); g.torus(-300, Y+6.7, 27, 1, .4, BRA, 'y', 20)
-g.box(-304, -296, Y+5.5, Y+8, 11.5, 14.6, TL, .8)
+g = Gp('btoi'); TL = mat('#8b2f42', .1); LOW = .78                       # the seat is as high as the chairs; the lid, the seat ring and the water are live, src/bath.js
+g.box(-308, -292, Y+.4, Y+6.4, 14*LOW, 32*LOW, TL, 1.6); g.box(-308.6, -291.4, Y+.2, Y+6.8, 32*LOW, 33.4*LOW, TL, .6); g.lathe(-300, Y+14, [(r, h*LOW) for r, h in ((4, 0), (4.6, 1), (5.2, 8), (7, 13), (7.4, 14.4), (6, 14.5), (5, 11), (1, 9))], TL, 40, 1.25); g.torus(-300, Y+3.6, 33.6*LOW, 1, .4, BRA, 'z', 20)
+g.box(-304, -296, Y+5.5, Y+8, 11.5*LOW, 14.6*LOW, TL, .8)
 g.torus(-272, Y+1.6, 20, .7, .5, BRA, 'y', 16); g.tube([(-272, Y+1.4, 20), (-272, Y+4.4, 20), (-267.6, Y+4.4, 20)], .35, BRA); g.sub(-269.6, Y+4.4, 20, ry=PI/2).lathe(0, 0, [(.7, -1.9), (2, -1.9), (2, 1.9), (.7, 1.9)], mat('#f4ece6', .9), 26); g.box(-271.5, -267.7, Y+6, Y+6.25, 13.4, 20, mat('#f4ece6', .9), .05)
 g.lathe(-281, Y+7, [(3.6, 0), (4.2, .6), (4.6, 7), (4.2, 7), (3.8, 1)], mat('#7d4a35', .85, kind='knit', scale=5, c2='#5e3526'), 26)
 for i, (c, r) in enumerate((('#d9a6a4', -.2), ('#2f5f7a', .05), ('#c9964a', .28))): g.sub(-281+(i-1)*1.4, Y+7, 1.6, ry=r).box(-.35, .35, -2.6, 2.6, 0, 9, mat(c, .6), .1)
-g = Gp('blid', -300, Y+7.4, 15); g.se(0, 6.6, .45, 7.7, 9, .7, WOODY, .35, 1); 
 
 # ───────── north wall: towel ladder, bench, portrait and lamps over the tub
 NY = BY1; g = Gp('blad')
@@ -329,7 +329,7 @@ if MODE == 'preview':
         nm, a = v.split('='); a = [float(t) for t in a.split(',')]; co.location = P(*a[:3]); co.rotation_euler = (Vector(a[3:6])-Vector(a[:3])).to_track_quat('-Z', 'Y').to_euler(); cam.angle = math.radians(a[6]); S.render.film_transparent = False; S.render.filepath = OUT+'/'+nm+'.png'; S.render.resolution_x, S.render.resolution_y = 800, 450; S.cycles.samples = 20; bpy.ops.render.render(write_still=True)
     sys.exit()
 # what bake.py needs to know: things that stay separate meshes, longest edge, the grids of light probes, the colour that the walls throw back
-ALONE = {'blid', 'blamp', 'sdoor'}; LIM = 6; NAME, FILE, OUTJS = 'BATHFPS', 'bath_fps.py', 'bath-data.js'
+ALONE = {'blamp', 'sdoor'}; LIM = 6; NAME, FILE, OUTJS = 'BATHFPS', 'bath_fps.py', 'bath-data.js'
 ZONES = {'b': {'lo': [BX0+6, BY0+6, 7], 'st': [12, 12.5, 14], 'n': [16, 7, 6]}, 's': {'lo': [SX0+5, TY+6, 8], 'st': [10.8, 12, 15], 'n': [6, 10, 10]}}
 BOUNCE = {'b': '#71303f', 's': '#1d4d44', 'bfloor': '#8a5560', 'bceil': '#4b1b2b', 'sceil': '#2b2230'}
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bake.py')).read(), 'bake.py', 'exec'))
