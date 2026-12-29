@@ -30,7 +30,7 @@ export class Stairs {
     hit({ zone: 's', box: [B0 + 1, B1 - 1, TY - 1, TY + 4.4, TZ, TZ + 49], name: 'Двері на 2 поверх', reach: 90, e: ['зайти в бібліотеку', () => { this.rattle = C.T(); C.byStairs(true); }], f: ['зазирнути у щілину', () => { sfx.pop(); say(hole(), (B0 + B1) / 2, TY + 6, TZ + 40, 3); }] });
     this.prints = []; const paint = [['#7d1f38', 212, -101], ['#e9c15c', 218.4, -104.4]]; paint.forEach(([c, x, y], i) => hit({ zone: 's', box: [x - 3.2, x + 3.2, y - 3.2, y + 3.2, TZ, TZ + 6.4], name: i ? 'Золота фарба' : 'Бордова фарба', reach: 95, e: ['вмочити лапу', () => this.paw(c)] }));
     /* down the banister */
-    const ride = { e: ['зʼїхати по перилах', () => this.slide()] }; hit({ zone: 's', box: () => me.up ? [F1 - .5, F1 + 4, -92, -60, 96, 122] : [0, 0, 0, 0, -99, -98], name: 'Перила', reach: 90, when: () => me.up && me.z > 95 && !me.ride, ...ride });
+    const ride = { e: ['зʼїхати по перилах', () => this.slide()] }; hit({ zone: 's', box: () => me.up ? [F1 - .5, F1 + 4, -92, -60, 96, 122] : [0, 0, 0, 0, -99, -98], name: 'Перила', reach: 90, when: () => me.up && me.z > 98 && !me.ride, ...ride });
     hit({ zone: 's', low: 1, reach: 80, name: 'Шпалери', box: [X0, X0 + 1, -89, Y1, 0, 150], also: [[X1 - 1, X1, TY, Y1, 48, 150], [X0, X1, Y1 - 1, Y1, 48, 150]], e: ['провести лапою', () => C.wave()] });
   }
   /* three portraits on the way up */
@@ -60,7 +60,7 @@ export class Stairs {
   }
   has(x, y, up) { return !!up || (y < 20 && x > X0 - 2 && x < X1 + 2 && y > -97); }
   slide() {
-    const { C } = this, { me, sfx } = C, R = F1 + 2.4, K = [[me.x, me.y, me.z, 0], [R, -84, 96 + 33, .42], [R, -20, 48 + 31, 1.05], [199, -5, 48 + 27, .42], [183, -13, 48 + 34, .3], [183, -84, 34, .95], [188, -112, 27, .5]], yaw = [0, 0, 0, PI * .55, PI, PI, PI]; let i = 1, t = 0; const y0 = me.yaw; sfx.whoosh(); C.say('stairs', 'Уі-і-і-і-і! 🎢', () => V(me.x - Math.sin(me.yaw) * 26, me.y + Math.cos(me.yaw) * 26, me.z + 4), 2.6); me.vx = me.vy = 0;
+    const { C } = this, { me, sfx } = C, R = F1 + 2.4, K = [[me.x, me.y, me.z, 0], [R, -84, 96 + 33, .42], [R, -20, 48 + 31, 1.05], [199, -5, 48 + 30, .42], [183, -13, 48 + 34, .3], [183, -84, 34, .95], [188, -112, 30, .5]], yaw = [0, 0, 0, PI * .55, PI, PI, PI]; let i = 1, t = 0; const y0 = me.yaw; sfx.whoosh(); C.say('stairs', 'Уі-і-і-і-і! 🎢', () => V(me.x - Math.sin(me.yaw) * 26, me.y + Math.cos(me.yaw) * 26, me.z + 4), 2.6); me.vx = me.vy = 0;
     me.ride = dt => { t += dt; const a = K[i - 1], b = K[i], u = cl(t / b[3]), k = i === 2 || i === 5 ? u * u * (1.6 - .6 * u) : ez(u); me.x = mix(a[0], b[0], k); me.y = mix(a[1], b[1], k); me.z = mix(a[2], b[2], k) + (i === 1 || i === 3 || i === 6 ? Math.sin(u * PI) * 4 : 0); const w = i === 1 ? y0 + Math.atan2(Math.sin(-y0), Math.cos(-y0)) * k : mix(yaw[i - 1], yaw[i], k); me.yaw = w; me.pitch = mix(me.pitch, i === 2 || i === 5 ? -.32 : -.08, 1 - Math.exp(-dt * 6)); if (i > 2) me.up = 0; if (u >= 1) { t = 0; if (i === 2) sfx.land(); if (++i === 5) sfx.whoosh(); if (i >= K.length) { me.ride = null; me.up = 0; sfx.land(); C.shake(1.4); C.after(.3, () => C.toast(['Ще раз! 🎢', 'Новий рекорд перил! 🏅', 'Лапи цілі, гідність теж 🐾'][this.rides = ((this.rides ?? -1) + 1) % 3])); } } };
   }
   tick(dt, force) {

@@ -17,7 +17,7 @@ import { streetCan } from './can.js';
 import { MP } from './multi/hook.js';                                                       // a dog walked by a player: only in razom.js
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), $fade = on => document.getElementById('fade').classList.toggle('on', on);
 export const YX = 5000, YY = 2000;
-const DY = 285, EYE = 27, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
+const DY = 285, EYE = 30, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
 /* where one can be: the street, the snow in front of the house, the gate, the playground */
 const ZONES = [[-608, 608, -262, -196], [-300, 300, -288, -9], [160, 398, -206, -44] /* the rink */, [-GATE, GATE, -330, -262], [F.x0, F.x1, F.y0, F.y1]];
 /* where the owners like to stand on the playground */
