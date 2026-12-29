@@ -68,6 +68,16 @@ body.mp-net #toast{top:64px}
 /* while the table is up, the hint under it, the middle text and the player panels wait */
 body.mp-result :is(#mp-big,#mp-list,#mp-listbtn,#mp-saybtn,#mp-say,#hint){display:none}
 
+/* the invitation to the racing cabinet: over everything, on every floor */
+#mp-inv{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;width:min(400px,calc(100vw - 24px));box-sizing:border-box;display:flex;flex-direction:column;gap:8px;background:#1a0f30f5;border-radius:20px;padding:16px 18px;box-shadow:0 16px 50px #000a;outline:3px solid #ffd166;animation:mp-in .35s cubic-bezier(.2,1.6,.4,1)}
+#mp-inv.hide{display:none}#mp-inv>b{font-size:21px;line-height:1.2;color:#ffd166;overflow-wrap:anywhere}#mp-inv>span{font-size:15px;color:#d9cdf0}
+.mp-invbar{height:6px;border-radius:3px;background:#ffffff2e;overflow:hidden}.mp-invbar i{display:block;height:100%;background:#ffd166;transform-origin:left}
+#mp-inv .mp-foot{flex-wrap:nowrap}#mp-inv button{flex:1;min-height:50px;padding:10px 12px;font-size:17px}#mp-inv .mp-soft{background:#3a2763;color:#fff;box-shadow:none}#mp-inv kbd{margin-right:8px}body.touch #mp-inv kbd{display:none}
+@keyframes mp-in{from{transform:translate(-50%,-30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#mp-inv{animation:none}}
+/* at the machine the screen belongs to the race */
+body.arc :is(#mp-list,#mp-listbtn,#mp-saybtn,#mp-say,#mp-race,#mp-big){display:none}body.arc #mp-net{top:auto;bottom:calc(64px + env(safe-area-inset-bottom))}
+
 /* ---------- small screens: a phone held either way ---------- */
 @media (max-width:700px),(max-height:520px){
   #mp-listbtn{display:block}

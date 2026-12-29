@@ -200,7 +200,7 @@ export class Treats {
   }
   toss() {
     const { C, bin } = this; if (this.s !== 'trash') return false; if (!bin) { this.stash(); return false; } if (bin.full) { C.toast('Смітник повний, винеси пакет 🗑️'); return false; }
-    bin.open(); this.s = 'throw'; this.t = 0; this.gone = 0; return true;
+    if (!bin.open()) return false; this.s = 'throw'; this.t = 0; this.gone = 0; return true;
   }
   stash() { if (this.s !== 'trash') return; this.s = 'throw'; this.t = 0; this.gone = 0; this.pockets = 1; this.C.sfx.swoosh(); }
   /* a piece of rubbish on its way: from where it is to the bin, under gravity */
