@@ -10,9 +10,9 @@ const SPRING = /pouf|^Ottoman|^hc\d|sofa|^love|^cush\d|pillow|^mid_century/, BAC
 const disc = r => { const o = [], n = Math.ceil(r / S); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (Math.hypot(i, j) * S <= r) o.push(j * W + i); return o; }, FEET = disc(FOOT), BODY = disc(WIDE);
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 /* lamps that hang low and are made in code, or cast no shadow, so the scan never sees them: x, y, radius, the lowest point. The paper lantern of the kitchen (it sways a little), the two bulbs over its table,
-   the bulbs upstairs, the glass globes and the lamp of the bathroom. A lamp that hangs lower than a jumping head goes in here. DROP: the eyes are a bit above HEAD, so the lamp counts that much lower */
+   the bulbs upstairs, the glass globes and the lamp of the bathroom. A lamp that hangs lower than a jumping head goes in here. DROP: a gap between the head and the lamp. The eyes (EYE in game.js) are lower than HEAD: hair needs room too */
 const LAMPS = [[-264, -181, 12.5, 48.4], [-251, -116, 2.3, 47.7], [-225, -116, 2.3, 47.7], [216, 807, 2.4, 48], [248, 807, 2.4, 48], [280, 807, 2.4, 48], [90, 851, 2.2, 48.8],
-  [-314, -232, 3.7, 46.5], [-278, -232, 3.7, 46.5], [-196, -232, 3.7, 48.5], [-142, -286, 3.7, 48.5], [-163, -302, 7.5, 52.7]], DROP = 3;
+  [-314, -232, 3.7, 46.5], [-278, -232, 3.7, 46.5], [-196, -232, 3.7, 48.5], [-142, -286, 3.7, 48.5], [-163, -302, 7.5, 52.7]], DROP = 1, EYE = 27;
 export class Jump {
   constructor(C, meshes) {
     this.C = C; this.top = new Uint8Array(W * H * TALL); this.soft = new Uint8Array(W * H); this.roof = new Float32Array(W * H).fill(999); this.scan(meshes); this.hang(); this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; this.want = -9; this.dip = this.dv = 0; this.reset();
@@ -72,7 +72,7 @@ export class Jump {
   /* called late in the frame: the round pouf sets its own size before that */
   paint() {
     if (this.sink) this.squash(this.sink.k || 0); const { me, cam } = this.C;                          // the hop out of a gap (down() in game.js) goes in an arc of its own: keep the eyes under a lamp there too
-    if (me.ride) { const top = this.most(me.x, me.y) + HEAD + DROP - 1; if (me.z > top) { me.z = cam.position.z = top; cam.updateMatrixWorld(); } }
+    if (me.ride) { const top = this.most(me.x, me.y) + EYE + 1; if (me.z > top) { me.z = cam.position.z = top; cam.updateMatrixWorld(); } }
   }
   squash(k) { for (const [o, z] of this.sink.o) o.scale.z = z * (1 - .16 * k); }
   /* a step in the air or on the furniture: along the thing when it cannot go through */
