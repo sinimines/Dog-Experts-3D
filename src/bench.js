@@ -14,10 +14,40 @@ const WORDS = ['Раз!', 'Два!', 'Три! 🔥', 'Чотири!', 'П’ят
 /* where the one who helps stands: behind the head of the bench */
 const SPOT = { x: X, y: 775, z: 0, yaw: 0, do: 'spot', legs: '', i: -1 };
 const KEY = 'dx-bench';
+export const SLEEVE = () => mat('#ff8cc4', .7);
+/* a hand round a bar: the bar lies along x, the arm comes from −z, the fingers go over the far side */
+export const fist = s => { const S = mat('#f3c9a8', .6); return make(q => { q.se(0, -.35, -.35, 1.45, 1, 1.05, S, .8, .8, 20, 12); for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .68; q.limb([[x, -.9, -.5], [x, -.75, .75], [x, .45, .95], [x, .95, .1]], [.4, .42, .4, .34], S); } q.limb([[-s * 1.1, -1, -.7], [-s * 1.3, .3, -.95], [-s * .6, .9, -.4]], [.45, .45, .38], S); }); };
+/* one arm (two limbs of arms: i·2, i·2+1) from the shoulder to the wrist; two bones of BONE each never stretch: when it is too far, the shoulder follows. pole = where the elbow goes */
+export function arm(arms, i, sh, h, pole) {
+  const v = h.map((q, j) => q - sh[j]); let d = Math.hypot(...v); const far = 2 * BONE - .05; if (d > far) { for (let j = 0; j < 3; j++) sh[j] += v[j] * (d - far) / d; d = far; }
+  const u = h.map((q, j) => (q - sh[j]) / d), c = pole.reduce((q, w, j) => q + w * u[j], 0), n = pole.map((w, j) => w - c * u[j]), l = Math.hypot(...n) || 1, e = Math.sqrt(Math.max(0, BONE * BONE - d * d / 4)), m = sh.map((q, j) => (q + h[j]) / 2 + n[j] / l * e), half = (P, Q) => P.map((q, j) => (q + Q[j]) / 2);
+  arms.set(i * 2, [sh, half(sh, m), m], [2, 1.75, 1.45]); arms.set(i * 2 + 1, [m, half(m, h), h], [1.45, 1.2, .88]); return [Math.hypot(...m.map((q, j) => q - sh[j])), Math.hypot(...m.map((q, j) => q - h[j]))];
+}
+/* what is written over the picture: how many, how deep, one word */
+export class Hud {
+  constructor(C) { this.C = C; const e = this.el = document.createElement('div'); e.className = 'lift hide'; e.innerHTML = '<span></span><b></b><i><u></u><s></s></i><em class="hide" role="status"></em>'; [this.dark, this.num, this.mt, this.word] = e.children; [this.zn, this.mk] = this.mt.children; document.body.append(e); }
+  tell(t, c = '', d = 1.1) { if (this.word.textContent !== t) this.word.textContent = t; this.word.className = c; this.until = this.C.T() + d; }
+  hush() { this.word.classList.add('hide'); }
+  draw(on, n, zone, p, dark) { this.el.classList.toggle('hide', !on); if (!on) return; const q = [n, zone, Math.round(p * 200)].join(); if (q !== this.drawn) { this.drawn = q; this.num.textContent = n; this.zn.style.height = zone * 100 + '%'; this.mk.style.top = p * 100 + '%'; } this.dark.style.opacity = dark; if (this.C.T() > this.until) this.hush(); }
+}
+/* a baked shadow of a thing that is no longer there: a round piece of the same wall (axis 0) or floor (axis 2) covers it, its light taken from just outside: k = how far out */
+export function cover(o, c, axis, R, k) {
+  const g = o.geometry, p = g.attributes.position, L = g.attributes.lmuv, I = g.index.array, [A, B] = axis ? [0, 1] : [1, 2], at = i => [p.getComponent(i, A), p.getComponent(i, B)]; let T = null;
+  for (let i = 0; i < I.length; i += 3) { const t = [I[i], I[i + 1], I[i + 2]]; if (t.some(v => Math.abs(p.getComponent(v, axis) - c[axis]) > .06)) continue; const [a, b, e] = t.map(at), d = (b[1] - e[1]) * (a[0] - e[0]) + (e[0] - b[0]) * (a[1] - e[1]); if (Math.abs(d) < 1) continue; const u = ((b[1] - e[1]) * (c[A] - e[0]) + (e[0] - b[0]) * (c[B] - e[1])) / d, v = ((e[1] - a[1]) * (c[A] - e[0]) + (a[0] - e[0]) * (c[B] - e[1])) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) { T = { t, a, b, e, d }; break; } }
+  if (!T) { console.warn('cover: nothing under the shadow', c); return null; } const { t, a, b, e, d } = T, lm = (y, z) => { const u = ((b[1] - e[1]) * (y - e[0]) + (e[0] - b[0]) * (z - e[1])) / d, v = ((e[1] - a[1]) * (y - e[0]) + (a[0] - e[0]) * (z - e[1])) / d, w = 1 - u - v; return [0, 1].map(j => u * L.getComponent(t[0], j) + v * L.getComponent(t[1], j) + w * L.getComponent(t[2], j)); };
+  const P = [], N = [], M = [], U = [], J = [], n = 40, m = 6; for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { const w = i / n * 2 * PI, q = R * j / m, far = R + (R - q) * k, C2 = Math.cos(w), S2 = Math.sin(w), y = c[A] + C2 * q, z = c[B] + S2 * q; P.push(...(axis ? [y, z, p.getZ(t[0]) + .05] : [p.getX(t[0]) + .06, y, z])); N.push(...(axis ? [0, 0, 1] : [1, 0, 0])); M.push(g.attributes.mi.getX(t[0])); U.push(...lm(c[A] + C2 * far, c[B] + S2 * far)); if (j) { const h = (j - 1) * n + i, f = (j - 1) * n + (i + 1) % n; J.push(h, h + n, f + n, h, f + n, f); } }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('mi', new THREE.Float32BufferAttribute(M, 1)); q.setAttribute('lmuv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(J); const w = new THREE.Mesh(q, o.material); w.name = 'латка'; w.noShadow = true; return w;
+}
+/* the way on foot to a spot, a list of points; null = somebody stands on it */
+export function walkTo(C, x, y, also = []) {
+  const { me } = C, way = [[me.x, me.y], ...route(me.x, me.y, x, y)]; way.push([x, y]); const near = (a, b) => { let d = 1e9; for (let i = 1; i < way.length; i++) { const [p, q] = way[i - 1], [c, e] = way[i], l = (c - p) ** 2 + (e - q) ** 2, u = l ? cl(((a - p) * (c - p) + (b - q) * (e - q)) / l) : 0; d = Math.min(d, Math.hypot(a - p - (c - p) * u, b - q - (e - q) * u)); } for (const [p, q] of also) d = Math.min(d, Math.hypot(a - p, b - q)); return d; };
+  for (const k in C.P) { const p = C.P[k], r = p.root.position; if (p.root.visible && p.root.parent && r.y > 700 && Math.abs(r.x - x) < 90 && near(r.x, r.y) < 12) { C.toast('Тут хтось стоїть, зачекай трішки 🙂'); return null; } }
+  return { way, len: way.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - way[i][0], q[1] - way[i][1]), 0), at(u) { let d = u * this.len, i = 1; for (; i < way.length - 1; i++) { const l = Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]); if (d <= l) break; d -= l; } const p = way[i - 1], q = way[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]), v = l ? cl(d / l) : 1; return [mix(p[0], q[0], v), mix(p[1], q[1], v)]; } };
+}
 export class Bench {
   constructor(gym) {
     const { C } = gym; Object.assign(this, { gym, C, w: 1, grip: GRIP, s: '', t: 0, p: 0, reps: 0, use: false, held: false, grab: 0, sag: 0, lit: 0, tilt: 0, ox: 0, oy: 0, name: 'Жим лежачи', best: {} }); try { this.best = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* no storage: the records live until the page is closed */ }
-    this.hooks(gym.z.N.bcage.geometry); this.load(gym.z.N.bbar); this.wall(gym.z.N.shell); this.body(); this.screen(); this.put(...RACK); this.plates();
+    this.hooks(gym.z.N.bcage.geometry); this.load(gym.z.N.bbar); this.wall(gym.z.N.shell); this.body(); this.hud = new Hud(C); this.put(...RACK); this.plates();
   }
   /* the four pieces of the hooks (baked as a part of the cage): mirrored through the posts and 2.5 lower, so that the arms reach the bar */
   hooks(g) {
@@ -38,37 +68,24 @@ export class Bench {
     o.visible = false; o.parent.remove(o); this.bar = new THREE.Group(); this.bar.name = 'штанга'; this.d40 = cut(true); this.d60 = new THREE.Group(); this.d60.add(cut(true, near), moving(make(q => { const r = q.sub(0, 0, 0, { ry: PI / 2 }), W = mat('#ffc2de', .4); for (const s of [-1, 1]) r.cyl(0, 0, Math.min(s * 24.2, s * 25.2), Math.max(s * 24.2, s * 25.2), 6.6, W, 6.6, 36); })));
     this.bar.add(cut(false), this.d40, this.d60); this.gym.g.add(this.bar);
   }
-  /* the shadow of the left discs is baked into the wall, but the bar now moves: a round piece of the same wall covers it, its light taken from just outside the shadow */
-  wall(o) {
-    const g = o.geometry, p = g.attributes.position, L = g.attributes.lmuv, I = g.index.array, cy = 763.4, cz = 27, R = 13, at = i => [p.getY(i), p.getZ(i)]; let T = null;
-    for (let i = 0; i < I.length; i += 3) { const t = [I[i], I[i + 1], I[i + 2]]; if (t.some(v => Math.abs(p.getX(v) + 326) > .06)) continue; const [a, b, c] = t.map(at), d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1) continue; const u = ((b[1] - c[1]) * (cy - c[0]) + (c[0] - b[0]) * (cz - c[1])) / d, v = ((c[1] - a[1]) * (cy - c[0]) + (a[0] - c[0]) * (cz - c[1])) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) { T = { t, a, b, c, d }; break; } }
-    if (!T) { console.warn('bench: no wall under the shadow'); return; } const { t, a, b, c, d } = T, lm = (y, z) => { const u = ((b[1] - c[1]) * (y - c[0]) + (c[0] - b[0]) * (z - c[1])) / d, v = ((c[1] - a[1]) * (y - c[0]) + (a[0] - c[0]) * (z - c[1])) / d, w = 1 - u - v; return [0, 1].map(k => u * L.getComponent(t[0], k) + v * L.getComponent(t[1], k) + w * L.getComponent(t[2], k)); };
-    const P = [], N = [], M = [], U = [], J = [], n = 40, m = 6; for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { const w = i / n * 2 * PI, q = R * j / m, far = R + (R - q) * .4, C2 = Math.cos(w), S2 = Math.sin(w); P.push(p.getX(t[0]) + .06, cy + C2 * q, cz + S2 * q); N.push(1, 0, 0); M.push(g.attributes.mi.getX(t[0])); U.push(...lm(cy + C2 * far, cz + S2 * far)); if (j) { const e = (j - 1) * n + i, f = (j - 1) * n + (i + 1) % n; J.push(e, e + n, f + n, e, f + n, f); } }
-    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('mi', new THREE.Float32BufferAttribute(M, 1)); q.setAttribute('lmuv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(J); const w = this.patch = new THREE.Mesh(q, o.material); w.name = 'стіна за штангою'; w.noShadow = true; this.gym.g.add(w);
-  }
+  /* the shadow of the left discs is baked into the wall, but the bar now moves */
+  wall(o) { const w = cover(o, [-326, 763.4, 27], 0, 13, .4); if (w) this.gym.g.add(w); }
   plates() { this.d40.visible = this.w === 1; this.d60.visible = this.w === 2; }
   /* the player's own arms: two bones each, they never stretch */
   body() {
-    const S = mat('#f3c9a8', .6), K = mat('#ff8cc4', .7); this.arms = new Limbs([K, K, K, K], 8, 12); this.arms.mesh.noShadow = true; this.arms.mesh.visible = false; this.gym.g.add(this.arms.mesh);
-    this.hands = [-1, 1].map(s => { const o = make(q => { q.se(0, -.35, -.35, 1.45, 1, 1.05, S, .8, .8, 20, 12); for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .68; q.limb([[x, -.9, -.5], [x, -.75, .75], [x, .45, .95], [x, .95, .1]], [.4, .42, .4, .34], S); } q.limb([[-s * 1.1, -1, -.7], [-s * 1.3, .3, -.95], [-s * .6, .9, -.4]], [.45, .45, .38], S); }); o.noShadow = true; o.visible = false; this.gym.g.add(o); return o; });
+    const K = SLEEVE(); this.arms = new Limbs([K, K, K, K], 8, 12); this.arms.mesh.noShadow = true; this.arms.mesh.visible = false; this.gym.g.add(this.arms.mesh);
+    this.hands = [-1, 1].map(s => { const o = fist(s); o.noShadow = true; o.visible = false; this.gym.g.add(o); return o; });
   }
   put(y, z, tilt = 0) { this.bar.position.set(X, y, z); this.bar.rotation.y = -tilt; }
   reach(k) {
     const on = k > .01; this.arms.mesh.visible = on; const b = this.bar.position, a = this.bar.rotation.y, D = sm(k);
     this.hands.forEach((o, i) => {
       o.visible = on; if (!on) return; const s = i ? 1 : -1; o.position.set(mix(X + s * 10, X + s * this.grip, D), mix(744, b.y, D), mix(9, b.z - Math.sin(a) * s * this.grip, D) - Math.sin(D * PI) * 1.5); o.rotation.set(0, a * D, 0);
-      const h = [o.position.x, o.position.y - .3, o.position.z - .6], sh = [X + s * Math.min(6.2, this.grip), 752, 10.5], v = h.map((q, j) => q - sh[j]); let d = Math.hypot(...v); const far = 2 * BONE - .05; if (d > far) { for (let j = 0; j < 3; j++) sh[j] += v[j] * (d - far) / d; d = far; }
-      /* the elbow goes out and a little towards the feet */
-      const u = h.map((q, j) => (q - sh[j]) / d), pole = [s * .86, -.36, -.36], c = pole.reduce((q, w, j) => q + w * u[j], 0), n = pole.map((w, j) => w - c * u[j]), l = Math.hypot(...n) || 1, e = Math.sqrt(Math.max(0, BONE * BONE - d * d / 4)), m = sh.map((q, j) => (q + h[j]) / 2 + n[j] / l * e), half = (P, Q) => P.map((q, j) => (q + Q[j]) / 2);
-      this.arms.set(i * 2, [sh, half(sh, m), m], [2, 1.75, 1.45]); this.arms.set(i * 2 + 1, [m, half(m, h), h], [1.45, 1.2, .88]); if (!i) this.bones = [Math.hypot(...m.map((q, j) => q - sh[j])), Math.hypot(...m.map((q, j) => q - h[j]))];
+      const h = [o.position.x, o.position.y - .3, o.position.z - .6], sh = [X + s * Math.min(6.2, this.grip), 752, 10.5];
+      const L = arm(this.arms, i, sh, h, [s * .86, -.36, -.36]); if (!i) this.bones = L;
     }); if (on) this.arms.done();
   }
-  /* what is written over the picture: how many, how deep, one word */
-  screen() { const e = this.el = document.createElement('div'); e.id = 'bench'; e.className = 'hide'; e.innerHTML = '<span></span><b></b><i><u></u><s></s></i><em class="hide" role="status"></em>'; [this.dark, this.num, this.mt, this.word] = e.children; [this.zn, this.mk] = this.mt.children; document.body.append(e); }
-  tell(t, c = '', d = 1.1) { if (this.word.textContent !== t) this.word.textContent = t; this.word.className = c; this.hush = this.C.T() + d; }
-  draw() {
-    const T = this.C.T(), on = this.use && !['go', 'rise'].includes(this.s); this.el.classList.toggle('hide', !on); if (!on) return; const q = [this.reps, this.zone, Math.round(this.p * 200)].join(); if (q !== this.drawn) { this.drawn = q; this.num.textContent = this.reps; this.zn.style.height = this.zone * 100 + '%'; this.mk.style.top = this.p * 100 + '%'; } this.dark.style.opacity = this.s === 'stuck' ? 1 : this.tired ? .75 : 0; if (T > this.hush) this.word.classList.add('hide');
-  }
+  draw() { this.hud.draw(this.use && !['go', 'rise'].includes(this.s), this.reps, this.zone, this.p, this.s === 'stuck' ? 1 : this.tired ? .75 : 0); }
   get over() { return this.reps + 1 - KG[this.w].max; }                                    // 1 = the first tired one
   get tired() { return this.over > 0; }
   get zone() { return this.tired ? .1 : .2; }
@@ -76,11 +93,10 @@ export class Bench {
   e() { return ['лягти під штангу', () => this.start()]; }
   f() { return ['вага: ' + KG[this.w].kg + ' кг', () => { this.w = (this.w + 1) % 3; this.plates(); this.clank(.7); this.C.toast(KG[this.w].kg + ' кг' + (this.best[KG[this.w].kg] ? ' · рекорд: ' + this.best[KG[this.w].kg] : '')); }]; }
   start() {
-    const { C } = this, { me } = C; if (this.use || !C.hand.free()) return; const way = [[me.x, me.y], ...route(me.x, me.y, ...FRONT)], near = (x, y) => { let d = 1e9; for (let i = 1; i < way.length; i++) { const [a, b] = way[i - 1], [c, e] = way[i], l = (c - a) ** 2 + (e - b) ** 2, u = l ? cl(((x - a) * (c - a) + (y - b) * (e - b)) / l) : 0; d = Math.min(d, Math.hypot(x - a - (c - a) * u, y - b - (e - b) * u)); } return Math.min(d, Math.hypot(x - X, y - 741)); };
-    for (const k in C.P) { const p = C.P[k], r = p.root.position; if (p.root.visible && p.root.parent && r.y > 700 && Math.abs(r.x - X) < 90 && near(r.x, r.y) < 12) { C.toast('Тут хтось стоїть, зачекай трішки 🙂'); return; } }
+    const { C } = this, { me } = C; if (this.use || !C.hand.free()) return; const w = walkTo(C, ...FRONT, [[X, 741]]); if (!w) return; this.way = w; this.len = w.len;
     this.grip = C.cam.aspect < 1 ? 4.8 : GRIP;                                             // on an upright phone the hands would be outside of the picture
-    this.way = way; this.len = way.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - way[i][0], q[1] - way[i][1]), 0); this.from = [me.z, me.yaw, me.pitch]; this.turn = Math.atan2(Math.sin(PI - me.yaw), Math.cos(PI - me.yaw));
-    C.sit(...SEAT, null, FRONT); me.seat.as = [X, 741, 10.7]; me.sat = C.T() + .5; me.on = this; me.pmax = 1.9; Object.assign(this, { use: true, s: 'go', t: 0, p: 0, reps: 0, quit: false, held: false, next: false, sag: 0, ox: 0, oy: 0, yaw: me.yaw, pitch: me.pitch, helper: null, asked: 0 }); this.word.classList.add('hide');
+    this.from = [me.z, me.yaw, me.pitch]; this.turn = Math.atan2(Math.sin(PI - me.yaw), Math.cos(PI - me.yaw));
+    C.sit(...SEAT, null, FRONT); me.seat.as = [X, 741, 10.7]; me.sat = C.T() + .5; me.on = this; me.pmax = 1.9; Object.assign(this, { use: true, s: 'go', t: 0, p: 0, reps: 0, quit: false, held: false, next: false, sag: 0, ox: 0, oy: 0, yaw: me.yaw, pitch: me.pitch, helper: null, asked: 0 }); this.hud.hush();
   }
   /* W, space: not from under a loaded bar. true = not yet */
   keep() { if (!this.use || this.s === 'out') return false; if (this.s === 'rack') this.to('rise'); else if (this.s === 'top') this.to('back'); else if (this.s === 'pins') this.to('lift'); else if (this.s !== 'go') { this.quit = true; } return true; }
@@ -94,15 +110,15 @@ export class Bench {
   hold(on) {
     if (!this.use) return false; if (!on) { this.held = false; if (this.s === 'down') this.release(); return true; } if (this.held) return true; this.held = true;
     if (this.s === 'rack') this.to('off'); else if (this.s === 'top') this.lower(); else if (this.s === 'up' || this.s === 'off') this.next = true; else if (this.s === 'pins') this.to('lift');
-    else if (this.s === 'stuck') { this.p = Math.max(.02, this.p - Math.max(.05, .13 - .012 * Math.max(0, this.over))); this.push = 1; noise(.12, .06, 'bandpass', 500, 1.4, 0, 760); if (this.p < this.out) { this.good = true; this.to('up'); this.tell('Дотиснула! 🔥', 'go'); } }
+    else if (this.s === 'stuck') { this.p = Math.max(.02, this.p - Math.max(.05, .13 - .012 * Math.max(0, this.over))); this.push = 1; noise(.12, .06, 'bandpass', 500, 1.4, 0, 760); if (this.p < this.out) { this.good = true; this.to('up'); this.hud.tell('Дотиснула! 🔥', 'go'); } }
     return true;
   }
   key() { return this.use; }
-  to(s) { this.s = s; this.t = 0; if (s === 'back') this.quit = true; if (s === 'off') this.clank(.8); if (s === 'up') this.breath(false); if (s === 'stuck') this.tell('Дотисни! E E E', 'bad', 9); if (s === 'lift') { noise(.5, .07, 'bandpass', 600, 1.2, 0, 900); this.breath(false); } }
+  to(s) { this.s = s; this.t = 0; if (s === 'back') this.quit = true; if (s === 'off') this.clank(.8); if (s === 'up') this.breath(false); if (s === 'stuck') this.hud.tell('Дотисни! E E E', 'bad', 9); if (s === 'lift') { noise(.5, .07, 'bandpass', 600, 1.2, 0, 900); this.breath(false); } }
   lower() { this.next = false; this.good = false; this.stall = this.over >= 2 && Math.random() < .55 + .2 * this.over; this.to('down'); this.breath(true); }
-  release() { this.word.classList.add('hide'); this.good = this.p >= 1 - this.zone; if (!this.good) this.tell('Зарано, опусти до грудей', '', 1.3); this.to('up'); }
+  release() { this.hud.hush(); this.good = this.p >= 1 - this.zone; if (!this.good) this.hud.tell('Зарано, опусти до грудей', '', 1.3); this.to('up'); }
   done() {
-    const { C } = this; this.lit = 1; this.clank(.35 + .2 * this.w); if (!this.good) return; this.reps++; this.good = false; const n = this.reps, k = KG[this.w]; this.tell(WORDS[n - 1] || n + '! 🔥', '', .9); C.sfx.pop(); if (n === k.max) C.after(.9, () => this.use && this.tell('Далі буде важко… 😮‍💨', '', 1.5)); if (n >= k.max - 1) this.call();
+    const { C } = this; this.lit = 1; this.clank(.35 + .2 * this.w); if (!this.good) return; this.reps++; this.good = false; const n = this.reps, k = KG[this.w]; this.hud.tell(WORDS[n - 1] || n + '! 🔥', '', .9); C.sfx.pop(); if (n === k.max) C.after(.9, () => this.use && this.hud.tell('Далі буде важко… 😮‍💨', '', 1.5)); if (n >= k.max - 1) this.call();
   }
   /* ---------- the one who helps ---------- */
   guests() { const { C } = this; return C.guests.list.filter(a => a.dest === 'gym' && a.mode === 'there' && !a.p.gl && !a.walk); }
@@ -123,22 +139,22 @@ export class Bench {
     const at = q => { y = mix(TOP[0], CHEST[0], q); z = mix(TOP[1], CHEST[1], q); }, hooks = u => { const a = sm(u / .38), b = sm((u - .3) / .7); y = mix(RACK[0], TOP[0], b); z = mix(mix(RACK[1], OVER[1], a), TOP[1], b); };
     [y, z] = RACK;
     if (this.s === 'go') {                                                               // round the cage, sit down, lie down
-      const a = Math.max(.35, this.len / 80), u = sm(t / a); grab = 0; if (t < a) { let d = u * this.len, i = 1; for (; i < this.way.length - 1; i++) { const l = Math.hypot(this.way[i][0] - this.way[i - 1][0], this.way[i][1] - this.way[i - 1][1]); if (d <= l) break; d -= l; } const p = this.way[i - 1], q = this.way[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]), v = l ? cl(d / l) : 1; e = [mix(p[0], q[0], v), mix(p[1], q[1], v), mix(this.from[0], 30, u) + Math.sin(u * PI * Math.max(1, Math.round(this.len / 26))) ** 2 * .8]; yaw = this.from[1] + this.turn * u; pitch = mix(this.from[2], -.08, u); }
+      const a = Math.max(.35, this.len / 80), u = sm(t / a); grab = 0; if (t < a) { e = [...this.way.at(u), mix(this.from[0], 30, u) + Math.sin(u * PI * Math.max(1, Math.round(this.len / 26))) ** 2 * .8]; yaw = this.from[1] + this.turn * u; pitch = mix(this.from[2], -.08, u); }
       else { const b = sm((t - a) / .6), c = sm((t - a - .55) / .95); [e, pitch] = this.down(b, c); if (t - a > .3 && !this.creak) { this.creak = 1; C.sfx.psh(); } grab = cl((t - a - 1.25) / .45); if (t > a + 1.75) { this.creak = 0; this.to('rack'); this.clank(.25); } } this.look = pitch;
     } else if (this.s === 'off') { hooks(t / (.75 + .1 * this.w)); want = 1.12; if (t > .75 + .1 * this.w) { this.to('top'); if (this.quit) this.to('back'); } }
     else if (this.s === 'top') { this.p = 0; at(0); want = 1.1; z += Math.sin(C.T() * 1.7) * .06; if (this.quit) this.to('back'); else if (this.next && this.held) this.lower(); this.next = false; }
     else if (this.s === 'down') {
-      const was = this.p; this.p = Math.min(1, this.p + dt / DOWN * Math.min(1, .35 + t * 3)); if (was < 1 - this.zone && this.p >= 1 - this.zone) { this.tell('Відпускай!', 'go', 1.2); tone(880, .07, 'sine', .05); }
+      const was = this.p; this.p = Math.min(1, this.p + dt / DOWN * Math.min(1, .35 + t * 3)); if (was < 1 - this.zone && this.p >= 1 - this.zone) { this.hud.tell('Відпускай!', 'go', 1.2); tone(880, .07, 'sine', .05); }
       if (this.p >= 1) { if (was < 1) { this.touch = t; noise(.07, .12, 'lowpass', 300, 1); } else if (t - this.touch > LATE) { this.out = .45; this.to('stuck'); } } at(this.p); want = 1.1 - .12 * this.p; shake = this.tired ? .5 : 0;
     } else if (this.s === 'up') {
       const v = 1 / (k.up * (this.tired ? 1.5 + .1 * this.over : 1)), q = this.p; this.p = Math.max(0, q - dt * v * Math.min(1, .3 + t * 5) * (q > .35 && q < .75 ? .8 : 1.2) * (q < .12 ? .6 : 1)); if (this.good && this.stall && q > .55 && this.p <= .55) { this.p = .55; this.stall = false; this.out = .3; this.to('stuck'); }
       at(this.p); want = 1.1 - .12 * this.p; shake = this.tired ? 1 : 0; if (this.p <= 0) { this.done(); this.to('top'); }
     } else if (this.s === 'stuck') {
       this.p = Math.min(1, this.p + dt * (.13 + .035 * Math.max(0, this.over))); at(this.p); want = 1; shake = 1.6; if (!this.asked) { this.asked = 1; this.call(); } const h = this.ok(this.helper) ? this.helper : null; if (t > (h && h.mode !== 'there' ? 10 : 6)) this.to(h && h.mode === 'there' && !h.p.gl ? 'help' : 'fall');
-    } else if (this.s === 'fall') { this.p = Math.min(1, this.p + dt * .55); if (this.p >= 1) this.sag = Math.min(1, this.sag + dt * 3); at(this.p); z -= (CHEST[1] - PINS) * this.sag; shake = 1; want = 1; if (this.sag >= 1) { this.clank(1); C.shake(.5); this.to('pins'); this.tell('Упори спіймали штангу 😮‍💨', '', 2.6); } }
+    } else if (this.s === 'fall') { this.p = Math.min(1, this.p + dt * .55); if (this.p >= 1) this.sag = Math.min(1, this.sag + dt * 3); at(this.p); z -= (CHEST[1] - PINS) * this.sag; shake = 1; want = 1; if (this.sag >= 1) { this.clank(1); C.shake(.5); this.to('pins'); this.hud.tell('Упори спіймали штангу 😮‍💨', '', 2.6); } }
     else if (this.s === 'pins') { at(1); z = PINS; want = 1; grab = 1; }
     else if (this.s === 'lift' || this.s === 'help') {                                    // from wherever it is up to the top, with help or after a rest
-      if (t <= dt) { this.p0 = this.p; if (this.s === 'help') { this.word.classList.add('hide'); C.say(this.helper.n, pick(['Давай, ще трішки! 💪', 'Тримаю! Тиснемо разом! 🙌'])); } } const u = sm((t - .45) / 2.1); this.p = this.p0 * (1 - u); at(this.p); z -= (CHEST[1] - PINS) * this.sag * (1 - cl((t - .45) * 2)); want = this.s === 'help' ? 1.6 : 1.05; shake = .8 * (1 - u); if (t > 2.6) { this.sag = 0; this.lit = 1; this.to('back'); }
+      if (t <= dt) { this.p0 = this.p; if (this.s === 'help') { this.hud.hush(); C.say(this.helper.n, pick(['Давай, ще трішки! 💪', 'Тримаю! Тиснемо разом! 🙌'])); } } const u = sm((t - .45) / 2.1); this.p = this.p0 * (1 - u); at(this.p); z -= (CHEST[1] - PINS) * this.sag * (1 - cl((t - .45) * 2)); want = this.s === 'help' ? 1.6 : 1.05; shake = .8 * (1 - u); if (t > 2.6) { this.sag = 0; this.lit = 1; this.to('back'); }
     } else if (this.s === 'back') { const d = .95; hooks(1 - t / d); want = 1.62; if (t > d) { this.clank(1); this.to('rack'); this.finish(); } }
     else if (this.s === 'rack') { if (this.quit && t > .5) this.to('rise'); grab = 1; }
     else if (this.s === 'rise') { const c = 1 - sm(t / .95), u = sm((t - .8) / .9); [e, pitch] = this.down(1, c); if (c < .04 || t > .95) { e = [X, mix(SEAT[1], FRONT[1], u), mix(SEAT[2], 30, u)]; pitch = mix(-.08, -.12, u); yaw = PI - PI * sm((t - .95) / .85); } this.look = pitch; grab = 1 - cl(t / .3); if (t > 1.85) { this.end(); return; } }

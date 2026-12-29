@@ -49,9 +49,9 @@ async function portrait(who) {
 /* ---------- where I am ---------- */
 function area() { const { C } = G, { me: m } = C, f = floorOf(m.x, m.y), w = C.place(); if (G.cellar()) return 11; if (C.arcade.busy) return 12; return f === 3 ? 10 : f === 2 ? 9 : f === 1 ? 7 : f === -1 ? 8 : w === 'w' ? 6 : w === 'b' ? 4 : w === 's' ? 5 : m.y < -286 ? 0 : m.x < KIT.dx ? 3 : m.x > 133 ? 2 : 1; }
 function send() {
-  const t = performance.now(); if (t - lastT < RATE) return; const { C } = G, m = C.me, f = floorOf(m.x, m.y), air = f === 2 ? C.floors.roof.air : f === 3 ? C.floors.yard.air : C.jump.air, seat = !!m.seat, stand = !seat && !air && !m.ride;
+  const t = performance.now(); if (t - lastT < RATE) return; const { C } = G, m = C.me, f = floorOf(m.x, m.y), air = f === 2 ? C.floors.roof.air : f === 3 ? C.floors.yard.air : C.jump.air, seat = !!m.seat && !m.seat.up, stand = !seat && !air && !m.ride;
   const z = f === 2 && stand ? C.floors.roof.z : m.z - (seat ? 16.4 : G.eye), v = Math.hypot(m.vx, m.vy), R = (q, k = 10) => Math.round(q * k) / k;
-  const as = seat && m.seat.as /* where the others see her sit, when she herself lies */, s = [R(as ? as[0] : m.x), R(as ? as[1] : m.y), R(as ? as[2] : stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, acts.code(seat, seat ? C.hookah.code() : R(v, 1)), area()], k = s.join();
+  const as = m.seat && m.seat.as /* where the others see her sit, when she herself lies */, s = [R(as ? as[0] : m.x), R(as ? as[1] : m.y), R(as ? as[2] : stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, acts.code(seat, seat ? C.hookah.code() : R(v, 1)), area()], k = s.join();
   if (k === lastS && t - lastT < 5000) return; if (net.send({ t: 'p', s })) { lastS = k; lastT = t; }
 }
 

@@ -21,8 +21,8 @@ export class Floors {
   }
   /* the roof and the yard have no baked light */
   /* the action key while it is held: the dog course and the street, the bench press */
-  hold(on) { const a = this.yard.hold(on), b = this.down.bench.hold(on); return a || b; }
-  key(k) { return this.yard.key(k) || this.down.bench.key(); }
+  hold(on) { const a = this.yard.hold(on), b = this.down.hold(on); return a || b; }
+  key(k) { return this.yard.key(k) || this.down.key(k); }
   scene(f) { return f === 4 ? this.C.arcade : f === 3 ? this.yard : this.roof; }
   zone(f) { return this.list.find(z => z.f === f); }
   away(p) { const r = p.root.position; return r.y > 400 || (r.y < -286 && r.x > 200); }

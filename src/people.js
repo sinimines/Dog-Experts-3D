@@ -17,6 +17,7 @@ const PI = Math.PI; let rs = 7; const rnd = () => (rs = (rs * 16807) % 214748364
 
 /* ---------- poses: [hips height, lean, head tilt, legs 2×4 points, feet 2, hands 2] ---------- */
 const HANDS = { rest: [[-5.6, .6, 1.6], [5.6, .6, 1.6]], lap: [[-4.3, 5, 4], [4.5, 5, 4]], book: [[-4, 6.4, 5], [4, 6.4, 5]], cup: [[-4.3, 5, 4], [4.2, 6.8, 6.4]], lotus: [[-6.2, 4.4, 5.2], [6.2, 4.4, 5.2]], give: [[-2, 7, 6], [2, 7, 6]], pack: [[-3.4, 6.6, 3.8], [3.4, 6.2, 3.4]], thumb: [[-5.5, .6, 1.4], [5.6, 3, 11.5]], smoke: [[-4.3, 5, 4], [2, 7.4, 9.2]], hose: [[-4.3, 5, 4], [3.4, 6.2, 5.2]], think: [[-3.6, 7.8, 8], [1.6, 6.8, 9.6]], cards: [[-2.4, 7.8, 8.4], [2.4, 7.8, 8.4]], table: [[-4.4, 8, 8], [4.4, 8, 8]], torch: [[-5.6, .6, 1.6], [4.4, 6.8, 8.6]], torch2: [[-3.2, 5.6, 4.6], [6.6, 2.4, 6.4]], tray: [[-3.9, 7.4, 6.2], [3.9, 7.4, 6.2]], rest2: [[-4.2, 8.2, 6.2], [4.2, 8.2, 6.2]], squat: [[-3, 8.6, 8.6], [3, 8.6, 8.6]] };
+const mix2 = (a, b, u) => a + (b - a) * u;
 function target(p, t, out) {
   const k = p.pose, w = (a, b) => a + (b - a) * (.5 + .5 * Math.sin(t * 13 + p.ph)); let hip = 6, lean = 0, tilt = 0, H = HANDS.rest, legs, feet;
   if (p.legs === 'sit') { hip = 0; legs = [-1, 1].map(s => [F(s * 1.9, 0, 1), F(s * 2.1, 4.6, 1.3), F(s * 2.1, 5.2, -1.4), F(s * 2.1, 5, -6.4)]); feet = [-1, 1].map(s => F(s * 2.1, 6 + Math.sin(t * 1.3 + p.ph + s) * .25, -7.6)); H = HANDS.lap; }
@@ -48,6 +49,8 @@ function target(p, t, out) {
   else if (k === 'box') H = [0, 1].map(i => { const u = Math.max(0, Math.sin(t * 5.2 + p.ph + i * PI)) ** 3; return [(i ? 1 : -1) * lerp(3, 2, u), lerp(6, 10.4, u), lerp(8.6, 9.4, u)]; });
   else if (k === 'run') { const a = Math.cos(p.step) * 2.6; H = [[-5.6, 3.4 - a, 5.4 - a * .5], [5.6, 3.4 + a, 5.4 + a * .5]]; }
   else if (k === 'sack' && p.grip) { const [x, y, z] = p.grip; H = [[-x, y, z], [x, y, z]]; lean += .02; }   /* a sack of food, the palms on its sides (feed.js) */
+  /* a kettlebell (kettle.js): feet wide, the hips go back and down; the hands are led by reach */
+  else if (k === 'bell' && p.rig) { const { d, w } = p.rig; hip = 6 - d; lean = p.rig.lean; H = HANDS.pack; legs = [-1, 1].map(s => [F(s * 1.9, -.3 - d * .3, 7 - d), F(s * mix2(1.9, w, .5), .4 + d * .75, 5 - d * .5), F(s * mix2(1.9, w, .85), .5 + d * .45, 3.2 - d * .2), F(s * w, 0, 1.6)]); feet = [-1, 1].map(s => F(s * w, .7, 1.05)); }
   if (k === 'cup' && !p.legs) H = [HANDS.rest[0], H[1]];
   /* wave with the free hand, well clear of the hair; a book or a cup stays where it was */
   if (p.waveT > 0 && !(p.speed > 1)) { const x = 10.2 + 1.2 * Math.sin(t * 12); H = p.item ? [[-x, 2, 12.6], H[1]] : [H[0], [x, 2, 12.6]]; }
