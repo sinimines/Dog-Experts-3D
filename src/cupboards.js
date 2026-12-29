@@ -7,8 +7,9 @@ import { make, mat, fabric, cutOut, LITMAT, KLIGHT } from './mesh.js';
 import { canvasTex } from './fx.js';
 import { inHand, flight, fly, side } from './hand.js';
 import * as S from './snack.js';
+import { CAN, H as CANH } from './can.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, pick = a => a[Math.floor(Math.random() * a.length)];
-const KY = -59, FAR = 90, DOOR = PI * 100 / 180, CLEAR = PI * 88 / 180;
+const KY = -59, FAR = 90, DOOR = PI * 100 / 180;
 
 /* ---------- light inside: the room keeps none in a cupboard, so it is taken from just in front of it; the deeper, the darker ---------- */
 const patch = (src, from, to) => { if (!src.includes(from)) console.warn(`Шафки (src/cupboards.js): у шейдері з src/mesh.js немає рядка «${from}».`); return src.replace(from, to); };
@@ -72,6 +73,9 @@ class Bin {
 /* a tied bag: a plump bottom, a gathered neck, two ears of the knot. Its middle is at 0 */
 const bagMesh = () => make(q => { const B = mat('#4f6f62', .32, { kind: 'noise', scale: 3, c2: '#3f5a50', bump: 1 }); q.lathe(0, 0, [[2.6, -5], [4.8, -4], [5.4, -1.4], [4.6, 1.4], [2.2, 3.2], [.8, 4], [1.3, 4.8]], B, 18); q.ball(0, 0, 4.4, 1.1, B, 10); for (const s of [-1, 1]) q.limb([[0, 0, 4.6], [s * 1.5, 0, 5.8], [s * 2.8, 0, 5.2]], [.7, .5, .2], B); q.torus(0, 0, 3.9, 1.1, .28, mat('#e8b45a', .5), 'z', 14); });
 
+/* the hand that carries it by the neck; the arm goes down to the right, past the bag (frame of the bag: x right, z up, y away from the eyes) */
+const bagHand = () => make(q => { const S = mat('#eebb9a', .55, { emit: .04 }), W = fabric('#b9606e', 2.4); q.se(.5, -1.5, 4, 1.25, 1.05, 1.05, S); for (let i = 0; i < 4; i++) q.limb([[1.3, -.9 + i * .1, 4.7 - i * .55], [.5, 1.25, 4.6 - i * .55], [-.9, .9, 4.5 - i * .5], [-1.2, -.1, 4.5 - i * .5]], [.46, .44, .38, .3], S); q.limb([[-.2, -1.9, 4.5], [-1, -1.5, 4.9], [-1.2, -.6, 5]], [.48, .42, .32], S); q.limb([[.9, -2, 3.8], [1.9, -4.2, 3.3]], [.85, .95], S); q.limb([[1.6, -3.6, 3.4], [3.4, -7.6, 2.4], [6, -13, 0]], [1.25, 1.45, 1.9], W); });
+
 /* ---------- one front: a door, a drawer or the pull-out bin ---------- */
 class Box {
   constructor(P, o) {
@@ -85,14 +89,15 @@ class Box {
   rect(x0, x1, y0, y1, z0, z1) { const a = this.at(x0, y0), b = this.at(x1, y1); return [Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y), z0, z1]; }
   get isOpen() { return this.want > 0; }
   set(v, quiet) {
-    const { C } = this.P; if (!!v === !!this.want) return; this.want = v ? 1 : 0; this.until = 0;
-    if (v) { if (this.pair && this.pair.want) this.pair.set(0, true); if (this.onOpen) this.onOpen(); }
+    const { C } = this.P; if (!!v === !!this.want) return; if (v && this.P.someone(this, 8)) { if (!quiet) this.P.say(pick(['Тут стоять люди, зачекай трішки 🙂', 'Ой, зачеплю когось! Хай пройдуть 🙂']), V(this.o[0], this.o[1] - 6, 22)); return; } this.want = v ? 1 : 0; this.until = 0;
+    if (v) { if (this.pair && this.pair.want) this.pair.set(0, true); for (const b of this.against || []) b.set(0, true); if (this.onOpen) this.onOpen(); }
     if (!quiet) { if (v) { C.noise2(.3, .07, 'bandpass', 620, 2, 0, 900); C.tone(150, .18, 'triangle', .04, 0, 210); } else C.noise2(.22, .06, 'bandpass', 700, 2, 0, 420); }
   }
   tick(dt) {
     const { P } = this, { C } = P, { me } = C;
     if (this.want && (Math.hypot(me.x - this.o[0], me.y - this.o[1]) > FAR && !(this.until > C.T()) || me.up)) this.set(0, me.up);
     if (this.until && C.T() > this.until) this.set(0);
+    if (this.want && P.someone(this)) this.set(0);   // people shut what stands open in their way
     if (!this.want && !this.k && !this.v) return;
     /* a light spring; it knocks softly when it comes home */
     const n = Math.ceil(dt / .016); for (let i = 0; i < n; i++) { const h = dt / n; this.v += ((this.want - this.k) * 130 - this.v * 17) * h; this.k += this.v * h; }
@@ -101,8 +106,7 @@ class Box {
     this.g.visible = k > 0 || !!this.want;
     let out = 0;
     if (door) {
-      const left = this.left, to = left && (left.want || left.k > .05) ? CLEAR : DOOR; this.max = this.max === undefined ? to : this.max + (to - this.max) * (1 - Math.exp(-dt * 10));
-      const a = this.max * Math.min(1.02, k); this.door.rotation.z = -a; out = this.ext * sm((k - .55) / .45); this.tray.position.y = -out;
+      const a = DOOR * Math.min(1.02, k); this.door.rotation.z = -a; out = this.ext * sm((k - .55) / .45); this.tray.position.y = -out;
       for (const q of this.discs) { q.off = k < .05; q.x = this.hx + Math.cos(a) * q.d; q.y = this.hy - Math.sin(a) * q.d; }
       this.front.visible = k > 0; this.tray.visible = k > 0;
     } else { out = this.ext * cl(k, 0, 1.04); this.g.position.set(this.o[0] + out * this.si, this.o[1] - out * this.co, 0); this.front.position.set(out * this.si, -out * this.co, 0); this.front.visible = k > 0; }
@@ -117,6 +121,8 @@ export class Cupboards {
     this.K = K; const C = this.C = K.C, { N } = C; this.root = K.put(new THREE.Group()); this.root.name = 'шафки'; this.list = []; this.srcs = []; this.jobs = [];
     this.left(); this.right(); this.chest(); this.bench(); paint(); if (document.fonts) document.fonts.load('700 30px Rubik').then(paint, () => { });
     for (const s of this.srcs) this.merge(s);
+    /* an open door leans over the front on its left: only one of the two is open at a time */
+    { const by = n => this.list.find(b => b.name === n), pair = (a, ...L) => { for (const b of L) { (a.against ||= []).push(b); (b.against ||= []).push(a); } }; pair(by('Під мийкою'), by('Шухляда з дрібницями'), by('Шухляда пекаря')); pair(by('Шафка з крупами'), by('Шухляда зі смаколиками'), by('Шухляда з приборами')); pair(by('Шафка з пластівцями й чаєм'), by('Шафка з крупами')); }
     this.bin = new Bin(this.binBox); this.bagIt = null;
   }
   say(t, p) { const at = p || this.spot || V(-250, -60, 24); this.K.say('cup', at.x, at.y, at.z)(t); }
@@ -251,7 +257,7 @@ export class Cupboards {
     this.thing(bake, 'Формочки для печива', [-6, 6, .7, 4.4, 2.9, 4], 'передзвонити', this.clink(['Зірочка, кружечок і… щось квіткове ⭐', 'На Новий рік — тільки зірочки!']));
     /* by the board: the sweets, and the cutlery under them */
     const [candy, cut] = drawers(-223.5, 0, -207,
-      { name: 'Шухляда зі смаколиками', build: (q, L, g, z, a, b) => { const c = PALE(); for (let i = 1; i < 4; i++) q.box(a + (b - a) * i / 4 - .1, a + (b - a) * i / 4 + .1, .4, 9, z - .1, z + .7, c, .05); } },
+      { name: 'Шухляда зі смаколиками', build: (q, L, g, z, a, b) => { const c = PALE(); for (let i = 1; i < 4; i++) q.box(a + (b - a) * i / 4 - .1, a + (b - a) * i / 4 + .1, .4, 9, z - .1, z + .7, c, .05); /* two steps, as in a sweet shop: the first rows would hide behind the front */ q.box(a + .4, b - .4, .4, 4.4, z - .1, z + 2.66, c, .12); q.box(a + .4, b - .4, 4.3, 6.65, z - .1, z + 1.31, c, .12); } },
       { name: 'Шухляда з приборами', build: (q, L, g, z, a, b) => { const M = STEEL(), H = mat('#8a5c36', .45, { kind: 'wood', scale: 8 }), w = (b - a) / 3; for (let i = 1; i < 3; i++) q.box(a + w * i - .15, a + w * i + .15, .4, 9, z - .1, z + 1, PALE(), .05);
         for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = a + w * (i + .5) + (j - 1) * 1.25, h = z + .3 + j * .03; q.box(x - .22, x + .22, .9, 5, h - .2, h + .2, i === 2 ? H : M, .18); if (i === 0) { q.se(x, 6.9, h, .55, 1.15, .22, M, 1, 1, 12, 6); q.box(x - .13, x + .13, 4.8, 6.1, h - .1, h + .1, M, .05); } else if (i === 1) { q.box(x - .5, x + .5, 5.6, 6.4, h - .12, h + .12, M, .08); q.box(x - .13, x + .13, 4.8, 5.8, h - .1, h + .1, M, .05); for (let t = -1; t < 2; t++) q.box(x + t * .36 - .1, x + t * .36 + .1, 6.2, 8.2, h - .08, h + .08, M, .05); } else q.sub(x, 6.6, h, { rz: (j - 1) * .02 }).se(0, 0, 0, .4, 1.9, .09, M, .6, 1.6, 12, 4); } } });
     Object.assign(candy, wall()); this.hole(candy); this.sweets(candy);
@@ -267,10 +273,10 @@ export class Cupboards {
   /* ---------- the sweets ---------- */
   sweets(b) {
     const { C } = this, stub = [['choc', 'Шоколадка', '#6a3a22', 3.4, 1.8, .5], ['bar', 'Батончик', '#d8a23a', 3.2, 1.2, .6], ['candy', 'Цукерка', '#4fa7c9', 2.2, 1.2, .6], ['jelly', 'Мармелад', '#d84a6a', 2, 1.8, .6]].map(([id, name, c, w, d, h]) => ({ id, name, mesh: () => make(q => q.box(-w / 2, w / 2, -d / 2, d / 2, 0, h, mat(c, .35), .25)) }));
-    const SW = (S.SWEETS && S.SWEETS.length ? S.SWEETS : stub).slice(0, 4), step = (b.w - 1.4) / SW.length, z = 8.63; this.candy = b; this.all = [];
-    SW.forEach((s, i) => { for (let j = 0; j < 3; j++) { const o = s.mesh(), x = -(b.w - 1.4) / 2 + step * (i + .5) + (j - 1) * .12, y = 1.9 + j * 2.6; o.position.set(x, y, z); o.rotation.z = (j - 1) * .08; o.scale.setScalar(Math.min(1, (step - .3) / 3.4)); b.g.add(o); this.all.push(o);
-        const take = () => { const T = this.K.treats; if (!T || !T.takeSweet) return; if (!C.hand.free()) return; if (T.takeSweet(s.id, o)) { o.visible = false; if (this.all.every(q => !q.visible)) { this.emptied = C.T(); this.say('Усе зʼїли! Поповнимо трохи згодом 🍫'); } } };
-        const at = () => b.rect(x - step / 2 + .5, x + step / 2 - .5, y - 1 - b.out, y + 1 - b.out, z, z + .8);
+    const SW = (S.SWEETS && S.SWEETS.length ? S.SWEETS : stub).slice(0, 4), step = (b.w - 1.4) / SW.length, Z = 8.63; this.candy = b; this.all = [];
+    SW.forEach((s, i) => { for (let j = 0; j < 3; j++) { const o = s.mesh(), x = -(b.w - 1.4) / 2 + step * (i + .5) + (j - 1) * .12, y = 3.3 + j * 2.25, z = Z + [2.7, 1.35, 0][j]; o.position.set(x, y, z); o.rotation.z = (j - 1) * .08; o.scale.setScalar(Math.min(1, (step - .3) / 3.4)); b.g.add(o); this.all.push(o);
+        const take = () => { const T = this.K.treats; if (!T || !T.takeSweet) return; if (!C.hand.free()) return; if (T.takeSweet(s.id, o)) { o.visible = false; const left = this.all.filter(q => q.visible).length; if (left <= 4) this.emptied = C.T(); if (!left) { this.say('Усе зʼїли! Поповнимо трохи згодом 🍫'); } } };
+        const at = () => b.rect(x - step / 2 + .5, x + step / 2 - .5, y - 1 - b.out, y + 1 - b.out, z, z + 1);
         this.hit({ kit: 1, box: at, name: s.name, when: () => b.k > .9 && o.visible, e: () => ['взяти', () => { this.spot = V(b.o[0] + x, KY + y - b.out, z + 7); take(); }] }); } });
     b.onOpen = () => { if (this.emptied != null && C.T() - this.emptied > 40) { this.emptied = null; for (const o of this.all) o.visible = true; C.after(.3, () => this.say('Хтось підклав смаколиків 🍬', V(b.o[0], -64, 20))); } };
   }
@@ -316,28 +322,33 @@ export class Cupboards {
     const it = this.bagIt = { o, t: 0, out: true, m: { up: true }, drop: () => this.lose() }; C.hand.set(it); C.noise2(.5, .12, 'highpass', 1800, .8); C.noise2(.3, .09, 'bandpass', 800, 2, .25);
   }
   lose() { const it = this.bagIt; if (!it) return; this.bagIt = null; it.o.removeFromParent(); it.o.traverse(q => q.layers.disable(6)); it.o.geometry.dispose(); this.C.hand.clear(it); }
+  /* outside: into the dustbin by the porch, when one stands near enough */
   throwBag() {
-    const { C } = this, it = this.bagIt; if (!it || it.m) return; const o = it.o, me = C.me; inHand(C, o, false, C.scene); this.bagIt = null; C.hand.clear(it); C.sfx.swoosh();
-    this.flying = { o, v: V(-Math.sin(me.yaw) * 62, Math.cos(me.yaw) * 62, 34), t: 0 };
+    const { C } = this, it = this.bagIt, Y = C.floors.yard; if (!it || it.m) return; const to = V(CAN[0], CAN[1], CANH - 6).add(Y.world.position), o = it.o; if (Math.hypot(C.me.x - to.x, C.me.y - to.y) > 80) return C.toast('Контейнер біля ґанку, ліворуч від дверей 🗑️');
+    if (it.hand) it.hand.removeFromParent(); inHand(C, o, false, C.scene); this.bagIt = null; C.hand.clear(it); C.sfx.swoosh(); Y.can.want = 1; const T = .85, p0 = o.position.clone(); this.flying = { o, p0, T, t: 0, s: o.scale.x, v: to.sub(p0).divideScalar(T).add(V(0, 0, 55 * T)) };
   }
 
   tick(dt) {
     const { C } = this, T = C.T();
     /* the hands are made after the kitchen (hand.js) */
-    if (!this.handed && C.hand) { this.handed = true; C.hand.hits(() => !!this.bagIt && !this.bagIt.m && C.floors.yard.on(), 'Пакет зі сміттям', ['викинути пакет у контейнер', () => this.throwBag()]); }
+    if (!this.handed && C.hand) { this.handed = true; C.hand.hits(() => !!this.bagIt && !this.bagIt.m && C.floors.yard.on(), 'Пакет зі сміттям', ['викинути пакет', () => this.throwBag()]); }
     for (const b of this.list) { b.tick(dt); if (b.hole) b.hole.visible = b.k > 0 || !!b.pair && b.pair.k > 0; }
     /* paper does not glow: the cards take the light of the room */
-    { const c = LABEL.color.setRGB(0, 0, 0), q = this.q || (this.q = new THREE.Color()); for (const [n, k] of [['base', .75], ['pend', .5], ['lamp', .12], ['neon', .08], ['tree', .04]]) c.add(q.copy(KLIGHT[n].value).multiplyScalar(k)); const m = Math.max(c.r, c.g, c.b); if (m > .92) c.multiplyScalar(.92 / m); }
+    { const c = LABEL.color.setRGB(0, 0, 0), q = this.q || (this.q = new THREE.Color()); for (const [n, k] of [['base', .75], ['pend', .5], ['lamp', .12], ['neon', .08], ['tree', .04]]) c.add(q.copy(KLIGHT[n].value).multiplyScalar(k)); const m = Math.max(c.r, c.g, c.b); if (m > .92) c.multiplyScalar(.92 / m); c.multiplyScalar(.1 + .9 * (C.st.power ?? 1)); }
     { const u = T - (this.wob || -9), s = u < .5 ? Math.sin(u * 28) * (.5 - u) * .7 : 0; if (this.duck) this.duck.scale.set(1 + s * .5, 1 + s * .5, 1 - s); }
     const it = this.bagIt;
     if (it) { const o = it.o;
       if (it.m && it.m.up) { it.t += dt; const u = it.t; o.scale.set(1, .9 + .1 * sm(u / .35), .4 + .6 * sm(u / .35)); o.position.z = 7 + 11 * sm((u - .35) / .45); o.position.y = this.bin.at.y - 4 * sm((u - .35) / .45);
-        if (u > .8) { inHand(C, o, true); it.m = flight(o, V(4.6 * side(C.cam), -3.6, -12), new THREE.Euler(-PI / 2 + .25, 0, 0), .45, .42, 0); this.binBox.set(0); C.toast(C.floors.yard.on() ? 'Пакет у руці 🗑️' : 'Пакет зав’язано. Винеси його надвір 🗑️'); } }
+        if (u > .8) { it.hand = bagHand(); o.add(it.hand); inHand(C, o, true); it.m = flight(o, V(4.6 * side(C.cam), -3.6, -12), new THREE.Euler(-PI / 2 + .25, 0, 0), .45, .42, 0); this.binBox.set(0); C.toast(C.floors.yard.on() ? 'Пакет у руці 🗑️' : 'Пакет зав’язано. Винеси його надвір 🗑️'); } }
       else if (it.m) { if (fly(it.m, dt)) it.m = null; }
       else o.position.set(4.6 * side(C.cam), -3.6 + Math.sin(C.me.bob) * .14, -12);
     }
-    const f = this.flying; if (f) { f.t += dt; f.v.z -= 110 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += dt * 5; f.o.scale.setScalar(Math.min(1, f.o.scale.x + dt * 3));
-      if (f.o.position.z < 3 && f.v.z < 0) { this.flying = null; f.o.removeFromParent(); f.o.geometry.dispose(); C.noise2(.18, .3, 'lowpass', 220, 1); C.noise2(.2, .09, 'highpass', 2000, .7, .03); C.toast('Пакет у контейнері. Чисто! 🌿'); } }
+    const can = C.floors.yard.can; if (can) can.tick(dt);
+    const f = this.flying; if (f) { const t = f.t = Math.min(f.T, f.t + dt); f.o.position.copy(f.p0).addScaledVector(f.v, t); f.o.position.z -= 55 * t * t; f.o.rotation.x += dt * 3; f.o.scale.setScalar(f.s + (1 - f.s) * t / f.T);
+      if (t >= f.T) { this.flying = null; f.o.removeFromParent(); f.o.geometry.dispose(); C.noise2(.18, .3, 'lowpass', 220, 1); C.noise2(.2, .09, 'highpass', 2000, .7, .03); C.toast('Пакет у контейнері. Чисто! 🌿'); C.after(.35, () => { can.want = 0; C.after(.3, () => C.sfx.thud()); }); } }
   }
-  block(extra) { for (const b of this.list) { if (b.k < .15) continue; const d = b.type === 'door' ? Math.max(b.out + 2, 14 * b.k) : b.out + 1; const p = b.at(0, -d * .6); extra.push([p.x, p.y, Math.min(8, d * .55 + 2), '']); } }
+  /* is anybody (not the player) where front b opens to? Those who walk are seen from further off, so that it is shut before they come */
+  someone(b, still = 8) {
+    const { C } = this, d = b.type === 'door' ? 15 : b.ext + 1.6, [x0, x1, y0, y1] = b.rect(-b.w / 2, b.w / 2, -d, 0, 0, 0); for (const n in C.P) { const p = C.P[n], r = p.root.position; if (!p.root.visible || r.y > 400 || r.x > -125 || r.z > 6) continue; if (Math.hypot(Math.max(x0 - r.x, 0, r.x - x1), Math.max(y0 - r.y, 0, r.y - y1)) < (p.speed > 2 ? 17 : still)) return true; } return false;
+  }
 }

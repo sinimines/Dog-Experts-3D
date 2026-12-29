@@ -13,6 +13,7 @@ import { floorOf } from './nav.js';
 import { loop } from './audio.js';
 import { Agility } from './agility.js';
 import { Street } from './street.js';
+import { streetCan } from './can.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), $fade = on => document.getElementById('fade').classList.toggle('on', on);
 export const YX = 5000, YY = 2000;
 const DY = 285, EYE = 27, RAD = 5, BODY = 7.3, PAW = 7, DOOR = [YARD[0], YARD[1] + DY], TOW = 25, FAR = 560, LONG = 12.5 /* the way of a dog: it is longer than wide */;
@@ -50,7 +51,7 @@ export class Yard {
   on() { const { me } = this.C; return floorOf(me.x, me.y) === 3; }
   /* ---------- made for the first walk ---------- */
   build() {
-    if (this.S) return; const { C } = this, { hit } = C, w = this.world = new THREE.Group(); w.position.set(YX, YY, 0); this.root.add(w); this.S = yardScene(w, C.sky, C.px); this.env = nightEnv(C.R); this.map = new Map2(this.S.solids); this.wind = loop('bandpass', 420, .6);
+    if (this.S) return; const { C } = this, { hit } = C, w = this.world = new THREE.Group(); w.position.set(YX, YY, 0); this.root.add(w); this.S = yardScene(w, C.sky, C.px); this.can = streetCan(w); this.S.solids.push(this.can.solid); this.env = nightEnv(C.R); this.map = new Map2(this.S.solids); this.wind = loop('bandpass', 420, .6);
     const box = (x0, x1, y0, y1, z0, z1) => [YX + x0, YX + x1, YY + y0, YY + y1, z0, z1], on = () => this.on();
     hit({ box: box(-18, 18, -5, 2, 0, 60), name: 'Додому', reach: 100, when: on, e: ['зайти в будиночок', () => this.home()] });
     for (const [x, y] of this.S.ends) hit({ box: box(x - 22, x + 22, y - 5, y + 5, 10, 60), name: 'Кінець вулиці', reach: 120, when: on, e: ['завершити гру', () => this.end()] });

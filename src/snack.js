@@ -204,13 +204,13 @@ export class Treats {
   }
   stash() { if (this.s !== 'trash') return; this.s = 'throw'; this.t = 0; this.gone = 0; this.pockets = 1; this.C.sfx.swoosh(); }
   /* a piece of rubbish on its way: from where it is to the bin, under gravity */
-  launch(o, kind) { const b = this.bin, to = b.at, T = .62, p0 = o.position.clone(); this.K.put(o); this.air.push({ o, kind, t: 0, T, p0, v: to.clone().sub(p0).divideScalar(T).add(V(0, 0, .5 * GRAV * T)) }); this.C.sfx.swoosh(); }
+  launch(o, kind, look) { const b = this.bin, to = b.at, T = .62, p0 = o.position.clone(); this.K.put(o); this.air.push({ o, kind, look, t: 0, T, p0, v: to.clone().sub(p0).divideScalar(T).add(V(0, 0, .5 * GRAV * T)) }); this.C.sfx.swoosh(); }
   /* everything in the pocket after it, one after another; also for the bin itself when the hands are empty */
   dumpPocket() { if (!this.bin || !this.pocket.length || this.queue.length) return false; this.bin.open(); this.queue = this.pocket.splice(0); this.wait = .35; return true; }
   flying(dt) {
     const { C, bin } = this;
-    if (this.queue.length && (this.wait -= dt) <= 0) { const it = this.queue.shift(); this.wait = .3; if (!bin || bin.full || !kitchen(C.me)) { this.pocket.push(it, ...this.queue.splice(0)); } else { const o = this.scrapOf(it.look), y = C.me.yaw; o.position.set(C.cam.position.x + Math.cos(y) * 5 - Math.sin(y) * 4, C.cam.position.y + Math.sin(y) * 5 + Math.cos(y) * 4, C.cam.position.z - 16); this.launch(o, it.kind); } }
-    for (let i = this.air.length - 1; i >= 0; i--) { const f = this.air[i]; const t = Math.min(f.t += dt, f.T); f.o.position.copy(f.p0).addScaledVector(f.v, t); f.o.position.z -= .5 * GRAV * t * t; f.o.rotation.x += dt * 9; f.o.rotation.y += dt * 5; if (f.t >= f.T) { this.air.splice(i, 1); f.o.removeFromParent(); this.bin && this.bin.add(f.kind); C.noise2(.07, .09, 'lowpass', 700, 2); } }
+    if (this.queue.length && (this.wait -= dt) <= 0) { const it = this.queue.shift(); this.wait = .3; if (!bin || bin.count + this.air.length >= bin.max || !kitchen(C.me)) { this.pocket.push(it, ...this.queue.splice(0)); } else { const o = this.scrapOf(it.look), y = C.me.yaw; o.position.set(C.cam.position.x + Math.cos(y) * 5 - Math.sin(y) * 4, C.cam.position.y + Math.sin(y) * 5 + Math.cos(y) * 4, C.cam.position.z - 16); this.launch(o, it.kind, it.look); } }
+    for (let i = this.air.length - 1; i >= 0; i--) { const f = this.air[i]; const t = Math.min(f.t += dt, f.T); f.o.position.copy(f.p0).addScaledVector(f.v, t); f.o.position.z -= .5 * GRAV * t * t; f.o.rotation.x += dt * 9; f.o.rotation.y += dt * 5; if (f.t >= f.T) { this.air.splice(i, 1); f.o.removeFromParent(); if (!this.bin || !this.bin.add(f.kind)) this.pocket.push({ kind: f.kind, look: f.look }); C.noise2(.07, .09, 'lowpass', 700, 2); } }
   }
   /* the loose thing that is thrown; the peel is the flower itself, half folded */
   scrapOf(look) {
@@ -225,7 +225,7 @@ export class Treats {
     const back = sm(t / .26), flick = sm((t - .26) / .18), down = sm((t - .55) / .3); G.to(mix(5.2, 1.5, flick), mix(-4.2, -1.4, flick), mix(-8.5, -12, flick), back * (1 - down), mix(.35, -.6, flick), 0); G.rig.position.y -= 8 * down;
     if (was(.4)) {
       this.gone = 1; const s = this.scrapOf(this.look), at = this.what === 'sweet' ? (this.m2.stick ? this.m2.o : this.e2.ball) : this.fruit; at.getWorldPosition(s.position); at.getWorldQuaternion(s.quaternion); at.visible = false;
-      this.launch(s, this.kind); this.dumpPocket();
+      this.launch(s, this.kind, this.look); this.dumpPocket();
     }
     if (t >= .88) { this.what === 'sweet' ? this.endSweet() : this.end(); }
   }
