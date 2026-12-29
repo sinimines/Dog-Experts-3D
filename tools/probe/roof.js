@@ -20,4 +20,4 @@ DX.step(dt)}
 for(const c in hold)if(hold[c])key(c,false);return{log,cur,z:r.z,ph:r.run.ph,t:r.run.t,falls:r.run.falls,pos:[me.x-2000,me.y-2000],gold:[...r.found]}};
 window.CRR=52;
 window.toRoof=()=>{const f=DX.floors;f.roof.build();f.lift.f=2;f.lift.to=null;f.lift.until=DX.T+3;DX.me.x=2000-118;DX.me.y=2000-40-20;DX.me.yaw=0;for(let i=0;i<10;i++)DX.step(.05)};
-window.at=(i,run='go')=>{const r=DX.floors.roof,b=r.B.find(q=>q.i===i),me=DX.me;me.ride=null;me.x=2000+b.x;me.y=2000+b.y;r.z=b.z;r.air=false;r.base=b;r.v=0;me.vx=me.vy=0;r.run.ph=run;r.run.step=i;if(b.kind==='check')r.run.check=b;me.z=37+b.z;DX.step(.02)};
+window.at=(i,run='go')=>{const r=DX.floors.roof,b=r.B.find(q=>q.i===i),me=DX.me;me.ride=null;me.x=2000+b.x;me.y=2000+b.y;r.z=b.z;r.air=false;r.base=b;r.v=0;me.vx=me.vy=0;r.run.ph=run;r.run.step=i;if(b.kind==='check')r.run.check=b;me.z=27+b.z;DX.step(.02)};
