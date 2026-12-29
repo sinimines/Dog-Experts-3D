@@ -1,6 +1,6 @@
 /* The page's side of the room (server/PROTOCOL.md): connect, come back after a drop, keep the server's clock.
    net.on(type, fn) gets every server message as it is, plus 'state' with the new state string. */
-export const SERVER = '';          // wss://… once deployed; ?server=ws://localhost:8787 overrides it, for localhost only
+export const SERVER = 'wss://ny3d-razom.dog-experts-3d.workers.dev';          // wss://… once deployed; ?server=ws://localhost:8787 overrides it, for localhost only
 export const RATE = 100;           // ms between positions
 const ABC = 'abcdefghjkmnpqrstuvwxyz23456789', CODE = new RegExp(`^[${ABC}]{6}$`), RETRY = [1, 2, 4, 8, 15], FATAL = ['full', 'bad', 'old', 'else'];
 
