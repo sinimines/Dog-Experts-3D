@@ -166,7 +166,7 @@ export class Chop {
       this.went = 1; C.sfx.swoosh();
       this.falls.forEach((f, i) => { const o = f.o; if (P) { const to = V(P.position.x + rnd(3), P.position.y + rnd(3), P.position.z + 4.9); this.toss(o, to, .55, i * .07, () => this.plop(o), 1, 9); } else { const j = this.fill % 24, p = this.inBowl[j], to = V(BOWL.x + rnd(.9), BOWL.y + rnd(.9), BOWL.z + .75 + Math.min(this.fill++, 14) * .1); this.toss(o, to, .45, i * .07, () => { p.geometry = o.geometry; p.position.copy(to); p.rotation.copy(o.rotation); p.scale.setScalar(.78); p.visible = true; o.visible = false; C.noise2(.03, .06, 'bandpass', 600, 2); }, .78, 7); } });
     }
-    if (was(.75) && this.bin) this.bin.open();
+    if (was(.75) && this.bin && !this.bin.open()) this.bin = null;
     if (was(1.02)) this.waste();
     if (t >= 2.05) { this.s = 'after'; this.t = 0; this.keep(); C.hand.clear(this.it); this.K.say('bo', BX, BY, 25)(w.v.say); }
   }

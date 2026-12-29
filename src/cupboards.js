@@ -59,7 +59,7 @@ class Bin {
   get full() { return this.list.length >= this.max; }
   get isOpen() { return this.box.want > 0; }
   /* opened by a throw it shuts by itself; opened by hand it stays */
-  open() { const b = this.box; if (!b.want || b.until) { b.set(1); b.until = b.P.C.T() + 3; } }
+  open() { const b = this.box; if (!b.want || b.until) { b.set(1); b.until = b.P.C.T() + 3; } return this.isOpen; }
   add(kind) {
     const P = this.box.P, C = P.C; if (this.full) { P.say('Повний! Винеси пакет 🗑️'); return false; }
     this.list.push([JUNK[kind] ? kind : 'foil', Math.random(), Math.random()]); this.draw(); if (P.near()) { C.noise2(.14, .09, 'highpass', 2200, .8); C.noise2(.08, .12, 'lowpass', 320, 1, .05); }
@@ -312,10 +312,10 @@ export class Cupboards {
   }
 
   /* ---------- the vegetables ---------- */
-  veg() { const b = this.vegBox, was = b.want; if (!was) { b.set(1); b.until = this.C.T() + 2.2; } else if (b.until) b.until = this.C.T() + 2.2; return V(b.o[0], KY + 3 - b.ext, 7); }
+  veg() { const b = this.vegBox, was = b.want, { me } = this.C; if (!was && this.someone(b)) return V(me.x, me.y, me.z - 19); /* somebody stands before the crate: the vegetable comes from the player's side */ if (!was) { b.set(1); b.until = this.C.T() + 2.2; } else if (b.until) b.until = this.C.T() + 2.2; return V(b.o[0], KY + 3 - b.ext, 7); }
 
   /* ---------- the bin: throwing into it, tying the bag, taking it out ---------- */
-  toss() { const { C } = this, it = C.hand.it; if (!it || !it.trash) return; if (this.bin.full) return this.say('Повний! Спершу винеси пакет 🗑️', V(-269, -66, 20)); this.bin.open(); it.toss(); }
+  toss() { const { C } = this, it = C.hand.it; if (!it || !it.trash) return; if (this.bin.full) return this.say('Повний! Спершу винеси пакет 🗑️', V(-269, -66, 20)); if (this.bin.open()) it.toss(); }
   tie() {
     const { C } = this, bin = this.bin; if (!bin.count || this.bagIt || !C.hand.free()) return;
     const o = bagMesh(); o.material = LITMAT; o.position.set(bin.at.x, bin.at.y, 7); o.scale.set(1, .9, .4); this.root.add(o); bin.open(); bin.empty();

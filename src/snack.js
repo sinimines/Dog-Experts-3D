@@ -206,7 +206,7 @@ export class Treats {
   /* a piece of rubbish on its way: from where it is to the bin, under gravity */
   launch(o, kind, look) { const b = this.bin, to = b.at, T = .62, p0 = o.position.clone(); this.K.put(o); this.air.push({ o, kind, look, t: 0, T, p0, v: to.clone().sub(p0).divideScalar(T).add(V(0, 0, .5 * GRAV * T)) }); this.C.sfx.swoosh(); }
   /* everything in the pocket after it, one after another; also for the bin itself when the hands are empty */
-  dumpPocket() { if (!this.bin || !this.pocket.length || this.queue.length) return false; this.bin.open(); this.queue = this.pocket.splice(0); this.wait = .35; return true; }
+  dumpPocket() { if (!this.bin || !this.pocket.length || this.queue.length) return false; if (!this.bin.open()) return false; this.queue = this.pocket.splice(0); this.wait = .35; return true; }
   flying(dt) {
     const { C, bin } = this;
     if (this.queue.length && (this.wait -= dt) <= 0) { const it = this.queue.shift(); this.wait = .3; if (!bin || bin.count + this.air.length >= bin.max || !kitchen(C.me)) { this.pocket.push(it, ...this.queue.splice(0)); } else { const o = this.scrapOf(it.look), y = C.me.yaw; o.position.set(C.cam.position.x + Math.cos(y) * 5 - Math.sin(y) * 4, C.cam.position.y + Math.sin(y) * 5 + Math.cos(y) * 4, C.cam.position.z - 16); this.launch(o, it.kind, it.look); } }
