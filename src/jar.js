@@ -57,6 +57,6 @@ export class Jar {
     /* three bites, about one a second */
     const k = Math.floor(t / .95), u = t / .95 - k, up = Math.sin(cl(u / .7) * PI); o.position.set(HAND.x * side(C.cam) * (1 - .8 * up), HAND.y - .4 * up, HAND.z + 1.6 * up); o.rotation.set(-.5 - .3 * up, .15, .4 * k);
     if (was(k * .95 + .35) && k < 3) { C.noise2(.07, .09, 'bandpass', 1900 + k * 200, 1.4); C.noise2(.05, .06, 'highpass', 3200, 1, .07); const left = 2 - k; if (left) o.geometry = this.bites[left - 1]; else o.visible = false; const p = o.getWorldPosition(V()); for (let i = 0; i < 6; i++) C.FX.add('puff', p.clone().add(V((Math.random() - .5) * 1.4, (Math.random() - .5) * 1.4, -.3)), { size: .28, a: .9, color: '#c98f4e', v: V((Math.random() - .5) * 3, (Math.random() - .5) * 3, -1), g: 22, life: .5 }); }
-    if (t > 2.75) { this.cur = null; inHand(C, o, false, this.g); this.rest(o, this.n); C.toast(pick(['Хрум! Корисне для мозку 🍪', 'Ще тепле всередині 🥰', 'Шоколадні крихти — найкраще 🍫']) + (this.n ? '' : ' Банка порожня!')); this.s = 'close'; this.t = 0; }
+    if (t > 2.75) { C.tally('cookies'); this.cur = null; inHand(C, o, false, this.g); this.rest(o, this.n); C.toast(pick(['Хрум! Корисне для мозку 🍪', 'Ще тепле всередині 🥰', 'Шоколадні крихти — найкраще 🍫']) + (this.n ? '' : ' Банка порожня!')); this.s = 'close'; this.t = 0; }
   }
 }

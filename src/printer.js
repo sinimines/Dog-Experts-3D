@@ -42,9 +42,9 @@ export class Printer {
   /* the tape is painted on the sheet itself, while it hangs */
   paint(s, tape) { const x = s.t.userData.c.getContext('2d'); x.fillStyle = '#fbf8f1'; x.fillRect(0, 0, 384, 512); x.save(); PRINTS[s.k][1](x, s.img); x.restore(); if (tape) { x.fillStyle = 'rgba(232,217,168,.88)'; x.fillRect(128, 0, 128, 42); } s.t.needsUpdate = true; }
   free(s) { if (!s) return; s.o.removeFromParent(); s.o.geometry.dispose(); s.m.dispose(); s.t.dispose(); }
-  print() {
+  print(want) {
     const { C } = this; if (this.s !== 'idle') return; if (C.st.power < .5) return C.toast('Без струму не працює 🔦'); this.n++; this.s = 'print'; this.t = 0; this.jam = this.n >= this.jamAt; if (this.jam) this.jamAt = this.n + 4 + Math.floor(Math.random() * 3);
-    let k; do k = Math.floor(Math.random() * PRINTS.length); while (k === this.last); this.last = k; this.out = this.sheet(k); this.L.put(this.out.o, X, FRONT, Z); this.grow(0); C.sfx.click();
+    let k = want; if (k == null) do k = Math.floor(Math.random() * PRINTS.length); while (k === this.last); this.last = k; this.out = this.sheet(k); this.L.put(this.out.o, X, FRONT, Z); this.grow(0); C.sfx.click();
   }
   /* u = how much of the sheet is out of the slot: the lower edge of the picture comes first */
   grow(u) { const s = this.out; if (!s) return; s.o.visible = u > .01; s.o.scale.y = Math.max(.001, u); s.o.position.y = Y0 + FRONT - H * u / 2; s.o.position.z = Z - .3 * u; s.t.repeat.y = u; }

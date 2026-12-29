@@ -80,7 +80,7 @@ export class Coffee {
   /* up to the mouth, tilted, back down */
   sipping(dt) { const { C } = this, k = this.held, t = this.sip += dt, u = t < .5 ? sm(t / .5) : t < 1.1 ? 1 : 1 - sm(cl((t - 1.1) / .5)); k.o.position.set(HAND.x * (1 - .93 * u), HAND.y + 1.1 * u, HAND.z + 2.6 * u); k.o.rotation.set(-PI / 2 + .3 + .62 * u, 0, 0);
     if (!this.gulp && t > .6) { this.gulp = 1; C.noise2(.32, .06, 'bandpass', 900, 3, 0, 1900); k.lvl = k.n > 1 ? k.lvl * (k.n - 1) / k.n : 0; k.n--; this.level(k); }
-    if (t < 1.6) return; this.sip = -1; if (k.lvl > 0) return; C.cheer(); C.toast(`Ммм, ${DRINKS[k.kind][0]}! ` + pick(YUM)); }
+    if (t < 1.6) return; this.sip = -1; if (k.lvl > 0) return; C.tally('coffee'); C.cheer(); C.toast(`Ммм, ${DRINKS[k.kind][0]}! ` + pick(YUM)); }
   /* ---------- people ---------- */
   /* who comes: first those who are on this floor, then those who are free at home */
   invite() { const { C } = this, g = C.guests, r = a => Math.hypot(a.p.root.position.x - X, a.p.root.position.y - Y0), up = g.list.filter(a => a.dest === 'work' && a.mode === 'there' && !a.p.gl).sort((a, b) => r(a) - r(b)).map(a => a.n), rest = [...['Ashlyn', 'Lisa', 'Teresa', 'Daimon', 'Ave'].filter(n => !g.free(n) && C.P[n].root.visible && !C.P[n].onSkates && !C.P[n].gl && !(n === 'Teresa' && C.pillow.on)), ...g.list.filter(a => a.dest === 'home' && a.mode === 'there').map(a => a.n)].sort(() => Math.random() - .5);
