@@ -1,10 +1,12 @@
 {
   "name": "dog-experts-3d",
-  "version": "2.8.37",
+  "version": "2.8.43",
   "private": true,
   "description": "Кімната Dog Experts від першого обличчя",
   "scripts": {
-    "build": "esbuild src/game.js --bundle --minify --charset=utf8 --format=iife --loader:.webp=dataurl --outfile=game.js"
+    "build": "npm run build:game && npm run build:razom",
+    "build:game": "esbuild src/game.js --bundle --minify --charset=utf8 --format=iife --loader:.webp=dataurl --define:MULTI=false --outfile=game.js",
+    "build:razom": "esbuild src/multi/main.js --bundle --minify --charset=utf8 --format=iife --loader:.webp=dataurl --define:MULTI=true --outfile=razom.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

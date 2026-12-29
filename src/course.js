@@ -27,3 +27,5 @@ const checks = P.filter(p => p.kind === 'check'), D = checks.find(p => p.daimon)
 export const SIDE = [(() => { const [x, y, q] = near(checks[3], 0, 62, 8); return { kind: 'pad', x, y, z: q, w: 20, a: checks[3].a }; })(), (() => { const [x, y, q] = near(D, 14, 48, 7); return { kind: 'cloud', x, y, z: q, w: 40, a: D.a }; })()];
 /* golden bones, hidden off the way: behind the dog house, above the bow, on the pad, behind Даймон, on the far side of the clock */
 export const GOLD = [[134, -70, 12], [bow.x, bow.y, bow.z + 84], [SIDE[0].x, SIDE[0].y, SIDE[0].z + 14], near(SIDE[1], 13, 9, 14), near(cab, CR, 8, CR + 16)];
+/* only in the game together: a narrow yellow bow beside the way, far to jump to, but it throws one over a few pieces */
+export const FORKS = MULTI ? [[12, 62], [22, 76], [27, 44], [35, 44]].map(([i, t]) => { const p = P[i], [x, y, z] = near(p, t, -40, 14); return { kind: 'bow', fork: 1, zone: p.zone, x, y, z, w: 16, a: p.a }; }) : [];

@@ -6,9 +6,10 @@ import { OX, OY, X, Y, TY, CR, P, SIDE, GOLD, NAMES, TIPS, JUMP, FALL, LAUNCH, L
 import { scenery, lampsNear, nightLight, nightEnv, firework, zipAt, BUL } from './roof-set.js';
 import { Person, shepherd } from './people.js';
 import { loop } from './audio.js';
+import { MP } from './multi/hook.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ease = u => u * u * (3 - 2 * u);
-const EYE = 37, STEP = 3.2, LEDGE = 6, HEAD = 36, FOOT = 3, BODY = 4, LATE = .1, EARLY = .14, PRESS = .13;                 // as in jump.js
-const GRACE = .18, TURN = 16, KEY = 'dx-roof', SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];                          // GRACE: a lamp still holds for a moment after it goes out; TURN: seconds the clock needs for a whole turn
+const EYE = 27, STEP = 3.2, LEDGE = 6, HEAD = 36, FOOT = 3, BODY = 4, LATE = .1, EARLY = .14, PRESS = .13;                 // as in jump.js
+const GRACE = .18, TURN = 16, KEY = MULTI ? 'dx-roof-razom' : 'dx-roof', SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];                          // GRACE: a lamp still holds for a moment after it goes out; TURN: seconds the clock needs for a whole turn
 /* the three levels, one route: wide = the pieces, lamp = seconds a lamp of the garland shines, bone = how fast the bones turn, ticket = seconds a ticket holds, lamps = which lanterns burn (none named = all seven),
    best = where the record is kept: 0 and 1 are the numbers the game has always used (ordinary and easy), so old records stay */
 export const LEVELS = [
@@ -54,7 +55,7 @@ export class Roof {
     const o = near(M, 14, -13), a = near(M, 12, 0); this.olya = add(man(new Person('Teresa'), o[0], o[1], M.z, [M.x, M.y + 40], 'rest', ''), 7, 'Оля', ['Ти це зробила! З Новим роком! 🎆', 'Звідси видно весь ліс!', 'Гірлянда поруч: зʼїжджай просто на старт 🎉'], 'roofO'); solid(o[0], o[1], M.z + 34, M.z, 0, 0, 0, { r: 5 });
     const arni = shepherd(); arni.set('sit'); this.arni = add(man(arni, a[0], a[1], M.z, [M.x, M.y + 40]), 7, 'Арні', ['Гав! 🐾', 'Гав-гав! 🌙'], 'roofA', 30); solid(a[0], a[1], M.z + 20, M.z, 0, 0, 0, { r: 5 });
     /* the shadow picture from above does not reach the roof: a soft spot under each of them, on the top they stand on (in the world group, so it shows and hides with the roof) */
-    for (const [L, r] of [[this.sonya, 8], [this.daimon, 9], [this.olya, 8], [this.arni, 10]]) { const q = L.p.root.position, top = this.under(q.x, q.y, q.z + 1, 0), o = C.blob(r); o.position.set(q.x, q.y, (top ? top.z : q.z) + (top?.kind === 'cloud' ? 3.4 : .5)); o.material.opacity = .75; w.add(o); }
+    for (const [L, r] of [[this.sonya, 8], [this.daimon, 9], [this.olya, 8], [this.arni, 10]]) { const q = L.p.root.position, top = this.under(q.x, q.y, q.z + 1, 0), o = C.blob(r); o.position.set(q.x, q.y, (top ? top.z : q.z) + (top?.kind === 'cloud' ? 3.4 : .5)); o.material.opacity = .75; w.add(o); if (MULTI) L.blob = o; }
     /* what can be pressed */
     const box = (x, y, r, z0, z1) => [OX + x - r, OX + x + r, OY + y - r, OY + y + r, z0, z1];
     hit({ box: [OX - 134, OX - 82, OY + 70, OY + 74, 14, 46], name: 'Паркур', reach: 110, when: () => this.on() && !C.me.ride, e: () => { const n = (this.level + 1) % LEVELS.length; return [LEVELS[n].name.toLowerCase() + ' рівень', () => { C.sfx.chime(); this.setLevel(n); C.toast(['Легкий рівень: ширші сходинки, повільніші лампи', 'Звичайний рівень', 'Складний рівень: вужчі сходинки, швидші лампи, лише три ліхтарі'][n]); }]; } });
@@ -163,7 +164,7 @@ export class Roof {
     S.gold.forEach((g, i) => { if (g.o.visible) { g.o.rotation.z = T * 1.8 + i; g.o.position.z = GOLD[i][2] + Math.sin(T * 2 + i) * 1.4; } }); S.flag.rotation.z = Math.sin(T * 1.7) * .16;
     if (S.puff.visible) { this.puffT += dt; const u = this.puffT; S.puff.scale.setScalar(u < .3 ? mix(.2, 1, ease(u / .3)) : u > 1 ? Math.max(.01, 1 - (u - 1) / .5) : 1); if (u > 1.5) S.puff.visible = false; }
     for (const f of this.shots) if (f.o.visible) { f.u.t.value += dt; if (f.u.t.value > 2.8) f.o.visible = false; }
-    for (const { p } of this.cast) { const r = p.root.position, d = Math.hypot(r.x - x, r.y - y, r.z - z); p.root.visible = d < 520; if (p.root.visible) { p.look = d < 95 && p.eyes !== 'closed' ? V(x, y, me.z) : null; p.speed = 0; p.update(dt, T); } }
+    for (const { p } of this.cast) { if (MULTI && MP.gone(p.name)) { p.root.visible = false; continue; } const r = p.root.position, d = Math.hypot(r.x - x, r.y - y, r.z - z); p.root.visible = d < 520; if (p.root.visible) { p.look = d < 95 && p.eyes !== 'closed' ? V(x, y, me.z) : null; p.speed = 0; p.update(dt, T); } }
     /* the shadow under the feet shows where one comes down */
     const b = this.under(x, y, z + 1, 0); this.blob.visible = !!b && !floorsLift(C) && z - b.z < 130; if (b) { const d = z - b.z; this.blob.position.set(me.x, me.y, b.z + .5); this.blob.scale.setScalar(6 + d * .03); this.blob.material.opacity = cl(.75 - d * .004, .3, .75); }
     this.hud();

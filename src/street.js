@@ -1,5 +1,6 @@
 /* What one can do on the street: skate and shoot the puck, roast a marshmallow at the camp fire, roll a snowman, pour a cup of cocoa and carry it anywhere.
    Looks are in street-set.js, walking and the dogs in yard.js. Coordinates of the yard: the front door is at (0, 0). */
+import { MP } from './multi/hook.js';
 import * as THREE from 'three';
 import { Person } from './people.js';
 import { make, mat, fabric } from './mesh.js';
@@ -77,7 +78,7 @@ export class Street {
     for (let i = 0; i < n && !q.t; i++) {
       const was = P.x; P.x += q.v.x * h; P.y += q.v.y * h; const f = Math.exp(-h * .55); q.v.x *= f; q.v.y *= f;
       const off = (x, y, r, vx, vy, e) => { const dx = P.x - x, dy = P.y - y, d = Math.hypot(dx, dy) || .01; if (d >= r) return; const a = dx / d, b = dy / d, v = (q.v.x - vx) * a + (q.v.y - vy) * b; P.x = x + a * r; P.y = y + b * r; if (v < 0) { q.v.x -= v * a * (1 + e); q.v.y -= v * b * (1 + e); if (v < -30) C.noise2(.05, .08, 'highpass', 1500); } };
-      if (me.z < 44) off(me.x - YX, me.y - YY, 7.4, me.vx, me.vy, .6); for (const o of this.y.L) if (o[3] !== 'ball') off(o[0], o[1], o[2] + 2.4, 0, 0, .5);
+      if (me.z < 34) off(me.x - YX, me.y - YY, 7.4, me.vx, me.vy, .6); for (const o of this.y.L) if (o[3] !== 'ball') off(o[0], o[1], o[2] + 2.4, 0, 0, .5);
       if (was <= gx - 1 && P.x > gx - 1 && Math.abs(P.y - gy) < 11.4) { q.t = 1.7; P.x = gx + 6; this.goal(); break; }
       for (const s of [-1, 1]) off(gx, gy + s * 13, 3.3, 0, 0, .7); if (P.x > gx - 1 && P.x < gx + 14 && Math.abs(P.y - gy) < 15.5) { if (was <= gx - 1) { P.x = gx - 1.1; q.v.x *= -.5; } else { const s = Math.sign(P.y - gy) || 1; P.y = gy + s * 15.5; q.v.y = Math.abs(q.v.y) * s * .6; } }
       const u = (P.x - px) / (rx - 4), v = (P.y - py) / (ry - 4), e = Math.hypot(u, v); if (e > 1) { P.x = px + u / e * (rx - 4); P.y = py + v / e * (ry - 4); let a = u / (rx - 4), b = v / (ry - 4); const l = Math.hypot(a, b); a /= l; b /= l; const c = q.v.x * a + q.v.y * b; if (c > 0) { q.v.x -= 1.6 * c * a; q.v.y -= 1.6 * c * b; if (c > 25) C.noise2(.07, .12, 'lowpass', 500); } }
@@ -174,7 +175,7 @@ export class Street {
   scan(L) { for (const c of this.cast) if (c.on) { const r = c.p.root.position; L.push([r.x - YX, r.y - YY, 7.3, c.p]); } if (this.roll) L.push([this.rb.x, this.rb.y, this.rb.r, 'ball']); }
   /* somebody is called to the house: where they set off from, if they were here */
   called(n) { const L = this.cast && this.cast.find(c => c.n === n && c.on); if (!L) return null; L.on = false; L.p.root.visible = false; const [x, y] = this.y.at(L.p), a = onIce(x, y) ? RIM : x < -150 && Math.hypot(x - FIRE[0], y - FIRE[1]) < 60 ? seat(1, 32) : [x, y]; return [...a, L.p.yaw]; }
-  who() { for (const L of this.cast) { const busy = this.y.walkers.some(q => q.p.name === L.n && (q.t <= 0 || q.out)); if (busy === L.on) { L.on = !busy; if (L.on && L === this.daimon) { L.ph = 'fire'; L.t = 40; L.p.hold(null); } } L.p.root.visible = L.on; } }
+  who() { for (const L of this.cast) { const busy = MULTI ? MP.gone(L.n) || this.y.walkers.some(q => q.p.name === L.n && (q.t <= 0 || q.out)) : this.y.walkers.some(q => q.p.name === L.n && (q.t <= 0 || q.out)); if (busy === L.on) { L.on = !busy; if (L.on && L === this.daimon) { L.ph = 'fire'; L.t = 40; L.p.hold(null); } } L.p.root.visible = L.on; } }
   tick(dt) {
     const { C, S } = this, T = C.T(), { me } = C, x = me.x - YX, y = me.y - YY; this.who(); this.skaters(dt); this.daim(dt); this.puckTick(dt); this.toast(dt); this.man(dt); this.thief(); this.beg();
     S.flames.forEach((m, i) => { const k = 1 + .11 * Math.sin(T * (9 + i * 2.3) + i) + .07 * Math.sin(T * 17.3 + i * 2); m.scale.set(1 + .05 * Math.sin(T * 7 + i), 1 + .05 * Math.cos(T * 6.1 + i), k); m.rotation.z = Math.sin(T * .7 + i) * .25; }); S.glow.on = .9 + .08 * Math.sin(T * 11) + .06 * Math.sin(T * 6.7); { const d = Math.hypot(x - FIRE[0], y - FIRE[1]); this.fire.vol(.05 * cl(1 - d / 190) ** 2 * (.8 + .2 * Math.sin(T * 9))); if (d < 230 && (this.spark = (this.spark || 0) - dt) < 0) { this.spark = .22 + Math.random() * .3; C.FX.add('puff', V(YX + FIRE[0] + (Math.random() - .5) * 9, YY + FIRE[1] + (Math.random() - .5) * 9, 24), { size: .8, a: .9, color: '#ffb347', v: V((Math.random() - .5) * 5, (Math.random() - .5) * 5, 15 + Math.random() * 9), life: 1.3, sway: 1 }); if (Math.random() < .35) C.noise2(.03, .09 * cl(1 - d / 190), 'highpass', 1400 + Math.random() * 1500, 1.2); } }
