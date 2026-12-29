@@ -7,8 +7,9 @@
 | `room.js` | усі правила кімнати |
 | `node.js` | запуск на звичайному комп'ютері |
 | `worker.js`, `wrangler.toml` | запуск на Cloudflare |
-| `site.js`, `site.toml`, `site-up.mjs` | сама гра за посиланням |
-| `test.mjs` | перевірка |
+| `test.mjs` | перевірка кімнати |
+| `site.js`, `site.toml` | сайт гри на Cloudflare |
+| `site-test.mjs` | перевірка сайту |
 
 ## Запустити вдома
 Потрібен Node 22 або новіший. З папки гри:
@@ -38,13 +39,12 @@ DEV=1 node server/node.js
 Сервер приймає лише сторінку з `https://game.dog-experts-3d.workers.dev`, `https://sinimines.github.io` і `localhost`. Якщо гра буде на іншій адресі, допишіть її в `ORIGIN` у `room.js`.
 
 ## Викласти саму гру на Cloudflare
-Сторінка живе окремо від сервера: https://game.dog-experts-3d.workers.dev (основна гра) і https://game.dog-experts-3d.workers.dev/razom (гра разом). Сама вона не оновлюється: після злиття в main з кореня гри:
-1. `node tools/site.mjs` складає папку `_site` (файл приходить із PR 63).
-2. `node server/site-up.mjs` робить із неї один список `_site.json`.
-3. `npx wrangler kv bulk put _site.json --remote -c server/site.toml --binding FILES` викладає файли.
-4. `npx wrangler deploy -c server/site.toml`, лише якщо змінився сам `server/site.js`.
+Сторінка живе окремо від сервера: https://game.dog-experts-3d.workers.dev (основна гра) і https://game.dog-experts-3d.workers.dev/razom (гра разом). Вона оновлюється сама: щодесять хвилин `site.js` дивиться, чи змінився `main`, і кладе нові файли гри у сховище Workers KV. Якщо якийсь файл не завантажився, на сайті лишається попередня версія, а наступна спроба буде за десять хвилин.
 
-Файли лежать у сховищі Workers KV, а не в «static assets»: так їх можна викласти й із хмарної сесії Claude.
+- Після зміни самого `site.js`: `npx wrangler deploy -c server/site.toml`.
+- Нову сторінку `*.html` треба дописати в `PAGES` у `site.js`. Файли, які вона підключає, він знайде сам.
+- Музику (`папка/назва.mp3`) сайт бере з репозиторію, коли гра її попросить уперше.
+- Перевірка без Cloudflare: `node server/site-test.mjs`.
 
 ## Ліміти
 Безкоштовно близько 100 000 запитів на добу, 20 повідомлень гравця рахуються за один. Восьмеро, що весь час рухаються, це приблизно 15 000 запитів на годину, тобто 6–7 годин гри на добу. Перед розгортанням звірте на сторінці цін Cloudflare: developers.cloudflare.com/durable-objects/platform/pricing
