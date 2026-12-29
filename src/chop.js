@@ -1,13 +1,14 @@
 /* The chopping board beside the stove. Six vegetables take turns: each lies whole, is cut slice by slice with a knife held in a visible hand, the slices go into the pot and the trimmings into the bin.
    Every vegetable is made of the very pieces it will fall into (six slices and the end that is left in the fingers), so nothing appears or vanishes: what is cut off is what was there.
-   Timings (seconds): one cut .5 = .2 aim, .1 strike, .2 lift; a press gives two cuts; the hands wait 1.2 and put the knife back; tipping the board 2.3; a new vegetable .9 from the cupboard. */
+   Timings (seconds): one cut .5 = .2 aim, .1 strike, .2 lift; a press gives two cuts; the hands wait 1.2 and put the knife back; tipping the board 2.3; a new vegetable .9 from the cupboard, always in the left hand.
+   The arms never stretch: two bones of BONE each; one who stands too far makes a step to the board first. */
 import * as THREE from 'three';
 import { make, mat, fabric, Limbs, LITMAT } from './mesh.js';
 import { moving } from './render.js';
 const PI = Math.PI, CT = 15.4, GRAV = 230 /* as in cat.js */, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, pick = a => a[Math.floor(Math.random() * a.length)], rnd = k => (Math.random() - .5) * k;
 const BX = -228, BY = -53.4, BT = CT + .8;                                            // the middle of the board and its top
 const STOVE = V(-245.6, -56.1, 16.25), BOWL = V(-237.2, -52.4, CT), PANTRY = V(-231, -61, 9), REST = V(-220.7, -54.2, CT + .42);
-const CUTS = 6, CUT = .5, FALL = .32;
+const CUTS = 6, CUT = .5, FALL = .32, BONE = 10, FAR = 34, REACH = .3 /* the hand to the vegetable */, CARRY = .65;
 
 /* ---------- the vegetables: x runs from the end that stays (0) to the end where the cutting starts (L) ---------- */
 const round = (x, L, p) => Math.pow(Math.max(0, 1 - (2 * x / L - 1) ** 2), p);
@@ -85,7 +86,7 @@ const WR = V(.75, -4.7, 1.7), WL = V(-.5, -3.3, 1.05);
 
 export class Chop {
   constructor(K) {
-    const { C } = K, hit = o => C.hit({ ...o, kit: 1 }); Object.assign(this, { K, C, i: 0, n: 0, s: 'whole', t: 0, h: 0, fill: 0 });
+    const { C } = K, hit = o => C.hit({ ...o, kit: 1 }); Object.assign(this, { K, C, i: 0, n: 0, s: 'whole', t: 0, h: 0, hl: 0, fill: 0 }); this.lpos = V(0, 0, 0); this.pole = V(0, 0, 0); this.dir = V(0, 0, 0);
     K.make(q => { q.box(-6.4, 6.4, -4, 4, 0, .8, mat('#b98a55', .5, { kind: 'woodx', scale: 8 }), .3); q.torus(-5.55, 3.15, .8, .42, .09, mat('#8a6238', .6)); }, BX, BY, CT);
     /* a little bowl stands ready for when the pot is not on the stove */
     K.make(q => { q.lathe(0, 0, [[1.1, 0], [1.3, .25], [2.25, 1.3], [2.42, 2.2], [2.18, 2.2], [1.95, 1.35], [.9, .45]], mat('#e9e0cf', .25), 30); q.torus(0, 0, 2.15, 2.34, .09, mat('#7f957c', .3)); }, BOWL.x, BOWL.y, BOWL.z);
@@ -105,27 +106,35 @@ export class Chop {
   get pot() { const P = this.K.meal && this.K.meal.pot; return P && P.parent === this.K.g && Math.abs(P.position.x - STOVE.x) < 1.5 && Math.abs(P.position.y - STOVE.y) < 1.5 ? P : null; }
   e() {
     const w = this.cur, wait = t => [t, () => { }];
-    if (this.s === 'cut') return wait('ріжемо…'); if (this.s === 'pour') return wait('зсипаємо…'); if (this.s === 'come' || this.s === 'go') return wait('несемо овоч…');
+    if (this.s === 'cut') return wait('ріжемо…'); if (this.s === 'pour') return wait('зсипаємо…'); if (this.s === 'come' || this.s === 'go' || this.s === 'after') return wait('несемо овоч…');
+    if (this.s === 'empty') return ['взяти: ' + w.v.name, () => { if (this.busy()) this.come(this.i); }];
     if (this.s === 'done') return [this.pot ? 'зсипати в каструлю' : 'зсипати в миску', () => this.pour()];
     return ['нарізати: ' + w.v.name, () => this.cut()];
   }
-  f() { return this.n === 0 && (this.s === 'whole' || this.s === 'hold' || this.s === 'rest') ? ['інший овоч: ' + VEG[(this.i + 1) % VEG.length].name, () => this.swap()] : null; }
+  f() { return this.n === 0 && (this.s === 'whole' || this.s === 'hold' || this.s === 'rest' || this.s === 'empty') ? ['інший овоч: ' + VEG[(this.i + 1) % VEG.length].name, () => this.swap()] : null; }
   /* both hands are needed: nothing else may be in them */
   busy() { const H = this.C.hand; if (H.it !== this.it) { if (!H.free()) return false; H.set(this.it); } return true; }
-  keep() { this.from.p.copy(this.knife.position); this.from.q.copy(this.knife.quaternion); this.lfrom.copy(this.lh.position); }
+  keep() { this.from.p.copy(this.knife.position); this.from.q.copy(this.knife.quaternion); this.lfrom.copy(this.lpos); }
   flat(o) { o.position.copy(REST); o.quaternion.setFromEuler(new THREE.Euler(0, PI / 2, 0)); }
   cutX(k) { const w = this.cur; return w.G.position.x + w.v.L - (k + 1) * w.v.d; }
-  cut() { if (!(this.s === 'whole' || this.s === 'hold' || this.s === 'rest') || this.n >= CUTS || !this.busy()) return; this.keep(); this.s = 'cut'; this.t = 0; this.k = 0; this.two = Math.min(2, CUTS - this.n); this.lead = this.h > .9 ? 0 : .3; if (this.h <= 0) this.C.sfx.tap(); }
+  cut() { if (!(this.s === 'whole' || this.s === 'hold' || this.s === 'rest') || this.n >= CUTS || !this.busy()) return; this.near(); this.keep(); this.s = 'cut'; this.t = 0; this.k = 0; this.two = Math.min(2, CUTS - this.n); this.lead = this.h > .9 ? 0 : .3; if (this.h <= 0) this.C.sfx.tap(); }
   pour() {
-    if (this.s !== 'done' || !this.busy()) return; this.keep(); this.s = 'pour'; this.t = 0; this.into = this.pot; this.lid = this.into && this.K.meal.cap.visible ? this.K.meal.cap : null; this.went = 0; this.binned = 0;
+    if (this.s !== 'done' || !this.busy()) return; this.near(); this.keep(); this.s = 'pour'; this.t = 0; this.into = this.pot; this.lid = this.into && this.K.meal.cap.visible ? this.K.meal.cap : null; this.went = 0; this.binned = 0;
     const b = this.K.cupboards.bin; this.bin = b && !b.full ? b : null;
   }
-  swap() { if (!this.f()) return; if (this.C.hand.it === this.it) this.C.hand.clear(this.it); this.door(); this.s = 'go'; this.t = 0; this.C.sfx.swoosh(); }
-  door() { const c = this.K.cupboards, p = c.veg ? c.veg() : null; (this.pan || (this.pan = V(0, 0, 0))).copy(p || PANTRY); }
-  /* between the cupboard under the board and the board, always out in front of the worktop */
-  path(u, o, w) { const P = this.pan, k = sm(u), j = 1 - k, x = BX + w.v.end - w.v.L; this.p1.set(P.x, P.y - 9, P.z + 2); this.p2.set(x, BY - 13, BT + 9); o.position.set(x, BY, BT).multiplyScalar(k * k * k); o.position.addScaledVector(P, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(this.p2, 3 * j * k * k); }
-  come(i) { this.i = i; this.n = 0; const w = this.cur; home(w); w.G.visible = false; this.door(); this.s = 'come'; this.t = 0; }
-  drop() { if (this.C.hand.it === this.it) this.C.hand.clear(this.it); if (this.s === 'cut' || this.s === 'hold' || this.s === 'pour') { const left = this.s === 'pour' && !this.went; if (this.s === 'pour' && !left && !this.binned) { this.bin && this.bin.open(); this.waste(); } this.keep(); this.s = this.s === 'pour' && !left ? 'after' : 'rest'; this.t = 0; } }
+  swap() {
+    if (!this.f()) return; if (this.s === 'empty') { this.i = (this.i + 1) % VEG.length; return; } if (!this.busy()) return;
+    this.near(); this.keep(); this.door(); this.s = 'go'; this.t = 0;
+  }
+  /* a step to the board, so that the arms are long enough */
+  near() { const { me } = this.C, x = cl(me.x, -233, -222), y = cl(me.y, -77, -74); this.walk = Math.hypot(x - me.x, y - me.y) > .5 ? { t: 0, x0: me.x, y0: me.y, x, y } : null; }
+  door() { const c = this.K.cupboards, p = c.veg ? c.veg() : null; (this.pan || (this.pan = V(0, 0, 0))).copy(p || PANTRY); const { me } = this.C; if (p && Math.hypot(p.x - me.x, p.y - me.y) < 4) this.pan.set(cl(me.x, -233, -222) - 3, -66.5, 7); /* the crate cannot open now */ }
+  /* between the cupboard under the board and the board: up in front of the worktop, then over its edge */
+  path(u, o) { const w = this.cur, P = this.pan, k = sm(u), j = 1 - k, x = BX + w.v.end - w.v.L; this.p1.set(P.x, P.y - 1.5, P.z + 10); this.p2.set(x, BY - 8.6, BT + 5); o.position.set(x, BY, BT).multiplyScalar(k * k * k); o.position.addScaledVector(P, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(this.p2, 3 * j * k * k); }
+  come(i) { this.i = i; this.n = 0; const w = this.cur; home(w); w.G.visible = false; this.near(); this.door(); this.keep(); this.path(0, w.G); w.G.scale.setScalar(1); this.s = 'come'; this.t = 0; }
+  drop() {
+    if (this.C.hand.it === this.it) this.C.hand.clear(this.it); this.walk = null; const go = this.s === 'go'; if (go || this.s === 'come') { const w = this.cur; if (go) this.i = (this.i + 1) % VEG.length; w.G.visible = false; w.G.scale.setScalar(1); this.s = 'empty'; this.t = 1; return; }
+    if (this.s === 'cut' || this.s === 'hold' || this.s === 'pour') { const left = this.s === 'pour' && !this.went; if (this.s === 'pour' && !left && !this.binned) { this.bin && this.bin.open(); this.waste(); } this.keep(); this.s = this.s === 'pour' && !left ? 'after' : 'rest'; this.t = 0; } }
   /* a throw: from where the thing is now to p1 in T seconds, under the same gravity as the cat */
   toss(o, p1, T, delay, end, s1 = o.scale.x, spin = 6) { this.K.g.attach(o); this.fly.push({ o, p0: o.position.clone(), v: p1.clone().sub(o.position).divideScalar(T).add(V(0, 0, .5 * GRAV * T)), t: -delay, T, end, s0: o.scale.x, s1, spin }); }
   thunk(soft) { const { C } = this; C.noise2(.05, .15, 'lowpass', 900, 1); C.tone(150, .07, 'triangle', .07, 0, 85); C.noise2(.07, .08, 'bandpass', soft ? 1500 : 2700 + rnd(600), 1.3); }
@@ -168,7 +177,7 @@ export class Chop {
     }
     if (was(.75) && this.bin && !this.bin.open()) this.bin = null;
     if (was(1.02)) this.waste();
-    if (t >= 2.05) { this.s = 'after'; this.t = 0; this.keep(); C.hand.clear(this.it); this.K.say('bo', BX, BY, 25)(w.v.say); }
+    if (t >= 2.05) { this.s = 'after'; this.t = 0; this.keep(); this.K.say('bo', BX, BY, 25)(w.v.say); }
   }
   /* the end that was held and the curls of skin */
   waste() {
@@ -177,39 +186,51 @@ export class Chop {
         if (b) this.toss(o, to, .62, i ? .05 + i * .035 : 0, end, i ? 1 : .8, i ? 11 : 3); else { const p = this.inBowl[this.fill % 24], q = V(BOWL.x + rnd(1), BOWL.y + rnd(1), BOWL.z + .9 + Math.min(this.fill++, 14) * .1); this.toss(o, q, .4, i * .04, () => { p.geometry = o.geometry; p.position.copy(q); p.rotation.copy(o.rotation); p.scale.setScalar(.7); p.visible = true; o.visible = false; }, .7, 6); } });
   }
   plop(o) { const { C } = this, P = this.into; o.visible = false; C.tone(300 + Math.random() * 90, .09, 'sine', .06, 0, 130); C.noise2(.08, .05, 'lowpass', 900, 3); for (let i = 0; i < 3; i++) C.FX.add('puff', V(o.position.x + rnd(1), o.position.y + rnd(1), P.position.z + 5), { size: .35, a: .85, color: '#c4303c', v: V(rnd(6), rnd(6), 7 + Math.random() * 6), g: 45, life: .3 }); }
-  /* the hands come from below the eyes and go back there; the arms reach from the shoulders */
+  /* where the left hand holds the vegetable: its middle between the end and the next cut */
+  gripAt(t) { const w = this.cur, G = w.G.position, x = Math.min(w.v.L * .3, (this.n < CUTS ? w.v.L - (this.n + 1) * w.v.d : w.stub + .2) - 1.15); return t.set(G.x + x, G.y + .1, G.z + Math.max(1.1, w.top(cl(x, .5, w.v.L - .5)))); }
+  /* the hands come from below the eyes together with their arms and go back there */
   hands(dt) {
-    const want = this.s === 'cut' || this.s === 'hold' || this.s === 'pour' || this.s === 'done' && this.t < .5 ? 1 : 0; if (!want && !this.h) return;
-    this.h = cl(this.h + (want ? dt / .3 : -dt / .32)); const on = this.h > 0; this.rh.visible = this.lh.visible = this.arms.mesh.visible = on; if (!on) { this.lh.position.set(0, 0, 0); return; }
-    const { C } = this, cam = C.cam.position, yaw = C.me.yaw, rx = Math.cos(yaw), ry = Math.sin(yaw), fx = -ry, fy = rx, k = sm(this.h), kn = this.knife, w = this.cur;
-    this.rh.quaternion.copy(kn.quaternion); if (this.s !== 'pour') this.rh.quaternion.slerp(this.qc, kn.position.z < CT + 1 && Math.abs(kn.position.x - REST.x) < 1 ? 1 : 0);
-    this.a.set(cam.x + rx * 5 + fx * 7, cam.y + ry * 5 + fy * 7, cam.z - 17); this.rh.position.copy(kn.position); if (Math.abs(kn.position.x - REST.x) < 1.2) this.rh.position.z += .55; this.rh.position.lerpVectors(this.a, this.b.copy(this.rh.position), k);
-    /* the left one: on the vegetable, on the knob of the lid, or out of the way */
-    const t = this.lto, x = Math.min(w.G.position.x + w.v.L * .3, (this.n < CUTS ? this.cutX(this.n) : w.G.position.x + w.stub + .2) - 1.15);
-    t.set(x, BY + .1, BT + Math.max(1.1, w.top(cl(x - w.G.position.x, .5, w.v.L - .5))));
-    if (this.s === 'pour') { const cap = this.lid; if (cap && this.t < 1.9) { const P = this.into.position; this.c.set(P.x + cap.position.x + .2, P.y + cap.position.y, P.z + cap.position.z + 2.3); t.lerpVectors(this.lfrom, this.c, sm(this.t / .28)); t.z += Math.sin(cl(this.t / .28) * PI) * 2; } else if (!this.into) t.set(BOWL.x - .2, BOWL.y - 2.1, CT + 2.3); /* it steadies the bowl */ else t.set(BX - 9, BY - 9, BT + 3); }
-    if (!this.lh.position.x) this.lh.position.copy(t); else this.lh.position.lerp(t, this.s === 'pour' && this.lid ? 1 : 1 - Math.exp(-dt * 14));
-    this.a.set(cam.x - rx * 5 + fx * 7, cam.y - ry * 5 + fy * 7, cam.z - 17); this.c.copy(this.lh.position); if (k < 1) this.lh.position.lerpVectors(this.a, this.c, k);
-    for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, hand = i ? this.lh : this.rh, P = this.pts[i], [W, W1, E, S, A, B2, m0, m1] = P; W.copy(i ? WL : WR).applyQuaternion(hand.quaternion).add(hand.position); S.set(cam.x + rx * 7 * s - fx * 2, cam.y + ry * 7 * s - fy * 2, cam.z - 11); E.lerpVectors(W, S, .5); E.x += rx * 2.2 * s; E.y += ry * 2.2 * s; E.z -= 2.4; W1.lerpVectors(W, E, .34); m0.lerpVectors(W, E, .3); A.lerpVectors(W, E, .27); B2.lerpVectors(W, E, .37);
-      for (const [L, from] of this.tubes[i]) for (let j = 0; j < from.length; j++) from[j].toArray(L[j]); const T = this.tubes[i], sk = T[0][0], kn = T[1][0], cf = T[2][0]; this.arms.set(i * 3, sk, this.radii[0]); this.arms.set(i * 3 + 1, kn, this.radii[1]); this.arms.set(i * 3 + 2, cf, this.radii[2]); }
-    this.arms.done(); this.lh.position.copy(this.c);
+    const s = this.s, both = s === 'cut' || s === 'hold' || s === 'pour' || s === 'done' && this.t < .5, left = both || s === 'come' || s === 'go' || s === 'whole' && this.t < .15 || s === 'after' && this.C.hand.it === this.it; if (!left && !this.h && !this.hl) return;
+    if (!this.hl) this.lpos.set(0, 0, 0); this.h = cl(this.h + (both ? dt / .3 : -dt / .32)); this.hl = cl(this.hl + (left ? dt / REACH : -dt / .32)); this.rh.visible = this.h > 0; this.lh.visible = this.hl > 0; this.arms.mesh.visible = this.h > 0 || this.hl > 0;
+    const { C } = this, cam = C.cam.position, yaw = C.me.yaw, rx = Math.cos(yaw), ry = Math.sin(yaw), fx = -ry, fy = rx, kn = this.knife;
+    this.rh.quaternion.copy(kn.quaternion); if (s !== 'pour') this.rh.quaternion.slerp(this.qc, kn.position.z < CT + 1 && Math.abs(kn.position.x - REST.x) < 1 ? 1 : 0);
+    this.a.set(cam.x + rx * 5 + fx * 4, cam.y + ry * 5 + fy * 4, cam.z - 19); this.b.copy(kn.position); if (Math.abs(kn.position.x - REST.x) < 1.2) this.b.z += .55; this.rh.position.lerpVectors(this.a, this.b, sm(this.h));
+    /* the left one: on the vegetable (also while it carries it), on the knob of the lid, or out of the way */
+    const t = this.gripAt(this.lto); let stiff = false;
+    if (s === 'pour') { const cap = this.lid; if (cap && this.t < 1.9) { const P = this.into.position; this.c.set(P.x + cap.position.x + .2, P.y + cap.position.y, P.z + cap.position.z + 2.3); t.lerpVectors(this.lfrom, this.c, sm(this.t / .28)); t.z += Math.sin(cl(this.t / .28) * PI) * 2; stiff = true; } else if (!this.into) t.set(BOWL.x - .2, BOWL.y - 2.1, CT + 2.3); /* it steadies the bowl */ else t.set(BX - 6, BY - 9, BT + 3); }
+    else if (s === 'after') t.set(BX - 4, BY - 10, BT + 2);
+    else if (s === 'come' || s === 'go') { stiff = true; if (this.lfrom.x && this.t < REACH) { this.c.copy(t); const u = this.t / REACH; t.lerpVectors(this.lfrom, this.c, sm(u)); if (s === 'come') t.y -= Math.sin(u * PI) * 3; /* round the edge of the worktop */ } }
+    if (!this.lpos.x || stiff) this.lpos.copy(t); else this.lpos.lerp(t, 1 - Math.exp(-dt * 14));
+    this.a.set(cam.x - rx * 5 + fx * 4, cam.y - ry * 5 + fy * 4, cam.z - 19); this.lh.position.lerpVectors(this.a, this.lpos, sm(this.hl));
+    for (let i = 0; i < 2; i++) this.arm(i, i ? -1 : 1, i ? this.lh : this.rh, cam, rx, ry, fx, fy);
+    this.arms.done();
+  }
+  /* wrist, elbow, shoulder: both bones keep their length. When the shoulder is too far it follows the hand, as one leans forward */
+  arm(i, s, hand, cam, rx, ry, fx, fy) {
+    const P = this.pts[i], [W, W1, E, S, A, B2, m0] = P, D = this.dir, U = this.pole; W.copy(i ? WL : WR).applyQuaternion(hand.quaternion).add(hand.position);
+    if (!hand.visible) W.set(cam.x, cam.y, cam.z - 60);
+    S.set(cam.x + rx * 7 * s - fx * 2, cam.y + ry * 7 * s - fy * 2, cam.z - 11); D.subVectors(S, W); let d = D.length(); D.divideScalar(d || 1); if (d > 2 * BONE - .3) { d = 2 * BONE - .3; S.copy(W).addScaledVector(D, d); }
+    U.set(rx * .75 * s, ry * .75 * s, -1); U.addScaledVector(D, -U.dot(D)).normalize(); E.copy(W).addScaledVector(D, d / 2).addScaledVector(U, Math.sqrt(BONE * BONE - d * d / 4));
+    W1.lerpVectors(W, E, .34); m0.lerpVectors(W, E, .3); A.lerpVectors(W, E, .27); B2.lerpVectors(W, E, .37);
+    const T = this.tubes[i]; for (const [L, from] of T) for (let j = 0; j < from.length; j++) from[j].toArray(L[j]); for (let j = 0; j < 3; j++) this.arms.set(i * 3 + j, T[j][0], this.radii[j]);
   }
   tick(dt) {
     for (let i = this.fly.length - 1; i >= 0; i--) { const f = this.fly[i]; f.t += dt; if (f.t <= 0) continue; const t = Math.min(f.t, f.T); f.o.position.copy(f.p0).addScaledVector(f.v, t); f.o.position.z -= .5 * GRAV * t * t; f.o.rotation.x += dt * f.spin; f.o.scale.setScalar(mix(f.s0, f.s1, t / f.T)); if (f.t >= f.T) { this.fly.splice(i, 1); f.end && f.end(); } }
-    if (this.s === 'whole' && !this.h) return;
+    if ((this.s === 'whole' || this.s === 'empty') && !this.h && !this.hl) return;
     const { C, K } = this, t0 = this.t, t = this.t += dt, was = x => t0 < x && t >= x, w = this.cur;
-    if ((this.s === 'cut' || this.s === 'hold' || this.s === 'pour') && (!C.playing() || C.me.up || Math.hypot(C.me.x - BX, C.me.y - BY) > 46)) return this.drop();
+    { const m = this.walk; if (m) { m.t += dt; const u = sm(m.t / .32); C.me.x = mix(m.x0, m.x, u); C.me.y = mix(m.y0, m.y, u); if (u >= 1) this.walk = null; } }
+    if (C.hand.it === this.it && (!C.playing() || C.me.up || !this.walk && Math.hypot(C.me.x - BX, C.me.y - BY) > FAR)) return this.drop();
     this.falling(dt);
     if (this.s === 'cut') { if (t0 === 0) this.base = this.n; this.cutting(t); }
     else if (this.s === 'hold') { const top = BT + w.top(Math.min(w.v.L - .3, this.cutX(this.n) - w.G.position.x)) + 1.1; this.knife.position.z += (top - this.knife.position.z) * (1 - Math.exp(-dt * 9)); this.knife.position.x += (this.cutX(this.n) - this.knife.position.x) * (1 - Math.exp(-dt * 9)); if (t > 1.2) { this.keep(); this.s = 'rest'; this.t = 0; C.hand.clear(this.it); } }
     else if (this.s === 'rest' || this.s === 'done' || this.s === 'after') { if (this.s !== 'done' || t > .15) { if (t0 <= (this.s === 'done' ? .15 : 0)) { this.from.p.copy(this.knife.position); this.from.q.copy(this.knife.quaternion); if (this.s === 'done') C.hand.clear(this.it); }
           const d = this.s === 'done' ? t - .15 : t, a = sm(d / .34); if (d < .5) { this.knife.position.lerpVectors(this.from.p, REST, a); this.knife.position.z += Math.sin(a * PI) * 2.2; this.knife.quaternion.slerpQuaternions(this.from.q, this.qr, a); if (was(this.s === 'done' ? .45 : .32)) C.noise2(.04, .06, 'bandpass', 1900, 4); } else this.flat(this.knife); }
       if (this.lid && this.lid.position.x) { this.lid.position.x *= Math.exp(-dt * 12); if (Math.abs(this.lid.position.x) < .05) { this.lid.position.x = 0; if (K.meal.s !== 'cook') this.lid.position.z = 5.5; this.lid = null; } else if (K.meal.s !== 'cook') this.lid.position.z = 5.5 + Math.min(4, Math.abs(this.lid.position.x)); }
-      if (this.s === 'rest' && t > .7 && !this.h) this.s = this.n >= CUTS ? 'done' : 'whole', this.t = 1;
-      if (this.s === 'after' && t > .8 && !this.h && !this.fly.length) { this.falls.length = 0; this.come((this.i + 1) % VEG.length); } }
+      if (this.s === 'rest' && t > .7 && !this.h && !this.hl) this.s = this.n >= CUTS ? 'done' : 'whole', this.t = 1;
+      if (this.s === 'after' && t > .8 && !this.h && !this.fly.length) { this.falls.length = 0; if (C.hand.it === this.it) this.come((this.i + 1) % VEG.length); else { w.G.visible = false; this.i = (this.i + 1) % VEG.length; this.n = 0; home(this.cur); this.cur.G.visible = false; this.s = 'empty'; } } }
     else if (this.s === 'pour') this.pouring(t, was);
-    else if (this.s === 'go') { const u = cl(t / .6); this.path(1 - u, w.G, w); w.G.scale.setScalar(1 - .35 * sm((u - .6) / .4)); if (u >= 1) { w.G.visible = false; C.sfx.thud(); this.come((this.i + 1) % VEG.length); } }
-    else if (this.s === 'come') { const u = cl((t - .3) / .65); w.G.visible = t > .3; this.path(u, w.G, w); w.G.scale.setScalar(.65 + .35 * sm(u / .4)); if (was(.32)) C.sfx.swoosh(); if (u >= 1) { this.s = 'whole'; this.t = 0; C.noise2(.07, .1, 'lowpass', 600, 1); C.tone(120, .08, 'sine', .06); } }
+    else if (this.s === 'go') { const u = cl((t - REACH) / .55); this.path(1 - u, w.G); if (was(REACH)) C.sfx.swoosh(); if (u >= 1) { w.G.visible = false; C.sfx.thud(); this.come((this.i + 1) % VEG.length); } }
+    else if (this.s === 'come') { const u = cl((t - REACH) / CARRY); w.G.visible = t > REACH; this.path(u, w.G); if (was(REACH)) C.sfx.swoosh(); if (u >= 1) { this.s = 'whole'; this.t = 0; C.hand.clear(this.it); C.noise2(.07, .1, 'lowpass', 600, 1); C.tone(120, .08, 'sine', .06); } }
     this.hands(dt);
   }
 }
