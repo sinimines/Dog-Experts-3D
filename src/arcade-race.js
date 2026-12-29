@@ -1,8 +1,8 @@
 /* The race of the arcade cabinet (arcade.js), without a picture: the line of the road, how a car drives, laps, bones, nitro. No three.js here, so it can be checked on its own.
    A car lives on the road: s = how far from the start line (grows over all laps), w = how far to the left of the middle, h = where the nose looks and d = where it really slides, both measured from the direction of the road. */
 const PI = Math.PI, cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const CP = [[-900, -640], [-450, -610], [100, -610], [620, -610], [980, -540], [1190, -300], [1120, -40], [860, 40], [480, -20], [60, 40], [-360, -20], [-660, 60], [-700, 300], [-860, 500], [-1110, 500], [-1290, 320], [-1300, 60], [-1250, -200], [-1330, -430], [-1180, -640]];
-export const LAPS = 3, LIMIT = 90, EXTRA = 60, HW = 62, EDGE = HW - 13, FROM = -62, NITRO = 1.8, VMAX = 252, VNIT = 345;
+const CP = [[-900, -642], [-697, -625], [-495, -612], [-292, -608], [-88, -609], [115, -610], [318, -608], [521, -608], [724, -619], [926, -641], [1129, -647], [1330, -625], [1516, -548], [1644, -392], [1676, -195], [1593, -12], [1429, 103], [1255, 204], [1192, 392], [1240, 589], [1212, 784], [1080, 936], [887, 964], [724, 847], [698, 651], [747, 454], [788, 256], [692, 87], [503, 17], [300, 18], [98, 36], [-104, 17], [-305, -13], [-507, -3], [-661, 114], [-700, 313], [-798, 489], [-966, 597], [-1161, 561], [-1301, 416], [-1347, 222], [-1325, 20], [-1308, -182], [-1335, -383], [-1275, -574], [-1102, -662]];
+export const LAPS = 2, LIMIT = 90, EXTRA = 60, HW = 106, EDGE = HW - 35, FROM = -62, NITRO = 1.8, VMAX = 252, VNIT = 345;
 /* the line: a closed Catmull-Rom curve cut into equal steps */
 const N = 2048, X = new Float64Array(N), Y = new Float64Array(N), A = new Float64Array(N), K = new Float64Array(N);
 export const LEN = (() => {
@@ -20,12 +20,12 @@ export function at(s, w = 0) { const f = idx(s), i = f | 0, u = f - i, j = (i + 
 export const bend = s => K[idx(s) | 0];
 export const near = (x, y) => { let b = 0, m = 1e9; for (let i = 0; i < N; i++) { const d = Math.hypot(X[i] - x, Y[i] - y); if (d < m) { m = d; b = i; } } return [b / N * LEN, m]; };
 /* what lies on the way */
-export const ICE = near(1190, -300)[0], RAMP = near(-1300, 60)[0], TREE = near(-1000, 500)[0], RISE = 34, RUN = 100;
+export const ICE = near(1671, -250)[0], RAMP = near(-1330, 90)[0], TREE = near(-1000, 602)[0], RISE = 34, RUN = 100;
 export const iced = s => { const q = ((s % LEN) + LEN) % LEN; return q > ICE - 230 && q < ICE + 190; };
 /* bones: [where, side], in rows; presents that fell off the pile */
 const row = (s, w, n, dw = 0, step = 62) => Array.from({ length: n }, (_, i) => [((s + i * step) % LEN + LEN) % LEN, w + dw * i]);
-export const BONES = [...row(560, 26, 5, 2), ...row(ICE + 330, -30, 4), ...row(near(480, -20)[0], 30, 5, -12), ...row(near(-360, -20)[0], -32, 4), ...row(TREE - 420, 28, 3), ...row(RAMP + 330, 0, 3), ...row(near(-1180, -640)[0] + 60, 30, 4, -4)];
-export const GIFTS = [[TREE - 60, 30], [TREE + 40, -26], [TREE + 170, 14]];
+export const BONES = [...row(560, 44, 5, 3), ...row(ICE + 330, -42, 4), ...row(near(1222, 590)[0], 40, 4, -10), ...row(near(740, 480)[0], -44, 4), ...row(near(400, 15)[0], 50, 5, -22), ...row(near(-328, -15)[0], -46, 4), ...row(TREE - 420, 42, 3), ...row(RAMP + 330, 0, 3), ...row(near(-1103, -662)[0] + 60, 46, 4, -6)];
+export const GIFTS = [[TREE - 60, 46], [TREE + 40, -40], [TREE + 170, 12]];
 export const newCar = (w = 0) => ({ s: FROM, w, h: 0, d: 0, v: 0, z: 0, vz: 0, t: 0, nitro: 0, nt: 0, stuck: 0, air: false, done: 0, got: new Set(), hit: new Set(), slip: 0, ice: false, off: 0 });
 export const lap = c => cl(Math.floor(c.s / LEN) + 1, 1, LAPS);
 /* one small step. k = { gas, brake, steer (+1 = left), nitro }. Tells what happened through on(name, i) */
@@ -36,18 +36,15 @@ export function drive(c, k, dt, on) {
   c.nt = Math.max(0, c.nt - dt); const top = c.nt > 0 ? VNIT : VMAX;
   if (!c.air) {
     if (c.stuck > 0); else if (c.done) c.v *= Math.exp(-dt * .9); else if (k.brake && c.nt <= 0) c.v = Math.max(0, c.v - 300 * dt); else if (k.gas || c.nt > 0) { if (c.v < top) c.v += (c.nt > 0 ? 420 : 190) * (1 - (c.v / top) ** 2 * .92) * dt; else c.v += (top - c.v) * dt * 1.4; } else c.v = Math.max(0, c.v - (50 + c.v * .25) * dt);
-    const turn = 1.75 * cl(c.v / 80, 0, 1) * (1 - .3 * cl(c.v / VNIT, 0, 1)) * (ice ? 1.1 : 1); c.sm = (c.sm || 0) + (k.steer - (c.sm || 0)) * Math.min(1, dt * 9); c.h += c.sm * turn * dt;
-    if (!k.steer) c.h *= Math.exp(-dt * (ice ? 1.2 : 3.6));
+    const turn = 1.9 * cl(c.v / 80, 0, 1) * (1 - .3 * cl(c.v / VNIT, 0, 1)) * (ice ? 1.1 : 1); c.sm = (c.sm || 0) + (k.steer - (c.sm || 0)) * Math.min(1, dt * 9); c.h += c.sm * turn * dt;
   }
-  /* the road turns under the car; a part of it the car follows by itself (all of it in the air) */
-  const ds = c.v * Math.cos(c.d) / Math.max(.45, 1 - c.w * kap), own = c.air ? 1 : ice ? .5 : .66; c.h -= kap * ds * dt * (1 - own); c.d -= kap * ds * dt * (1 - own); c.h = cl(c.h, -1, 1);
-  /* close to the snow the nose turns back a little by itself */
-  if (!c.air && Math.abs(c.w) > 30 && c.h * c.w > 0 && !ice) c.h *= Math.exp(-dt * (Math.abs(c.w) - 30) * .16);
+  /* the road turns under the car, the car goes straight on: every bend is for the driver to take (h and d are measured from the road) */
+  const ds = c.v * Math.cos(c.d) / Math.max(.45, 1 - c.w * kap); c.h = cl(c.h - kap * ds * dt, -1.1, 1.1); c.d -= kap * ds * dt;
   if (!c.air) c.d += (c.h - c.d) * (1 - Math.exp(-dt * (ice ? 2.1 : 10))); c.d = cl(c.d, -1.2, 1.2); c.slip = c.h - c.d; if (!c.air) c.v *= Math.exp(-dt * Math.abs(c.slip) * (ice ? .25 : .9));
   if (ice && Math.abs(c.slip) > .14 && c.v > 110) { c.nitro = Math.min(3, c.nitro + .5 * dt); c.sliding = true; } else c.sliding = false;
   c.s += ds * dt; c.w += c.v * Math.sin(c.d) * dt;
   /* the bank of snow */
-  c.off = 0; if (Math.abs(c.w) > EDGE) { const o = Math.sign(c.w), side = c.v * Math.sin(c.d) * o; c.w = o * EDGE; if (!(c.stuck > 0) && !c.air) { if (side > 118) { c.stuck = .8; c.nt = 0; c.v *= .3; c.h = c.d = -o * .12; on('snow'); } else { c.off = 1; c.v *= Math.exp(-dt * 1.5); } } if (c.d * o > 0) c.d *= Math.exp(-dt * 16); if (c.h * o > 0) c.h *= Math.exp(-dt * 7); }
+  c.off = 0; if (Math.abs(c.w) > EDGE) { const o = Math.sign(c.w), side = c.v * Math.sin(c.d) * o; c.w = o * EDGE; if (!(c.stuck > 0) && !c.air) { if (side > 165) { c.stuck = .5; c.nt = 0; c.v *= .5; c.h = c.d = -o * .12; on('snow'); } else { c.off = 1; c.v *= Math.exp(-dt * 1.5); } } if (c.d * o > 0) c.d *= Math.exp(-dt * 16); if (c.h * o > 0) c.h *= Math.exp(-dt * 7); }
   /* the ramp and the flight */
   const q = ((c.s % LEN) + LEN) % LEN, up = q > RAMP - RUN && q < RAMP ? (q - RAMP + RUN) / RUN * RISE : 0;
   if (!c.air) { if (up) { c.z = up; c.ramp = 1; } else if (c.ramp) { c.ramp = 0; c.vz = c.v * .32; if (c.v > 60) { c.air = true; on('jump'); } else c.z = 0; } else c.z = 0; }
@@ -63,8 +60,8 @@ export function drive(c, k, dt, on) {
 export function bump(c, o) { const b = o.w - c.w; let r = ((o.s - c.s) % LEN + LEN) % LEN; if (r > LEN / 2) r -= LEN;   /* a car that is a whole lap behind stands in the way as well */ if (Math.abs(r) > 98 || Math.abs(b) > 55 || Math.abs(c.z - o.z) > 18) return false; const side = b || .01, deep = 55 - Math.abs(b); if (Math.abs(r) > 84) { if (r > 0) c.v = Math.min(c.v, Math.max(40, o.v * .96)); } else c.w = cl(c.w - Math.sign(side) * deep * .12, -EDGE, EDGE); return true; }
 /* a driver for the checks: looks ahead and steers there; skill 0 … 1 */
 export function robot(c, skill = 1) {
-  let want = 0; const q = ((c.s % LEN) + LEN) % LEN, L = Math.floor(c.s / LEN); if (skill > .4) for (let i = 0; i < BONES.length; i++) { const e = BONES[i][0] - q; if (e > 0 && e < 260 && !c.got.has(L * 100 + i)) { want = BONES[i][1]; break; } }
-  for (const [x, w] of GIFTS) { const e = x - q; if (e > -20 && e < 300 && Math.abs(w - want) < 34) want = w > 0 ? -34 : 34; }
-  const kap = bend(c.s + c.v * .25), aim = cl((want - c.w) / 120, -.5, .5) + kap * 26, e = aim - c.h; return { gas: skill > .7 || c.v < VMAX * (.72 + skill * .3) - Math.abs(kap) * 9000, brake: false, steer: e > .05 ? 1 : e < -.05 ? -1 : 0, nitro: skill > .4 && Math.abs(kap) < .0022 && c.nitro >= 1 };
+  let want = 0; const q = ((c.s % LEN) + LEN) % LEN, L = Math.floor(c.s / LEN); if (skill > .4) for (let i = 0; i < BONES.length; i++) { const e = BONES[i][0] - q; if (e > 0 && e < 330 && !c.got.has(L * 100 + i)) { want = BONES[i][1]; break; } }
+  for (const [x, w] of GIFTS) { const e = x - q; if (e > -20 && e < 330 && Math.abs(w - want) < 44) want = w > 0 ? -30 : 34; }
+  const kap = bend(c.s + c.v * .22), aim = cl((want - c.w) / 150, -.45, .45) + kap * 60, e = aim - c.h - (c.sm || 0) * .1; return { gas: skill > .7 || c.v < VMAX * (.72 + skill * .3) - Math.abs(kap) * 9000, brake: false, steer: e > .04 ? 1 : e < -.04 ? -1 : 0, nitro: skill > .4 && Math.abs(kap) < .0022 && Math.abs(bend(c.s + 330)) < .003 && c.nitro >= 1 };
 }
 export const clock = t => { const d = Math.round(Math.max(0, t) * 10); return Math.floor(d / 600) + ':' + String(Math.floor(d % 600 / 10)).padStart(2, '0') + ',' + d % 10; };
