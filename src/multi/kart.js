@@ -94,7 +94,7 @@ export class Kart {
     this.ui.invite(inv ? { nick: this.nick(k.by), left: (k.until - this.now) / 1000, all: 20 } : null); if (A.s === 'menu' || A.s === 'result') this.draw();
     if (!A.duel || !A.out || !this.riv) return; const r = this.riv, c = A.cars[this.other], m = A.me, now = this.now;
     if (r.s0) {
-      const [s, w, h, z, v, nt, st] = r.s0, age = cl((now - r.at) / 1000, 0, 1), to = s + v * age, e = to - r.s; r.v = v; r.st = st; r.nt = nt; r.s = Math.abs(e) > 260 ? to : r.s + v * dt * (age < 1 ? 1 : 0) + (e - v * dt * (age < 1 ? 1 : 0)) * (1 - Math.exp(-dt * 7));
+      const [s, w, h, z, v, nt, st] = r.s0, age = cl((now - r.at) / 1000, 0, 1), to = s + v * age, e = to - r.s; r.v = v; r.st = st; r.nt = age < 1 ? nt : 0; r.s = Math.abs(e) > 260 ? to : r.s + v * dt * (age < 1 ? 1 : 0) + (e - v * dt * (age < 1 ? 1 : 0)) * (1 - Math.exp(-dt * 7));
       const u = 1 - Math.exp(-dt * 11); r.w += (w - r.w) * u; r.h += (h / 100 - r.h) * u; r.vz = (z - r.z) * 11; r.z += (z - r.z) * (1 - Math.exp(-dt * 20)); r.air = r.z > 3;
     }
     /* the line is always a little late, so the picture sees to it that the two bodies never stand in each other: aside, or behind if the snow is too near */
