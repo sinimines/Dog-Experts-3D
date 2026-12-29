@@ -7,6 +7,7 @@ export const MP = {
   key: () => false,              // a key was pressed; true = it was ours
   gone: () => false,             // is this person of the house played by somebody (then the computer one is not called)
   sits: () => false,             // does another player sit on this place
+  smoke() { },                   // I have just sat down at the hookah
   yes: () => false,              // Y or N while an invitation is on the screen
   kart: null,                    // the racing cabinet for two (kart.js)
   hid: () => false,              // and has the computer one already left the room

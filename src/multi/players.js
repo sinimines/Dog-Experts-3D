@@ -41,6 +41,10 @@ export class Players {
   /* ---------- the computer one goes while somebody plays that person ---------- */
   count(mine = this.mine) { this.mine = mine; this.taken = new Set([...this.all.values()].map(q => q.who.name).concat(mine && mine.name).filter(Boolean)); }
   gone(n) { return this.taken.has(n) || this.hidden.has(n); }
+  /* I sit down at the hookah where others smoke already: their taste is the taste */
+  smoke() { const { hookah } = this.G.C; for (const q of this.all.values()) if (q.hk) { const v = Math.floor(q.s[5]) - 1; hookah.agree((v >> 2 & 7) % 5, v >> 8 & 63, true); return; } }
+  /* somebody with a lower number is on my cushion */
+  pushed(you) { const { me } = this.G.C; if (me.cush == null || !me.seat) return false; for (const q of this.all.values()) if (q.pid < you && q.hk && q.s[4] === 1 && Math.hypot(q.s[0] - me.seat.x, q.s[1] - me.seat.y) < 8) return true; return false; }
   sits(s) { for (const q of this.all.values()) if (q.s && q.s[4] === 1 && Math.hypot(q.s[0] - s.x, q.s[1] - s.y) < 11) return true; return false; }
   /* the guests of my house are mine alone: one who sits where a player has just sat down gives the place up */
   seats() { const g = this.G.C.guests; for (const a of g.list) if (a.mode !== 'leave' && a.mode !== 'act' && !a.walk && a.seat && !this.taken.has(a.n) && this.sits(a.seat)) { const d = a.dest; a.mode = 'leave'; a.path = null; g.draw(); if (!a.resident) g.invite(a.n, d, true);
@@ -70,11 +74,12 @@ export class Players {
       const s = k < .5 ? a : c, x = mix(a[0], c[0], k), y = mix(a[1], c[1], k), z = mix(a[2], c[2], k); r.set(x, y, z);
       if (!q.seen) { q.seen = 1; p.yaw = a[3] + PI; } p.yawTo = mix(0, wrap(c[3] - a[3]), k) + a[3] + PI; p.yaw += wrap(p.yawTo - p.yaw) * (1 - Math.exp(-dt * 14)); p.yawTo = p.yaw;
       const pose = s[4], fast = B && !far ? Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.max(.05, (B.at - A.at) / 1000) : 0; p.speed = pose === 0 && fast > 4 ? fast : 0; p.setPose(p.speed > 80 ? 'run' : 'rest', pose === 1 ? 'sit' : pose === 2 ? 'lift' : '');
+      const gaze = pose === 1 && s[5] >= 1 ? C.hookah.mate(q, s[5], dt) : null; if (!gaze && q.hk) { q.hk = null; p.eyes = 'open'; }
       { const m = C.me; p.root.visible = !(q.away && q.s[6] === 11) && !(z > 0 && Math.abs(z - m.z + this.G.eye) < 40 && Math.hypot(x - m.x, y - m.y) < (floorOf(x, y) === 2 ? 15 : 0)); }   /* on the roof people pass through each other: not through my eyes */
       if (q.away !== q.dim) { q.dim = q.away; q.tag.material.opacity = q.away ? .5 : 1; }
       const f = floorOf(x, y), zone = f || s[6] === 7 ? null : inWard(x, y) ? C.wardrobe.z : s[6] === 4 ? C.bath.z : s[6] === 5 ? C.stairs.z : null; if (zone !== p.zone || zone && (q.n = (q.n || 0) + 1) % 15 === 0) { relight(p.root, zone); relight(p.sh, zone); p.zone = zone; }
       const top = f === 2 ? this.G.roofTop(x, y, z) : f === 3 || pose ? null : C.floorZ(x, y); p.sh.visible = p.root.visible && top != null && z - top < 60; if (p.sh.visible) p.sh.position.set(x, y, top + .4);
-      const d = Math.hypot(x - C.me.x, y - C.me.y); p.look = d < 58 && f === floorOf(C.me.x, C.me.y) ? C.cam.position : null; if (d < 700) p.update(dt, T); q.tag.position.z = pose === 1 ? 26 : 33; q.tag.scale.set(26, 4.9, 1).multiplyScalar(Math.max(.8, Math.min(3, d / 110)));
+      const d = Math.hypot(x - C.me.x, y - C.me.y); p.look = d < 58 && f === floorOf(C.me.x, C.me.y) ? C.cam.position : null; if (gaze && Math.abs(wrap(Math.atan2(C.me.x - r.x, r.y - C.me.y) - Math.atan2(gaze.x - r.x, r.y - gaze.y))) > .5) p.look = gaze; if (d < 700) p.update(dt, T); q.tag.position.z = pose === 1 ? 26 : 33; q.tag.scale.set(26, 4.9, 1).multiplyScalar(Math.max(.8, Math.min(3, d / 110)));
     }
   }
 }

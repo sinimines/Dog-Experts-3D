@@ -2,7 +2,7 @@
    A car lives on the road: s = how far from the start line (grows over all laps), w = how far to the left of the middle, h = where the nose looks and d = where it really slides, both measured from the direction of the road. */
 const PI = Math.PI, cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const CP = [[-900, -642], [-697, -625], [-495, -612], [-292, -608], [-88, -609], [115, -610], [318, -608], [521, -608], [724, -619], [926, -641], [1129, -647], [1330, -625], [1516, -548], [1644, -392], [1676, -195], [1593, -12], [1429, 103], [1255, 204], [1192, 392], [1240, 589], [1212, 784], [1080, 936], [887, 964], [724, 847], [698, 651], [747, 454], [788, 256], [692, 87], [503, 17], [300, 18], [98, 36], [-104, 17], [-305, -13], [-507, -3], [-661, 114], [-700, 313], [-798, 489], [-966, 597], [-1161, 561], [-1301, 416], [-1347, 222], [-1325, 20], [-1308, -182], [-1335, -383], [-1275, -574], [-1102, -662]];
-export const LAPS = 2, LIMIT = 90, EXTRA = 60, HW = 100, EDGE = HW - 25, FROM = -62, NITRO = 1.8, VMAX = 252, VNIT = 345;
+export const LAPS = 2, LIMIT = 90, EXTRA = 60, HW = 106, EDGE = HW - 35, FROM = -62, NITRO = 1.8, VMAX = 252, VNIT = 345;
 /* the line: a closed Catmull-Rom curve cut into equal steps */
 const N = 2048, X = new Float64Array(N), Y = new Float64Array(N), A = new Float64Array(N), K = new Float64Array(N);
 export const LEN = (() => {

@@ -19,6 +19,8 @@ const LIT = {
   chest: inner('dxchest', 'vec3(vW.x,max(vW.y,-196.),max(vW.z,22.))', 'smoothstep(-221.,-206.,vW.y)'),
   bench: inner('dxbench', 'vec3(max(vW.x,-305.),vW.y,max(vW.z,20.))', 'smoothstep(-330.,-314.,vW.x)')
 };
+/* the drawer by the sink is as wide as its front, and the bowl hangs over its right half: what is still under the worktop there is not drawn, or it would show in the bowl on the way out */
+LIT.sink = LIT.cab.clone(); LIT.sink.onBeforeCompile = s => { LIT.cab.onBeforeCompile(s); s.fragmentShader = patch(s.fragmentShader, 'diffuseColor.rgb*=baseC;', 'if(vW.x>-298.3&&vW.y>-56.8)discard;diffuseColor.rgb*=baseC;'); }; LIT.sink.customProgramCacheKey = () => 'dxsinkdrawer';
 
 /* ---------- labels: one picture for all of them ---------- */
 const WORDS = [], COLS = 6, ROWS = 8;
@@ -234,29 +236,30 @@ export class Cupboards {
     names(sweet, 0, [['Мед', -4.6, 3.2, ['Липне до пальців і до серця 🍯']], ['Варення', 0, 3.2, ['Вишневе. Бабусине, не чіпати… хіба ложечку 🍒']], ['Чай', 4.6, 3.2, ['Ромашка, мʼята й «для нервів перед релізом» 🍵']], ['Пластівці', -3.3, 8.6, ['Торох-торох! Сніданок чемпіонів 🥣', 'Пластівці на вечерю теж рахуються']], ['Мюслі', 3.6, 8.6, ['Корисні. Бо фіолетові 💜']]], 'струсити', t => this.rustle(t));
 
     /* ---------- drawers ---------- */
-    const drawers = (u, x1, v, top, bot) => {
+    const drawers = (u, v, top, bot) => {
       const w = v - u, cx = (u + v) / 2, box = (q, a, b, z, h) => { const c = PALE(); q.box(a, b, .1, 9.4, z, z + .35, c, .08); for (const x of [a, b - .35]) q.box(x, x + .35, .1, 9.4, z + .2, z + h, c, .1); q.box(a, b, 9, 9.4, z + .2, z + h, c, .1); };
-      const one = (o, z0, z1, cutX) => this.add({ src, o: [cx, KY], w: w - .1, type: 'drawer', ext: 10, cut: [u + .14, v - .14, -61, -59.05, z0, z1], face: [-w / 2 + .2, w / 2 - .2, -.4, .4, z0 + (z0 > 5 ? 1 : .1), z1 - (z0 > 5 ? .1 : 1)], name: o.name, build: (q, L, g) => { const a = -w / 2 + .7, b = cutX ? cutX - cx : w / 2 - .7; box(q, a, b, z0 + .3, z1 > 9 ? 3 : 2.8); o.build(q, L, g, z0 + .65, a, b); }, ...o.more });
-      const lo = one(bot, 2.3, 7.98), hi = one(top, 7.98, 13.82, x1); lo.pair = hi; hi.pair = lo; lo.liner = null;
+      const one = (o, z0, z1) => this.add({ src, o: [cx, KY], w: w - .1, type: 'drawer', ext: 10, cut: [u + .14, v - .14, -61, -59.05, z0, z1], face: [-w / 2 + .2, w / 2 - .2, -.4, .4, z0 + (z0 > 5 ? 1 : .1), z1 - (z0 > 5 ? .1 : 1)], name: o.name, build: (q, L, g) => { const a = -w / 2 + .7, b = w / 2 - .7; box(q, a, b, z0 + .3, z1 > 9 ? 3 : 2.8); o.build(q, L, g, z0 + .65, a, b); }, ...o.more });
+      const lo = one(bot, 2.3, 7.98), hi = one(top, 7.98, 13.82); lo.pair = hi; hi.pair = lo; lo.liner = null;
       return [hi, lo];
     };
     const wall = (lo) => ({ liner: [2.25, 13.9, 12.7], low: lo });
     /* by the sink: towels and odds, then what one bakes with */
-    const [odd, bake] = drawers(-307, -298.2, -292,
-      { name: 'Шухляда з дрібницями', more: {}, build: (q, L, g, z, a, b) => { stack(q, a + 1.6, 5.4, z, 2.8, 6, 3, ['#d2574a', '#f4ecd8', '#8fa88c'], .7); q.box(a + 3.4, a + 6, 3.4, 8.6, z, z + .8, fabric('#e0a23a', 2.6), .35); q.torus(a + 4.7, 9, z + .4, .6, .14, fabric('#8a3a2a', 2), 'z', 12); q.torus(b - 1.4, 7, z + .55, .85, .45, mat('#e8d8b0', .3), 'z', 18); } },
+    const [odd, bake] = drawers(-307, -292,
+      { name: 'Шухляда з дрібницями', more: { lit: 'sink' }, build: (q, L, g, z, a, b) => { stack(q, a + 1.6, 5.4, z, 2.8, 6, 3, ['#d2574a', '#f4ecd8', '#8fa88c'], .7); q.box(a + 3.4, a + 6, 2.8, 8, z, z + .8, fabric('#e0a23a', 2.6), .35); q.torus(a + 4.7, 8.25, z + .4, .55, .14, fabric('#8a3a2a', 2), 'z', 12); q.torus(b - 1.4, 7, z + .55, .85, .45, mat('#e8d8b0', .3), 'z', 18); } },
       { name: 'Шухляда пекаря', build: (q, L, g, z, a, b) => { const W = mat('#d9a86a', .5, { kind: 'woodx', scale: 8 }); q.sub(0, 6.8, z + 1, { ry: PI / 2 }).cyl(0, 0, -3.8, 3.8, 1, W, 1, 18); for (const s of [-1, 1]) q.sub(s * 4.9, 6.8, z + 1, { ry: PI / 2 }).cyl(0, 0, -1.1, 1.1, .45, mat('#8a5c36', .5), .45, 10); const M = STEEL(); const star = (x, y, r) => q.tube(Array.from({ length: 10 }, (_, i) => { const t = i / 10 * 2 * PI + PI / 2, k = i % 2 ? r * .48 : r; return [x + Math.cos(t) * k, y + Math.sin(t) * k, z + .5]; }), .22, M, { closed: true, seg: 40 }); star(-4.2, 2.4, 1.7); q.torus(0, 2.4, z + .5, 1.4, .22, mat('#d98a5a', .25, { metal: .4 }), 'z', 20); q.tube([[4.2, 1, z + .5], [5.6, 2.6, z + .5], [5.2, 3.8, z + .5], [4.2, 3, z + .5], [3.2, 3.8, z + .5], [2.8, 2.6, z + .5]], .22, GOLD(), { closed: true, seg: 30 }); } });
-    Object.assign(odd, wall([0, 7.6])); this.hole(odd);
+    /* a casing round the bowl: its raw underside is not for looking at */
+    Object.assign(odd, wall([0, 7.6]), { extra: (q, c, w, d) => { q.box(1.2, w + .25, 2.25, 2.4, 7.5, 13.9, c, .04); q.box(w - .2, w + .25, .1, 2.4, 7.5, 13.9, c, .04); q.box(1.2, 1.35, 2.25, d, 7.5, 13.9, c, .04); q.box(1.2, w + .25, 2.25, d, 7.5, 7.65, c, .04); } }); this.hole(odd);
     this.thing(odd, 'Рушники', [-6.8, -3.6, 2.4, 8.4, 8.6, 11.2], 'погладити', this.soft(['Мʼякенькі, щойно з прання 🧺']));
-    this.thing(odd, 'Прихватка', [-3.4, -.8, 3.4, 8.6, 8.6, 9.8], 'приміряти', this.soft(['Тепер гаряче не страшне 🧤']));
-    this.thing(odd, 'Скотч', [-1.1, 1.2, 5.8, 8.4, 8.6, 10], 'клац', () => { C.noise2(.35, .12, 'highpass', 3000, 2); this.say(pick(['Трррр! Скотч лагодить усе 📦'])); });
+    this.thing(odd, 'Прихватка', [-3.4, -.8, 2.8, 8.8, 8.6, 9.8], 'приміряти', this.soft(['Тепер гаряче не страшне 🧤']));
+    this.thing(odd, 'Скотч', [4.1, 6.7, 5.8, 8.4, 8.6, 10], 'клац', () => { C.noise2(.35, .12, 'highpass', 3000, 2); this.say(pick(['Трррр! Скотч лагодить усе 📦'])); });
     /* the rubber duck: it squeaks and squashes */
-    const duck = this.duck = make(q => { const Y = mat('#ffd23a', .2), O = mat('#f07a2a', .35); q.se(0, 0, .9, 1.5, 1.15, .95, Y, 1, 1, 18, 12); q.limb([[1, 0, 1.1], [1.8, 0, 1.9]], [.6, .15], Y); q.ball(-.5, 0, 2.3, .95, Y, 16); q.se(-1.4, 0, 2.15, .55, .42, .2, O, 1, 1, 10, 6); for (const s of [-1, 1]) { q.ball(-1.15, s * .5, 2.6, .17, mat('#1a1418', .2), 8); q.se(.2, s * 1.08, 1.1, .85, .2, .5, Y, 1, 1, 10, 6); } }); duck.material = LIT.cab; duck.position.set(2.2, 3, 8.63); duck.rotation.z = .5; odd.g.add(duck);
+    const duck = this.duck = make(q => { const Y = mat('#ffd23a', .2), O = mat('#f07a2a', .35); q.se(0, 0, .9, 1.5, 1.15, .95, Y, 1, 1, 18, 12); q.limb([[1, 0, 1.1], [1.8, 0, 1.9]], [.6, .15], Y); q.ball(-.5, 0, 2.3, .95, Y, 16); q.se(-1.4, 0, 2.15, .55, .42, .2, O, 1, 1, 10, 6); for (const s of [-1, 1]) { q.ball(-1.15, s * .5, 2.6, .17, mat('#1a1418', .2), 8); q.se(.2, s * 1.08, 1.1, .85, .2, .5, Y, 1, 1, 10, 6); } }); duck.material = LIT.sink; duck.position.set(2.7, 3.9, 8.63); duck.rotation.z = .5; odd.g.add(duck);
     const squeak = () => { C.tone(1500, .13, 'square', .05, 0, 2100); C.tone(1900, .18, 'triangle', .09, .14, 1100); this.wob = C.T(); this.say(pick(['Пі-і-і! 🦆', 'Пік! Качка проти спільної мийки', 'Кря. Тобто пі! 🦆'])); };
-    this.thing(odd, 'Гумова качка', [.3, 4.1, 1.4, 4.8, 8.6, 11.8], 'пискнути', squeak, ['пискнути', squeak]);
+    this.thing(odd, 'Гумова качка', [.8, 4.6, 2.3, 5.7, 8.6, 11.8], 'пискнути', squeak, ['пискнути', squeak]);
     this.thing(bake, 'Качалка', [-6, 6, 5.6, 8, 2.9, 5.2], 'покатати', this.soft(['Тісто тремтить від страху 🥖', 'Інструмент переговорів']));
     this.thing(bake, 'Формочки для печива', [-6, 6, .7, 4.4, 2.9, 4], 'передзвонити', this.clink(['Зірочка, кружечок і… щось квіткове ⭐', 'На Новий рік — тільки зірочки!']));
     /* by the board: the sweets, and the cutlery under them */
-    const [candy, cut] = drawers(-223.5, 0, -207,
+    const [candy, cut] = drawers(-223.5, -207,
       { name: 'Шухляда зі смаколиками', build: (q, L, g, z, a, b) => { const c = PALE(); for (let i = 1; i < 4; i++) q.box(a + (b - a) * i / 4 - .1, a + (b - a) * i / 4 + .1, .4, 9, z - .1, z + .7, c, .05); /* two steps, as in a sweet shop: the first rows would hide behind the front */ q.box(a + .4, b - .4, .4, 4.4, z - .1, z + 2.66, c, .12); q.box(a + .4, b - .4, 4.3, 6.65, z - .1, z + 1.31, c, .12); } },
       { name: 'Шухляда з приборами', build: (q, L, g, z, a, b) => { const M = STEEL(), H = mat('#8a5c36', .45, { kind: 'wood', scale: 8 }), w = (b - a) / 3; for (let i = 1; i < 3; i++) q.box(a + w * i - .15, a + w * i + .15, .4, 9, z - .1, z + 1, PALE(), .05);
         for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = a + w * (i + .5) + (j - 1) * 1.25, h = z + .3 + j * .03; q.box(x - .22, x + .22, .9, 5, h - .2, h + .2, i === 2 ? H : M, .18); if (i === 0) { q.se(x, 6.9, h, .55, 1.15, .22, M, 1, 1, 12, 6); q.box(x - .13, x + .13, 4.8, 6.1, h - .1, h + .1, M, .05); } else if (i === 1) { q.box(x - .5, x + .5, 5.6, 6.4, h - .12, h + .12, M, .08); q.box(x - .13, x + .13, 4.8, 5.8, h - .1, h + .1, M, .05); for (let t = -1; t < 2; t++) q.box(x + t * .36 - .1, x + t * .36 + .1, 6.2, 8.2, h - .08, h + .08, M, .05); } else q.sub(x, 6.6, h, { rz: (j - 1) * .02 }).se(0, 0, 0, .4, 1.9, .09, M, .6, 1.6, 12, 4); } } });
@@ -267,7 +270,7 @@ export class Cupboards {
   }
   /* the liner of a pair of drawers is made after the fact: the second of them owns it */
   hole(b) {
-    const w = b.w / 2, lo = b.low || [], hole = make(q => { const c = mat('#cdbb9d', .7), [z0, z1, depth] = b.liner; q.box(-w, w, .1, depth, z0, z0 + .15, c, .04); q.box(-w, w, depth - .3, depth, z0, z1, c, .04); q.box(-w, -w + .2, .1, depth, z0, lo[0] || z1, c, .04); q.box(w - .2, w, .1, depth, z0, lo[1] || z1, c, .04); }); hole.material = LIT.cab; hole.position.set(b.o[0], b.o[1], 0); hole.visible = false; this.root.add(hole); b.hole = hole; const [z0, z1, depth] = b.liner;
+    const w = b.w / 2, lo = b.low || [], hole = make(q => { const c = mat('#cdbb9d', .7), [z0, z1, depth] = b.liner; q.box(-w, w, .1, depth, z0, z0 + .15, c, .04); q.box(-w, w, depth - .3, depth, z0, z1, c, .04); q.box(-w - .25, -w + .2, .1, depth, z0, lo[0] || z1, c, .04); q.box(w - .2, w + .25, .1, depth, z0, lo[1] || z1, c, .04); if (b.extra) b.extra(q, c, w, depth); }); hole.material = LIT.cab; hole.position.set(b.o[0], b.o[1], 0); hole.visible = false; this.root.add(hole); b.hole = hole; const [z0, z1, depth] = b.liner;
     this.hit({ kit: 1, box: () => b.rect(-w, w, depth - .8, depth, z0, z1), name: b.name, when: () => b.k > .5 || b.pair.k > .5, e: ['зачинити', () => { b.set(0); b.pair.set(0, true); }] });
   }
   /* ---------- the sweets ---------- */

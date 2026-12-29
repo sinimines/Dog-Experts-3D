@@ -8,7 +8,7 @@ import { Person } from './people.js';
 import { EVERYONE } from './guests.js';
 import { nightLight, nightEnv, lampsNear } from './roof-set.js';
 import { village, treats, carOf, weather, BUL, SEATAT, WHEEL } from './arcade-set.js';
-import { at, LEN, LAPS, LIMIT, EXTRA, FROM, BONES, VMAX, newCar, drive, bump, lap, clock } from './arcade-race.js';
+import { at, LEN, LAPS, LIMIT, EXTRA, FROM, BONES, HW, VMAX, newCar, drive, bump, lap, clock } from './arcade-race.js';
 import { MP } from './multi/hook.js';                                                       // racing with a friend: only in razom.js, MULTI is false here
 import { SND, tone, noise, loop, playMusic, stopMusic, tapeOn } from './audio.js';
 const PI = Math.PI, RX = 9000, RY = 2000, X = 318, Y = -263.5, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, KEY = 'dx-race2', $ = q => document.querySelector(q);
@@ -26,7 +26,7 @@ body.arc #hint,body.arc #dot,body.arc #says,body.arc #stick,body.arc #tb,body.ar
 #arq .w{display:flex;align-items:center;justify-content:space-between;background:#ffffff14;border-radius:14px;padding:5px;margin:0 0 9px;font-size:18px}#arq .w button{padding:9px 16px;text-align:center}#arq .r{display:grid;grid-template-columns:26px 1fr auto;background:#ffffff14;border-radius:12px;padding:8px 13px;font-size:17px}#arq .r.me{background:#ffd16638;color:#ffd166}#arq .t{margin:16px 0 8px;font-size:16px;color:#cbbcec}
 .arv{position:absolute;bottom:24px;pointer-events:auto;width:84px;height:84px;border-radius:50%!important;padding:0!important;font-size:30px!important;touch-action:none;-webkit-tap-highlight-color:transparent;opacity:.92;display:none}body.touch .arv{display:block}body.touch #ark,body.touch #arq kbd,body.touch #ars{display:none}body.touch #arn{right:14px;bottom:124px;font-size:14px}body.touch #arn i{width:30px}#arl{left:20px}#arr{left:116px}#ari{right:22px;background:#4fb4ff;font-size:17px!important}
 @media (max-width:700px){#art{font-size:28px;top:58px;padding:9px 16px!important;min-width:104px}#arm{top:58px}#arm canvas{width:min(112px,calc(50vw - 86px));height:auto;aspect-ratio:380/224}#arq{right:50%;transform:translate(50%,0);top:auto;bottom:16px;max-height:62dvh}#arq h2{font-size:26px}#ark{display:none}}
-@media (max-height:520px){#arq{padding:14px 18px}#arq h2{font-size:24px}#arq p{margin:4px 0 9px;font-size:14px}#arq button{padding:8px 13px;font-size:15px}#arq .t{margin:9px 0 5px}#arm canvas{width:130px;height:77px}}`;
+@media (max-height:520px){#arq{padding:9px 18px}#arq h2{font-size:24px}#arq p{margin:3px 0 6px;font-size:14px}#arq button{padding:8px 13px;font-size:15px}#arq .t{margin:9px 0 5px}#arm canvas{width:130px;height:77px}}`;
 
 export class Arcade {
   constructor(C) {
@@ -150,7 +150,7 @@ export class Arcade {
     const m = this.me, p = at(m.s, m.w), port = this.C.cam.aspect < 1; let e, t, f = 62, k = 9;
     if (this.s === 'menu' || this.s === 'result') { const R = port ? 210 : 165, yaw = p.yaw - .06 + .16 * Math.sin(this.C.T() * .3); e = V(p.x + Math.sin(yaw) * R, p.y - Math.cos(yaw) * R, 66); t = V(p.x, p.y, port ? -34 : 34); if (!port) { const r = V(-(e.y - t.y), e.x - t.x, 0).normalize(); t.addScaledVector(r, 42); } k = 3; f = 56; }
     else if (this.s === 'over') { const a = p.yaw + .5 + this.t * .3; e = V(p.x + Math.sin(a) * 160, p.y - Math.cos(a) * 160, 62); t = V(p.x, p.y, 30); k = 3; f = 58; }
-    else { const a = p.yaw + m.h * .85, B = this.s === 'count' ? 178 - cl(this.t / 2.7, 0, 1) * 48 : 126, fx = Math.sin(a), fy = -Math.cos(a), n = at(m.s + 190, m.w * .5); e = V(p.x - fx * B, p.y - fy * B, 62 + m.z * .7); t = V(p.x + fx * 62 + (n.x - p.x) * .2, p.y + fy * 62 + (n.y - p.y) * .2, 28 + m.z * .7); f = 62 + cl((m.v - 200) / 150, 0, 1) * 5 + (m.nt > 0 ? 11 : 0); }
+    else { const a = p.yaw + m.h * .85, B = this.s === 'count' ? 178 - cl(this.t / 2.7, 0, 1) * 48 : 126, fx = Math.sin(a), fy = -Math.cos(a), n = at(m.s + 190, m.w * .5); e = V(p.x - fx * B, p.y - fy * B, 62 + m.z * .7); { /* the eye stays over the road: past the bank stand the trees */ let d = 1e9, c = null; for (let i = -9; i <= 2; i++) { const q = at(m.s + i * 18), r = Math.hypot(q.x - e.x, q.y - e.y); if (r < d) { d = r; c = q; } } if (d > HW - 6) { const u = (HW - 6) / d; e.x = c.x + (e.x - c.x) * u; e.y = c.y + (e.y - c.y) * u; } } t = V(p.x + fx * 62 + (n.x - p.x) * .2, p.y + fy * 62 + (n.y - p.y) * .2, 28 + m.z * .7); f = 62 + cl((m.v - 200) / 150, 0, 1) * 5 + (m.nt > 0 ? 11 : 0); }
     if (port) f += 16; if (this.jumpCam) { this.jumpCam = false; this.cp.copy(e); this.ct.copy(t); this.fov = f; } else { const u = 1 - Math.exp(-dt * k); this.cp.lerp(e, u); this.ct.lerp(t, u); this.fov += (f - this.fov) * (1 - Math.exp(-dt * 6)); }
     const g = this.ghost; if (g && (this.s === 'race')) { const i = Math.min(g.length / 4 - 2, m.t * 10), a = Math.floor(i) * 4, u = i - Math.floor(i), G = [0, 1, 2, 3].map(j => mix(g[a + j], g[a + 4 + j], u)), q = at(G[0], G[1]); this.gs = G[0]; const d = Math.abs(G[0] - m.s); this.spook.visible = d > 6; this.spook.children[0].children[0].material.opacity = .5 * cl(d / 70, .2, 1); this.spook.position.set(q.x, q.y, G[3] + .8); this.spook.rotation.set(0, 0, q.yaw + G[2] / 100); } else this.spook.visible = false;
     this.fw.tick(dt, this.cp, this.C.T());
