@@ -99,7 +99,7 @@ export class Kart {
     }
     /* the line is always a little late, so the picture sees to it that the two bodies never stand in each other: aside, or behind if the snow is too near */
     let dw = 0, ds = 0; { const [e, b] = [gap(r.s - m.s), r.w - m.w]; if (Math.abs(e) < 78 && Math.abs(b) < 51 && Math.abs(r.z - m.z) < 22) { const sd = Math.sign(b) || (this.mate ? 1 : -1), w = [m.w + sd * 52, m.w - sd * 52].find(q => Math.abs(q) <= EDGE + 3 && (q === m.w + sd * 52 || Math.abs(e) > 60 || A.s !== 'race')); if (w != null) dw = w - r.w; else ds = (Math.sign(e) || -1) * 80 - e; } }
-    const q = 1 - Math.exp(-dt * 16); r.dw = (r.dw || 0) + (dw - (r.dw || 0)) * q; r.ds = (r.ds || 0) + (ds - (r.ds || 0)) * q;
+    const q = 1 - Math.exp(-dt * 30); r.dw = (r.dw || 0) + (dw - (r.dw || 0)) * q; r.ds = (r.ds || 0) + (ds - (r.ds || 0)) * q;
     const on = !r.gone && !this.lost && !(r.end && now - r.end > 5000 && A.s === 'race'); c.visible = c.sh.visible = on; if (on) { A.pose(c, { ...r, s: r.s + r.ds, w: r.w + r.dw }, r.st, dt); if (this.tag) this.tag.scale.set(64, 12, 1).multiplyScalar(cl(c.position.distanceTo(A.cp) / 230, .75, 5)); }
     if ((A.s === 'race' || A.s === 'over') && now - this.sent > SEND) { this.sent = now; const R = q => Math.round(q); this.net.send({ t: 'k', s: [R(m.s), R(m.w), R(m.h * 100), R(m.z), R(m.v), m.nt > 0 ? 1 : 0, A.k.steer] }); }
   }
