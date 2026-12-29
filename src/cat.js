@@ -10,7 +10,7 @@ const PAWS = [[-5, -1.45], [-5, 1.45], [4.6, -1.45], [4.6, 1.45]], PAIR = [0, 1,
 const rim = (x, y, z) => z > 25 ? .75 * sm((Math.hypot((x + 66) / 9.4, (y + 8) / 6.4) - .5) / .3) : 0;
 const CURL = [[-7, -1, 1.4], [-5, -4, 1.2], [0, -4.8, 1.2]];                                       // the tail laid round him while he sleeps
 /* a pose: where the middle of the body is, how the back tilts and bends, neck, nose, tail, how far the front paws reach out */
-const STAND = { x: 0, z: 0, pitch: 0, arch: 0, len: 1, nk: 0, hp: 0, t1: .98, t2: 1.75, front: 0, wide: 0, fat: 1, curl: 0 }, P_ = o => ({ ...STAND, ...o });
+export const STAND = { x: 0, z: 0, pitch: 0, arch: 0, len: 1, nk: 0, hp: 0, t1: .98, t2: 1.75, front: 0, wide: 0, fat: 1, curl: 0 }, P_ = o => ({ ...STAND, ...o });
 const LOW = P_({ x: -.8, z: -2.7, nk: -.45, hp: .25, t1: -.1, t2: -.2, fat: 1.36, len: .92, curl: 1 }), LOOK = P_({ x: .9, z: -.5, pitch: -.1, nk: -.55, hp: .5, t1: .7, t2: 1.1 }), LOOKUP = P_({ x: -.6, pitch: .12, nk: .3, hp: -.45, t1: .6, t2: .9 });
 const COIL = P_({ x: -2, z: -3, pitch: .02, arch: .42, len: .8, nk: -.2, hp: .16, t1: .25, t2: .3, fat: 1.08 }), COILUP = P_({ x: -2.3, z: -2.7, pitch: .24, arch: .42, len: .8, nk: .22, hp: -.3, t1: .15, t2: .2, fat: 1.08 });
 const BUTT = P_({ x: -.2, z: -.75, pitch: -.44, arch: -.12, nk: -.3, hp: .1, t1: 1.45, t2: 1.75, front: 3.6, wide: .8 });
@@ -23,7 +23,7 @@ export class CatRig {
   /* paws that ended up too far from their place step there, one diagonal pair after the other */
   steps(dt) { if (this.hang) return; const e = this.paws.map((p, i) => p.air ? 0 : Math.hypot(...(({ x, y }) => [x - p.w.x, y - p.w.y])(this.home(i, V()))));
     let busy = -1; this.paws.forEach((p, i) => { if (p.t < 0) return; busy = PAIR[i]; p.t += dt / .15; const u = Math.min(1, p.t); p.w.lerpVectors(p.a, p.b, ez(u)); p.w.z += Math.sin(u * PI) * 1.5; if (u >= 1) p.t = -1; });
-    if (busy < 0) { const far = [0, 1].map(k => Math.max(...e.filter((_, i) => PAIR[i] === k))), k = far[0] > far[1] ? 0 : 1; if (far[k] > 1) { const dy = cl(this.o.yawTo - this.o.yaw, -.5, .5); this.paws.forEach((p, i) => { if (PAIR[i] !== k || p.air || e[i] < .3) return; p.t = 0; p.a.copy(p.w); this.home(i, p.b, this.o.yaw + dy * .7); p.yaw = this.o.yaw + dy * .7; }); } } }
+    if (busy < 0) { const far = [0, 1].map(k => Math.max(...e.filter((_, i) => PAIR[i] === k))), k = far[0] > far[1] ? 0 : 1; if (far[k] > 1) { const dy = cl(this.o.yawTo - this.o.yaw, -.5, .5); this.paws.forEach((p, i) => { if (PAIR[i] !== k || p.air || e[i] < .3) return; p.t = 0; p.a.copy(p.w); this.home(i, p.b, this.o.yaw + dy * .7); if (this.o.speed > 1) { p.b.x += Math.cos(this.o.yaw) * this.o.speed * .2; p.b.y += Math.sin(this.o.yaw) * this.o.speed * .2; } p.yaw = this.o.yaw + dy * .7; }); } } }
   update(dt, t) { const { S, pose: p, goal, o } = this, { geo, P0, N0, W0 } = this; if (this.rate) { const k = 1 - Math.exp(-dt * this.rate), kt = 1 - Math.exp(-dt * 6); for (const n in p) p[n] += (goal[n] - p[n]) * (n[0] === 't' ? kt : k); } this.steps(dt); const poke = Math.sin(Math.min(1, o.poke) * PI);
     const a = A0 + p.pitch + poke * .06, L = LEN * p.len, mx = CX + p.x, mz = CZ + p.z - poke * .7, c = Math.cos(a), s = Math.sin(a), hx = mx - c * L / 2, hz = mz - s * L / 2, sx = mx + c * L / 2, sz = mz + s * L / 2, ah = a + p.arch, as = a - p.arch, dh = ah - A0, ds = as - A0;
     /* the back: a smooth curve from the hips to the shoulders, the skin and the hair follow it */
@@ -32,7 +32,7 @@ export class CatRig {
       const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; P[i] = x - tz * n; P[i + 1] = P0[i + 1] * p.fat + this.wy * cl(1 - u, 0, 1.3); P[i + 2] = z + tx * n; const cr = tx * cA + tz * sA, sr = tz * cA - tx * sA; N[i] = N0[i] * cr - N0[i + 2] * sr; N[i + 2] = N0[i] * sr + N0[i + 2] * cr; W[i] = W0[i] * cr - W0[i + 2] * sr; W[i + 2] = W0[i] * sr + W0[i + 2] * cr; }
     for (const k of ['position', 'normal', 'fw']) geo.attributes[k].needsUpdate = true;
     /* neck, head, collar */
-    const na = ds * .65 + p.nk, cn = Math.cos(na), sn = Math.sin(na), at = (x, z) => [sx + x * cn - z * sn, sz + x * sn + z * cn], [px, pz] = at(3.6, 4); S.h.position.set(px, -.4, pz); let hy = 0; if (o.look && this.calm) { const r = o.root.position; hy = Math.atan2(o.look.y - r.y, o.look.x - r.x) - o.yaw; hy = Math.atan2(Math.sin(hy), Math.cos(hy)); hy = Math.abs(hy) < 2.2 ? cl(hy, -1, 1) : 0; } S.h.rotation.z += (hy - S.h.rotation.z) * (1 - Math.exp(-dt * 5)); S.h.rotation.y = p.hp - na * .5 + Math.sin(t * 2 + o.ph) * .02; S.heads[0].visible = this.eyes > 0; S.heads[1].visible = !S.heads[0].visible;
+    const na = ds * .65 + p.nk, cn = Math.cos(na), sn = Math.sin(na), at = (x, z) => [sx + x * cn - z * sn, sz + x * sn + z * cn], [px, pz] = at(3.6, 4); S.h.position.set(px, -.4, pz); let hy = 0; if (o.look && this.calm) { const r = o.root.position; hy = Math.atan2(o.look.y - r.y, o.look.x - r.x) - o.yaw; hy = Math.atan2(Math.sin(hy), Math.cos(hy)); hy = Math.abs(hy) < 2.2 ? cl(hy, -1, 1) : 0; } S.h.rotation.z += (hy - S.h.rotation.z) * (1 - Math.exp(-dt * 5)); S.h.rotation.y = p.hp - na * .5 + Math.sin(t * 2 + o.ph) * .02 + (this.nibble ? Math.sin(t * 13) * .06 : 0); S.heads[0].visible = this.eyes > 0; S.heads[1].visible = !S.heads[0].visible;
     if (S.collar) { const [kx, kz] = at(1.4, 1.3); S.collar.position.set(kx, 0, kz); S.collar.rotation.y = -na; }
     /* legs: hip or shoulder, a bent knee, the paw */
     const ch = Math.cos(dh), sh = Math.sin(dh), cs = Math.cos(ds), ss = Math.sin(ds);
@@ -90,9 +90,15 @@ export const slide = (c, d, b, paw, down) => ({ d, on() { this.p = { ...c.rig.po
 export function letGo(c, a, thump) { const r = V(a.x, a.y, a.z), b = LANDED, d = Math.hypot(b.x - r.x, b.y - r.y), h = Math.atan2(b.y - r.y, b.x - r.x), z1 = b.z + 1.5, top = r.z + 4.5, vz = Math.sqrt(2 * GRAV * (top - r.z)), T = vz / GRAV + Math.sqrt(2 * (top - z1) / GRAV), s1 = d - 2.8, y1 = near(c, h), J = { a: r, b, d, h, up: false, s0: 0, z0: r.z, s1, z1, vz, T, vx: s1 / T, c: Math.cos(h), s: Math.sin(h) }; return leap(c, J, y1, thump, true); }
 /* `yaw` = where he looks, the paws walk there */
 export const innocent = (c, d, yaw) => [turnTo(c, near(c, yaw), SOFA), { ...hold(c, d, TAILUP) }];
+/* ---------- down to the floor for his bowl and back (feed.js); on the floor he walks on his own paws ---------- */
+export const FLOOR = V(-33, -86, 0), EAT = P_({ x: .4, z: -1.9, pitch: -.3, arch: .1, nk: -.75, hp: .75, t1: .35, t2: .5, wide: .3 });
+const BRINK = V(-33, -61, 14.6);
+export function toFloor(c, to, thump) { const J = plan(BRINK, to, 1.6), h = -PI / 2 + 2 * PI; return [turnTo(c, h, BRINK), hold(c, .35, LOOK), hold(c, .3, COIL), ...leap(c, { ...J, h }, h, thump)]; }
+export function fromFloor(c, thump) { const a = V(c.root.position.x, c.root.position.y, c.root.position.z), b = V(-33, -55, SOFA.z), J = plan(a, b, 3.4), h = near(c, J.h); return [turnTo(c, h, a), hold(c, .45, LOOKUP), wiggle(c, .5, COILUP), ...leap(c, { ...J, h }, h, thump)]; }
 /* env: { want, ready, curtain(), heard(), FX, T } */
 export function catTick(c, dt, env) { const g = c.rig, T = env.T;
   if (c.jump) { const q = c.jump; let left = dt; for (;;) { const p = q.list[q.i]; if (!p) { c.jump = null; break; } if (q.t == null) { q.t = 0; q.d = typeof p.d === 'function' ? p.d() : p.d; p.on && p.on(); } const step = Math.min(left, q.d - q.t); q.t += step; left -= step; p.f && p.f(cl(q.t / q.d), q.t, Math.max(step, 1e-5)); if (q.t < q.d - 1e-6) break; q.i++; q.t = null; if (left <= 0 && q.list[q.i]) break; } return; }
+  if (c.on === 'floor') return;
   const go = list => { c.jump = { list, i: 0, t: null }; }, thump = () => env.heard() && env.sfx.land();
   if (c.on === 'sill') { c.root.position.copy(SILL); c.yaw = c.yawTo = REST; c.set(c.wake > T ? 'watch' : 'loaf'); if (env.want && env.ready && env.curtain()) { g.eyes = 1; g.calm = 0;
       go([...toSofa(c, thump), turnTo(c, PI, SOFA), { ...hold(c, .55, BUTT), f(u) { if (u >= 1) { c.on = 'sofa'; g.eyes = 0; g.calm = 1; } } }]); }

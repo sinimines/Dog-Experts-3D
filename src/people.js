@@ -47,6 +47,7 @@ function target(p, t, out) {
   else if (k === 'heavy') H = [[-8.4, .9, 2.2], [8.4, .9, 2.2]];
   else if (k === 'box') H = [0, 1].map(i => { const u = Math.max(0, Math.sin(t * 5.2 + p.ph + i * PI)) ** 3; return [(i ? 1 : -1) * lerp(3, 2, u), lerp(6, 10.4, u), lerp(8.6, 9.4, u)]; });
   else if (k === 'run') { const a = Math.cos(p.step) * 2.6; H = [[-5.6, 3.4 - a, 5.4 - a * .5], [5.6, 3.4 + a, 5.4 + a * .5]]; }
+  else if (k === 'sack' && p.grip) { const [x, y, z] = p.grip; H = [[-x, y, z], [x, y, z]]; lean += .02; }   /* a sack of food, the palms on its sides (feed.js) */
   if (k === 'cup' && !p.legs) H = [HANDS.rest[0], H[1]];
   /* wave with the free hand, well clear of the hair; a book or a cup stays where it was */
   if (p.waveT > 0 && !(p.speed > 1)) { const x = 10.2 + 1.2 * Math.sin(t * 12); H = p.item ? [[-x, 2, 12.6], H[1]] : [H[0], [x, 2, 12.6]]; }

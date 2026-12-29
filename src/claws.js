@@ -17,7 +17,7 @@ export class Claws {
   /* the cloth as it is when the room is ready: items.js gives it its velvet after this file is set up */
   prepare() { const { m } = this; this.whole = new THREE.Mesh(m.geometry.clone(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); this.whole.scale.x = FULL; this.whole.position.copy(m.position); this.whole.updateMatrixWorld(true); this.ray = new THREE.Raycaster(); this.cloth = new THREE.Mesh(m.geometry.clone()); this.wear(); }
   /* what F does on the curtains */
-  offer() { const { st } = this.C; if (this.on || this.ask || this.sewing || this.C.P.cat.jump) return null; if (this.torn) return ['зашити', () => this.sew()]; return st.curt ? ['подражнити кота', () => this.tease()] : null; }
+  offer() { const { st } = this.C; if (this.on || this.ask || this.sewing || this.C.P.cat.jump) return null; if (this.torn) return ['зашити', () => this.sew()]; return st.curt ? ['подражнити Кіма', () => this.tease()] : null; }
   heard() { const { me } = this.C; return me.x < 132 && me.y > -290 && me.y < 5; }
   /* the front of the shut curtain without what presses on it */
   face(x, z) { this.ray.set(V(x, -60, z), V(0, 1, 0)); const h = this.ray.intersectObject(this.whole)[0]; return h ? h.point.y : -18; }
@@ -32,7 +32,7 @@ export class Claws {
 
   tease() { const { C } = this; this.ask = C.T(); this.stir = C.T(); if (this.heard()) { C.noise2(.5, .12, 'bandpass', 900, .8, 0, 1500); C.noise2(.4, .09, 'bandpass', 1300, .8, .35, 700); } if (!this.ready()) C.say('curt', P_(C.P.cat), () => V(-56, -20, 62), 2.4); }
   /* he comes when nobody needs him: not from under Olya's hand, not when the bird is out, and not on somebody's head */
-  ready() { const { C } = this, { P, me } = C, c = P.cat, o = P.Teresa; if (c.jump || C.pillow.on || C.bird.s || C.st.dark > .5 || C.T() - this.ask < .9) return false; if (c.on === 'sofa' && c.want) return false; if (me.x < -14 && me.x > -66 && me.y > -68) return false;
+  ready() { const { C } = this, { P, me } = C, c = P.cat, o = P.Teresa; if (c.jump || c.on === 'floor' || C.feeder.cat.ph || C.pillow.on || C.bird.s || C.st.dark > .5 || C.T() - this.ask < .9) return false; if (c.on === 'sofa' && c.want) return false; if (me.x < -14 && me.x > -66 && me.y > -68) return false;
     return !Object.values(P).some(p => p !== c && p !== o && p.root.visible && p.root.parent && Math.hypot(p.root.position.x + 38, p.root.position.y + 48) < 17); }
   start() {
     const { C } = this, { P, st, sfx } = C, c = P.cat, g = c.rig, say = (w, t, d) => { if (this.heard()) C.say(w, t, null, d); }, thump = () => this.heard() && sfx.land(); this.ask = 0; this.on = true; this.wall.off = false; this.col ^= 1; const X = this.X = COLS[this.col]; if (this.skins[this.col]) { this.m.remove(this.skins[this.col].g); delete this.skins[this.col]; }
@@ -47,7 +47,7 @@ export class Claws {
   }
   rip(k) { const { C } = this; C.noise2(.42, .3 * k, 'bandpass', 2300, 1.4, 0, 800); for (let i = 0; i < 9; i++) C.noise2(.03, .22 * k, 'highpass', 2600 + Math.random() * 1500, 1.2, i * .042 + Math.random() * .02); }
   /* whoever is near has something to say about it */
-  scold() { const { C } = this, { P } = C, L = [['Teresa', ['Ей! Тільки не штори! 😱', 'Рудий, а ну злазь! 🙈', 'Це ж були нові штори! 😭']], ['Ave', ['Котику, ні-ні-ні! 😹', 'Я нічого не бачила, я читаю 📖', 'О, тепер у нас штори з вентиляцією 😅']]].filter(([n]) => P[n] && P[n].root.visible && !C.guests.free(n)), [n, T] = L[this.said = ((this.said ?? -1) + 1) % (L.length || 1)] || []; if (n && this.heard()) { C.say(n, C.pick(T)); P[n].lookAt = [this.at, C.T() + 3]; } }
+  scold() { const { C } = this, { P } = C, L = [['Teresa', ['Ей! Тільки не штори! 😱', 'Кім Кіцунагі, а ну злазь! 🙈', 'Це ж були нові штори! 😭']], ['Ave', ['Кіме, ні-ні-ні! 😹', 'Я нічого не бачила, я читаю 📖', 'О, тепер у нас штори з вентиляцією 😅']]].filter(([n]) => P[n] && P[n].root.visible && !C.guests.free(n)), [n, T] = L[this.said = ((this.said ?? -1) + 1) % (L.length || 1)] || []; if (n && this.heard()) { C.say(n, C.pick(T)); P[n].lookAt = [this.at, C.T() + 3]; } }
 
   /* the tears: four lines, each a row of narrow boxes; at both ends they are thin */
   open(X) { const top = HIGH + .6, n = Math.round((SLIDE + .6) / STEP); this.torn = { col: this.col, X, n: 0 }; this.lines = [-1, 1].flatMap(s => [-1, 1].map(q => { const x = X + s * FRONT + q * CLAW, ph = x * 3.1, a = q * s > 0 ? 0 : 1, b = q > 0 ? 0 : 1; return Array.from({ length: n }, (_, i) => { const z1 = top - i * STEP, u = (i + .5) / n, w = i < a || i >= n - b ? 0 : .12 + .62 * Math.sin(PI * cl(u * .9 + .06)) ** .7 * (.8 + .2 * Math.sin(i * 2.3 + ph)), cx = x + .32 * Math.sin(i * .8 + ph); return { x0: cx - w, x1: cx + w, z0: z1 - STEP, z1, cx, w, z: z1 - STEP / 2 }; }); })); this.fringe(); }
@@ -82,4 +82,4 @@ export class Claws {
     move(m.geometry.attributes.position, this.cloth.geometry.attributes.position.array, sx); for (const g of m.children) for (const o of g.children) if (o.userData.at) move(o.geometry.attributes.position, o.userData.at, sx / FULL);
   }
 }
-const P_ = c => c.on === 'sofa' ? 'Кіт зайнятий на дивані, зараз прийде 🐈' : 'Шурх-шурх…';
+const P_ = c => c.on === 'sofa' ? 'Кім зайнятий на дивані, зараз прийде 🐈' : 'Шурх-шурх…';

@@ -95,7 +95,7 @@ export class Shelf {
   /* something on the top shelf */
   peek() {
     const { C } = this; if (this.found) return; if (!this.finds.length) this.finds = [0, 1, 2, 3, 4].sort(() => Math.random() - .5); const k = this.finds.pop(), o = moving(make(q => this.thing(q, k))); o.position.set(50.5, C.me.y + (Math.random() - .5) * 4, 73.5); this.L.g.add(o); this.found = { o, t: 0, z: 73.5 };
-    C.noise2(.2, .05, 'bandpass', 1400, 1); [988, 1319, 1760].forEach((f, i) => C.tone(f, .25, 'sine', .045, .15 + i * .09)); C.say('lad', ['Паперова зірочка! Хтось загадав бажання ⭐', 'Іграшкова мишка. Кіт шукав її з літа 🐭', 'Маленький ключик. Від чого ж він? 🗝️', 'Старе фото: цуценя в святковій шапці 📷', 'Шкарпетка! Та сама, з оголошення 🧦'][k], () => V(54, C.me.y - 3, 82), 4);
+    C.noise2(.2, .05, 'bandpass', 1400, 1); [988, 1319, 1760].forEach((f, i) => C.tone(f, .25, 'sine', .045, .15 + i * .09)); C.say('lad', ['Паперова зірочка! Хтось загадав бажання ⭐', 'Іграшкова мишка. Кім шукав її з літа 🐭', 'Маленький ключик. Від чого ж він? 🗝️', 'Старе фото: цуценя в святковій шапці 📷', 'Шкарпетка! Та сама, з оголошення 🧦'][k], () => V(54, C.me.y - 3, 82), 4);
     C.FX.burst(V(55, C.me.y, 76), ['✨'], 5);
   }
   thing(q, k) {
