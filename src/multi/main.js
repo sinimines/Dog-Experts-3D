@@ -50,18 +50,18 @@ function area() { const { C } = G, { me: m } = C, f = floorOf(m.x, m.y), w = C.p
 function send() {
   const t = performance.now(); if (t - lastT < RATE) return; const { C } = G, m = C.me, f = floorOf(m.x, m.y), air = f === 2 ? C.floors.roof.air : f === 3 ? C.floors.yard.air : C.jump.air, seat = !!m.seat, stand = !seat && !air && !m.ride;
   const z = f === 2 && stand ? C.floors.roof.z : m.z - (seat ? 16.4 : G.eye), v = Math.hypot(m.vx, m.vy), R = (q, k = 10) => Math.round(q * k) / k;
-  const s = [R(m.x), R(m.y), R(stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, R(v, 1), area()], k = s.join();
+  const s = [R(m.x), R(m.y), R(stand && Math.abs(z - C.floorZ(m.x, m.y)) < 2 && f < 2 && !m.up ? C.floorZ(m.x, m.y) : z), R(Math.atan2(Math.sin(m.yaw), Math.cos(m.yaw)), 100), seat ? 1 : air || m.ride ? 2 : 0, seat ? C.hookah.code() : R(v, 1), area()], k = s.join();
   if (k === lastS && t - lastT < 5000) return; if (net.send({ t: 'p', s })) { lastS = k; lastT = t; }
 }
 
 /* ---------- hooks ---------- */
-MP.people = people; MP.gone = n => players.gone(n); MP.sits = s => players.sits(s); MP.hid = n => players.hidden.has(n); MP.left = back;
+MP.people = people; MP.gone = n => players.gone(n); MP.sits = s => players.sits(s); MP.hid = n => players.hidden.has(n); MP.left = back; MP.smoke = () => players.smoke();
 MP.key = c => { const n = /^(?:Digit|Numpad)([1-6])$/.exec(c); if (!n || !me || net.state !== 'in') return false; phrase(n[1] - 1); return true; };
 MP.yes = c => kart.yes(c);
 MP.ready = g => { G = g; players.ready(G); G.roofTop = (x, y, z) => { const b = G.C.floors.roof.S && G.C.floors.roof.under(x - 2000, y - 2000, z + 3, 0); return b ? b.z : null; }; race.ready(G.C); kart.ready(G); ui.ready(); };
 MP.tick = dt => {
   if (net.state === 'lost' && performance.now() - lostT > 15e3 && players.all.size) players.clear();
-  players.tick(dt, net.now()); if (!me) { return; } if (G.C.playing()) { if (net.state === 'in') send(); race.tick(); } kart.tick(dt);
+  players.tick(dt, net.now()); if (!me) { return; } if (G.C.playing()) { if (G.C.hookah.use && players.pushed(net.you)) G.C.hookah.move(); if (net.state === 'in') send(); race.tick(); } kart.tick(dt);
   const L = [...players.all.values()].map(q => ({ pid: q.pid, nick: q.nick, color: q.color, place: q.s ? PLACE[q.s[6]] : '', away: q.away, pts: q.pts })); ui.list(net.state === 'off' ? [] : [{ pid: net.you, nick: me.nick, color: me.color, me: true, pts: me.pts }, ...L]);
   ui.net(net.state === 'lost' ? 'Зв’язок зник, повертаємось…' : net.state === 'off' ? 'Гра разом зараз недоступна' : null);
 };
