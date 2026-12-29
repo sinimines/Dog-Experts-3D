@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { make, mat, fabric } from '../mesh.js';
 import { floorOf, inWard, freeSpot } from '../nav.js';
 import { SOFA } from '../cat.js';
-import { ARNI, DOG } from '../names.js';
+import { ARNI, DOG, CAT } from '../names.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), pick = a => a[Math.floor(Math.random() * a.length)];
 const OWNER = { Ashlyn: 'gsd', Teresa: 'pup' }, NICK = { gsd: ARNI, pup: DOG.nom }, YX = 5000, YY = 2000;
 const PAT = [SOFA.x + 19, -57, 14.8], RACK = [-117.5, -218], WHEELS = 2.6 /* how high the wheels lift her */, FREE = { skate: 0, dog: 0, coat: 0 };
@@ -23,7 +23,7 @@ export class Acts {
     this.hand.layers.enable(6); this.hand.visible = false; C.cam.add(this.hand);
   }
   /* a new game: who am I */
-  start(who) { this.stop(); this.who = who && who.name || null; const t = { Ashlyn: `Ти Ешлін: наведи на ${ARNI} і натисни F, щоб гуляти з ним 🐕`, Teresa: `Ти Оля: гуляй з ${DOG.nom} (F на ній) і шльопай котика (F на ньому) 😸`, Ave: 'Ти Соня: твої ролики стоять ліворуч від входу 🛼' }[this.who]; if (t) this.C.after(7, () => this.who === who.name && this.C.playing() && this.C.toast(t)); }
+  start(who) { this.stop(); this.who = who && who.name || null; const t = { Ashlyn: `Ти Ешлін: наведи на ${ARNI} і натисни F, щоб гуляти з ним 🐕`, Teresa: `Ти Оля: гуляй з ${DOG.nom} (F на ній) і шльопай ${CAT.shortGen} (F на ньому) 😸`, Ave: 'Ти Соня: твої ролики стоять ліворуч від входу 🛼' }[this.who]; if (t) this.C.after(7, () => this.who === who.name && this.C.playing() && this.C.toast(t)); }
   stop() { if (!this.C) return; if (this.my.skate) this.unskate(); if (this.pat && this.C.me.on === this.pat) this.C.me.on = null; this.pat = null; this.hand.visible = false; this.my = { ...FREE }; this.who = null; }
 
   /* ---------- the network ---------- */
@@ -59,9 +59,9 @@ export class Acts {
   /* ---------- the cat ---------- */
   cat() { if (this.pat && this.C.T() - this.pat.t > .6) return true; const q = this.of('Teresa'); return !!(q && q.pat && q.p); }
   sofa() {
-    const { C } = this, { me, P } = C, near = a => a && Math.hypot(a.x - PAT[0], a.y - PAT[1]) < 13; if (me.seat) return void C.toast('Спершу встань 🙂'); if (C.claws && (C.claws.on || C.claws.sewing) || C.bird.s) return void C.toast('Котик зараз зайнятий 😼');
-    if (C.guests.list.some(a => a.mode !== 'leave' && near(a.seat)) || this.players.sits({ x: PAT[0], y: PAT[1] })) return void C.toast('Місце біля котика зайняте 🛋️'); if (this.my.skate) this.unskate();
-    C.sit(PAT[0], PAT[1], 31, PI / 2 + .3, [PAT[0], -74]); me.pitch = -.5; const o = this.pat = { t: C.T(), leave: () => { if (this.pat === o) this.pat = null; this.hand.visible = false; } }; me.on = o; if (P.cat.on !== 'sofa') { C.sfx.meow(); C.toast('Котик уже біжить по свою порцію 😸'); }
+    const { C } = this, { me, P } = C, near = a => a && Math.hypot(a.x - PAT[0], a.y - PAT[1]) < 13; if (me.seat) return void C.toast('Спершу встань 🙂'); if (C.claws && (C.claws.on || C.claws.sewing) || C.bird.s) return void C.toast('Кім зараз зайнятий 😼'); if (C.feeder.cat.ph) return void C.toast('Кім обідає. Доїсть і прийде 🐟');
+    if (C.guests.list.some(a => a.mode !== 'leave' && near(a.seat)) || this.players.sits({ x: PAT[0], y: PAT[1] })) return void C.toast('Місце біля Кіма зайняте 🛋️'); if (this.my.skate) this.unskate();
+    C.sit(PAT[0], PAT[1], 31, PI / 2 + .3, [PAT[0], -74]); me.pitch = -.5; const o = this.pat = { t: C.T(), leave: () => { if (this.pat === o) this.pat = null; this.hand.visible = false; } }; me.on = o; if (P.cat.on !== 'sofa') { C.sfx.meow(); C.toast('Кім уже біжить по свою порцію 😸'); }
   }
   get there() { const c = this.C.P.cat; return c.on === 'sofa' && !c.jump; }
   /* q = another player; without it, me */
