@@ -8,7 +8,7 @@ export default {
   fetch(req, env) {
     const code = new URL(req.url).pathname.match(PATH)?.[1], from = req.headers.get('Origin') || '';
     if (!code) return new Response('not found', { status: 404 });
-    if (from !== ORIGIN && !LOCAL.test(from)) return new Response('forbidden', { status: 403 });
+    if (!ORIGIN.includes(from) && !LOCAL.test(from)) return new Response('forbidden', { status: 403 });
     if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
     return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
   }
