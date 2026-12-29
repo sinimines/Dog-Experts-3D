@@ -1,9 +1,10 @@
 /* The racing cabinet for two (server/PROTOCOL.md, "Перегони PawChamp"): the invitation, the way to the second seat, the other car, the result, the board of the evening.
    arcade.js knows it as MP.kart and drives as ever; `arcade.duel` is this object while a race of two is on. */
 import { EVERYONE } from '../guests.js';
-import { LEN, LAPS, LIMIT, newCar, clock } from '../arcade-race.js';
+import { LEN, LAPS, LIMIT, EDGE, newCar, clock } from '../arcade-race.js';
 import { newPerson, label } from './players.js';
 const SEND = 100, SEAT = [-254.5, -272.5], NONE = { ph: 'idle', on: [], no: [], fin: [], out: [] }, cl = (v, a, b) => Math.max(a, Math.min(b, v)), nickOfName = n => (EVERYONE.find(a => a.name === n) || {}).nick || n;
+const gap = d => { const r = (d % LEN + LEN) % LEN; return r > LEN / 2 ? r - LEN : r; };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), $ = q => document.querySelector(q);
 
 export class Kart {
@@ -96,7 +97,10 @@ export class Kart {
       const [s, w, h, z, v, nt, st] = r.s0, age = cl((now - r.at) / 1000, 0, 1), to = s + v * age, e = to - r.s; r.v = v; r.st = st; r.nt = nt; r.s = Math.abs(e) > 260 ? to : r.s + v * dt * (age < 1 ? 1 : 0) + (e - v * dt * (age < 1 ? 1 : 0)) * (1 - Math.exp(-dt * 7));
       const u = 1 - Math.exp(-dt * 11); r.w += (w - r.w) * u; r.h += (h / 100 - r.h) * u; r.vz = (z - r.z) * 11; r.z += (z - r.z) * (1 - Math.exp(-dt * 20)); r.air = r.z > 3;
     }
-    const on = !r.gone && !this.lost && !(r.end && now - r.end > 5000); c.visible = c.sh.visible = on; if (on) { A.pose(c, r, r.st, dt); if (this.tag) this.tag.scale.set(64, 12, 1).multiplyScalar(cl(c.position.distanceTo(A.cp) / 230, .75, 5)); }
+    /* the line is always a little late, so the picture sees to it that the two bodies never stand in each other: aside, or behind if the snow is too near */
+    let dw = 0, ds = 0; { const [e, b] = [gap(r.s - m.s), r.w - m.w]; if (Math.abs(e) < 78 && Math.abs(b) < 51 && Math.abs(r.z - m.z) < 22) { const sd = Math.sign(b) || (this.mate ? 1 : -1), w = [m.w + sd * 52, m.w - sd * 52].find(q => Math.abs(q) <= EDGE + 3 && (q === m.w + sd * 52 || Math.abs(e) > 60 || A.s !== 'race')); if (w != null) dw = w - r.w; else ds = (Math.sign(e) || -1) * 80 - e; } }
+    const q = 1 - Math.exp(-dt * 16); r.dw = (r.dw || 0) + (dw - (r.dw || 0)) * q; r.ds = (r.ds || 0) + (ds - (r.ds || 0)) * q;
+    const on = !r.gone && !this.lost && !(r.end && now - r.end > 5000 && A.s === 'race'); c.visible = c.sh.visible = on; if (on) { A.pose(c, { ...r, s: r.s + r.ds, w: r.w + r.dw }, r.st, dt); if (this.tag) this.tag.scale.set(64, 12, 1).multiplyScalar(cl(c.position.distanceTo(A.cp) / 230, .75, 5)); }
     if ((A.s === 'race' || A.s === 'over') && now - this.sent > SEND) { this.sent = now; const R = q => Math.round(q); this.net.send({ t: 'k', s: [R(m.s), R(m.w), R(m.h * 100), R(m.z), R(m.v), m.nt > 0 ? 1 : 0, A.k.steer] }); }
   }
   /* the second line under the lap, and the other dot of the small map */

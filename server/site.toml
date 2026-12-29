@@ -2,6 +2,10 @@ name = "game"
 main = "site.js"
 compatibility_date = "2025-09-01"
 
+# every ten minutes site.js looks whether main has changed
+[triggers]
+crons = ["*/10 * * * *"]
+
 # the files of the game lie here, see README.md
 [[kv_namespaces]]
 binding = "FILES"
