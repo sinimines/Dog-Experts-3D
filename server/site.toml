@@ -1,0 +1,6 @@
+name = "game"
+compatibility_date = "2025-09-01"
+
+# only files, no code: the page of the game
+[assets]
+directory = "../_site"

@@ -34,7 +34,12 @@ DEV=1 node server/node.js
 5. Впишіть її в `src/multi/net.js`, замінивши `https` на `wss`: `export const SERVER = 'wss://ny3d-razom.ваше-імя.workers.dev';`
 6. Зберіть гру: `npm run build`.
 
-Сервер приймає лише сторінку з `https://sinimines.github.io` і `localhost`. Якщо гра буде на іншій адресі, змініть `ORIGIN` у `room.js`.
+Сервер приймає лише сторінку з `https://game.dog-experts-3d.workers.dev`, `https://sinimines.github.io` і `localhost`. Якщо гра буде на іншій адресі, допишіть її в `ORIGIN` у `room.js`.
+
+## Викласти саму гру на Cloudflare
+Сторінка живе окремо від сервера: https://game.dog-experts-3d.workers.dev (основна гра) і https://game.dog-experts-3d.workers.dev/razom (гра разом). Сама вона не оновлюється: після злиття в main з кореня гри:
+1. `node tools/site.mjs` складає папку `_site` (файл приходить із PR 63).
+2. `npx wrangler deploy -c server/site.toml`
 
 ## Ліміти
 Безкоштовно близько 100 000 запитів на добу, 20 повідомлень гравця рахуються за один. Восьмеро, що весь час рухаються, це приблизно 15 000 запитів на годину, тобто 6–7 годин гри на добу. Перед розгортанням звірте на сторінці цін Cloudflare: developers.cloudflare.com/durable-objects/platform/pricing

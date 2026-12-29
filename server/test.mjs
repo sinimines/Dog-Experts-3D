@@ -137,7 +137,7 @@ await test('bye frees the place and the name; the score is stored for 12 h', () 
 
 await test('worker.js checks the code, the Origin and the upgrade', async () => {
   const env = { ROOMS: { idFromName: c => c, get: () => ({ fetch: () => 'room' }) } };
-  const go = (path, h) => worker.fetch(new Request('https://x.dev' + path, { headers: h }), env), ok = { Origin: 'https://sinimines.github.io', Upgrade: 'websocket' };
+  const go = (path, h) => worker.fetch(new Request('https://x.dev' + path, { headers: h }), env), ok = { Origin: 'https://game.dog-experts-3d.workers.dev', Upgrade: 'websocket' };
   assert.equal(await go('/room/abc234', ok), 'room'); assert.equal(await go('/room/abc234', { ...ok, Origin: 'http://localhost:8000' }), 'room');
   assert.equal((await go('/room/abc10l', ok)).status, 404);
   for (const Origin of ['null', 'https://evil.example', 'http://localhost.evil.example']) assert.equal((await go('/room/abc234', { ...ok, Origin })).status, 403);
