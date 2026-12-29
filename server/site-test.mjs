@@ -14,7 +14,7 @@ const env = { FILES }, wait = [], ctx = { waitUntil: p => wait.push(p) }, get = 
 await FILES.put('game.js', 'old', { metadata: { v: 'old' } }); puts = [];
 
 const sha = await update(env); assert.match(sha, /^[0-9a-f]{40}$/);
-assert.deepEqual(puts.slice(-3), ['index.html', 'razom.html', 'site'], 'pages go last'); assert.ok(kv.has('game.js'), 'first run deletes nothing');
+assert.deepEqual(puts.filter(k => !k.includes('basement')).slice(-3), ['index.html', 'razom.html', 'site'], 'pages go last'); assert.ok(kv.has('game.js'), 'first run deletes nothing');
 for (const p of ['', 'razom']) {
   const r = await get(p), t = await r.text(); assert.equal(r.status, 200); assert.match(t, /noindex/);
   const links = [...t.matchAll(/(?:src|href)="([\w.-]+\?v=\w+)"/g)].map(m => m[1]); assert.ok(links.length >= 9);
@@ -34,4 +34,12 @@ await update(env); assert.deepEqual(puts, ['index.html', 'razom.html', 'site']);
 kv.get('site').b = Buffer.from(JSON.stringify({ ...s, sha: '1'.repeat(40) })); puts = [];
 const real = fetch; globalThis.fetch = (u, o) => String(u).endsWith('game.js') ? Promise.resolve(new Response('', { status: 503 })) : real(u, o);
 await assert.rejects(update(env), /503/); assert.deepEqual(puts, []); globalThis.fetch = real;
+
+/* a page in a folder of its own, as if it were in main: basement/index.html with js/a.js next to it and its own music */
+const PRETEND = { 'basement/index.html': '<head><link rel="stylesheet" href="../style.css"><script src="js/a.js"></script>', 'basement/js/a.js': 'a', 'basement/audio/one.mp3': 'music' };
+globalThis.fetch = (u, o) => { const n = String(u).split(/\/[0-9a-f]{40}\//)[1]; return n in PRETEND ? Promise.resolve(new Response(PRETEND[n], { headers: { etag: '"aaaaaaaaaabb"' } })) : real(u, o); };
+kv.get('site').b = Buffer.from(JSON.stringify({ ...s, sha: '2'.repeat(40) })); await update(env);
+r = await get('basement/index.html'); const t = await r.text(); assert.match(t, /src="js\/a\.js\?v=aaaaaaaaaa"/); assert.match(t, /href="\.\.\/style\.css\?v=\w{10}"/);
+assert.equal(await (await get('basement/js/a.js?v=aaaaaaaaaa')).text(), 'a'); assert.equal(await (await get('basement/audio/one.mp3')).text(), 'music'); assert.equal((await get('basement/')).status, 200);
+globalThis.fetch = real;
 console.log('all passed');
