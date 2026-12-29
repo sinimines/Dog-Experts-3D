@@ -1,6 +1,8 @@
 name = "game"
+main = "site.js"
 compatibility_date = "2025-09-01"
 
-# only files, no code: the page of the game
-[assets]
-directory = "../_site"
+# the files of the game lie here, see README.md
+[[kv_namespaces]]
+binding = "FILES"
+id = "2b0cf18811144958a824e687b64c6725"
