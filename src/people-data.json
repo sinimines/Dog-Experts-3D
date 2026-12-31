@@ -35,7 +35,7 @@
 },
 {
 "name": "Teresa",
-"nick": "Оля",
+"nick": "Teresa",
 "team": "dog",
 "role": "Dog Expert",
 "m": false,
@@ -53,7 +53,7 @@
 },
 {
 "name": "Ave",
-"nick": "Соня",
+"nick": "Ave",
 "team": "dog",
 "role": "Dog Expert",
 "m": false,
@@ -252,7 +252,7 @@
 "neck": "#c8ccd4"
 },
 {
-"name": "April","nick":"Даша",
+"name": "April","nick":"April",
 "team": "mgr",
 "role": "Support Manager",
 "m": false,

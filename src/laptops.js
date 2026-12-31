@@ -10,7 +10,7 @@ import { floorOf } from './nav.js';
 import { Cctv } from './cctv.js';
 import { ARNI, DOG, CAT } from './names.js';
 const PI = Math.PI, W = 1024, H = 658, Y0 = 715, TILT = .28, KEY = 'ny3d.work', V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = u => u * u * (3 - 2 * u), pick = a => a[Math.floor(Math.random() * a.length)];
-const OURS = { Ashlyn: 'Ешлін', Teresa: 'Оля', Lisa: 'Ліза', Daimon: 'Даймон', Ave: 'Соня', April: 'Даша' }, nick = n => OURS[n] || (EVERYONE.find(a => a.name === n) || {}).nick || n;
+const OURS = { Ashlyn: 'Ashlyn', Teresa: 'Teresa', Lisa: 'Lisa', Daimon: 'Daimon', Ave: 'Ave', April: 'April' }, nick = n => OURS[n] || (EVERYONE.find(a => a.name === n) || {}).nick || n;
 const mixed = n => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* ---------- drawing ---------- */
 const font = (x, size, w = 600) => { x.font = `${w} ${size}px Rubik,sans-serif`; };
@@ -162,7 +162,7 @@ class Lost {
 /* ---------- the table ---------- */
 /* x and side of the table → the app */
 const APPS = [[-32, -1, Support], [0, -1, Code], [32, -1, Year], [-32, 1, Pets], [0, 1, Cams], [32, 1, Lost]];
-const NEWS = ['Даймон: хто взяв моє лате? ☕', 'Соня: я ще главу й іду 📖', 'Ешлін: Арні передає «гав» 🐕', 'Оля: хтось бачив подушку? 🛋️', 'Ліза: шість светрів мало 🧳', 'Принтер: я майже не застряг 🖨️'];
+const NEWS = ['Daimon: хто взяв моє лате? ☕', 'Ave: я ще главу й іду 📖', 'Ashlyn: Арні передає «гав» 🐕', 'Teresa: хтось бачив подушку? 🛋️', 'Lisa: шість светрів мало 🧳', 'Принтер: я майже не застряг 🖨️'];
 export class Laptops {
   constructor(L) {
     const { C } = L; Object.assign(this, { L, C, k: 0, on: null, peek: false, away: null, sat: null, news: '', newsT: C.T() + 35, slow: 0, turn: 0 }); let S = {}; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* forbidden or broken: from zero */ } this.S = stats; for (const k in stats) if (Number.isFinite(S[k])) stats[k] = cl(Math.round(S[k]), 0, k === 'csat' ? 100 : 99999);

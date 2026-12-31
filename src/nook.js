@@ -5,7 +5,7 @@ import { make, mat } from './mesh.js';
 import { moving } from './render.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), S2 = [-1, 1], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const TITLES = ['«Як відповісти котові»', '«Війна і рефанд»', '«1984 тікети»', '«Старий і песик»', '«Гордість і відгуки»', '«Три товариші й одна зірка»'], NEXT = ['«Гамлет» — уже на половині', '«Кобзар» — на вечір', '«Лісова пісня» — під какао', '«Тигролови» — на вихідні'];
-const WORDS = ['Непогано! Непогано! 🦜', 'Бути чи не бути… 🦜', 'Тихо! Соня читає! 🦜', 'Ще одна глава! 🦜'];
+const WORDS = ['Непогано! Непогано! 🦜', 'Бути чи не бути… 🦜', 'Тихо! Ave читає! 🦜', 'Ще одна глава! 🦜'];
 export class Nook {
   constructor(C) {
     this.C = C; const { scene, hit, sfx, say, FX, note } = C; this.t0 = -9; this.next = 14; let n = 0, b = 0, w = 0;

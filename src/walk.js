@@ -18,7 +18,7 @@ const DOGS = [
   { k: 'pup', n: 'Teresa', D: 29, side: 18, R: 3.75, print: 4.4, wait: [-100, -222], spot: [-114, -331], name: DOG.name, nom: DOG.nom }];
 /* the dog is still turning round: where to stand next to it is not known yet */
 const turning = p => Math.abs(Math.atan2(Math.sin(p.yawTo - p.yaw), Math.cos(p.yawTo - p.yaw))) > .06;
-const OWNER = ['Ешлін', 'Оля'], HALL = [-46, -232], SINK = [-168.5, -286], PAIL = [-148, -279], ATPAIL = [-161, -276], FADE = 55, WET = 60;
+const OWNER = ['Ashlyn', 'Teresa'], HALL = [-46, -232], SINK = [-168.5, -286], PAIL = [-148, -279], ATPAIL = [-161, -276], FADE = 55, WET = 60;
 /* what a dog wears outside: the overall (only the standing dog has it) and a wide collar. The torso bends together with the dog, the sleeves follow its legs (gait.js) */
 const overall = (big, c, c2) => { const F = fabric(c, 1.4), T = fabric(c2, 2), D = fabric(shade(c, -.25), 1.6), o = new THREE.Group();
   const m = make(g => {

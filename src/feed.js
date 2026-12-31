@@ -15,7 +15,7 @@ import { toSofa, toFloor, fromFloor, FLOOR, EAT, STAND } from './cat.js';
 import { MP } from './multi/hook.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = u => { u = cl(u); return u * u * (3 - 2 * u); }, mix = (a, b, u) => a + (b - a) * u, pick = a => a[Math.floor(Math.random() * a.length)];
 const Y = -270, POUR = 2.8, TILT = 2.05, LOW = .8, TOP = 3.1;                                    // the line of the bowls, how long the food runs, how far the sack tips, the level of the food in an empty and in a full bowl
-const NICK = { Ashlyn: 'Ешлін', Teresa: 'Оля', Lisa: 'Ліза', Daimon: 'Даймон', Ave: 'Соня' };
+const NICK = { Ashlyn: 'Ashlyn', Teresa: 'Teresa', Lisa: 'Lisa', Daimon: 'Daimon', Ave: 'Ave' };
 /* who, x, the bowl, the food, whose name, the size of the sack (wardrobe.js), who is asked first; at = how far from the bowl the eater stands */
 const PETS = [
   { k: 'gsd', x: 47, c: '#d2303f', f: '#8a5a34', name: ARNI, gen: ARNI, lines: [ARNI], s: 1.18, own: 'Ashlyn', at: 20.5, eat: .72, call: 'Арні, обід! 🍖', yum: 'Гав! Смакота! 🍖' },
