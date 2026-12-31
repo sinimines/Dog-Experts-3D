@@ -99,7 +99,8 @@ export class Players {
   }
   /* the gym: on the treadmill, the bag, the dumbbells, the bells */
   work(q, job) {
-    const { p } = q, gym = this.G.C.floors.down, run = job && job < DO.box; if (!job && !q.job) return; if (run) { gym.treadmill(p, p.root.position.x > -283 ? 1 : 0); p.setPose('run', ''); } else p.tread = 0; p.deck = run; p.gloves(job === DO.box); gym.dumbs(p, job === DO.curl);
+    const { p } = q, gym = this.G.C.floors.down, run = job && job < DO.box; if (q.load && q.load.pose === 'bell') job = 0;   // the bell of sync/upstairs.js leads the legs
+    if (!job && !q.job) return; if (run) { gym.treadmill(p, p.root.position.x > -283 ? 1 : 0); p.setPose('run', ''); } else p.tread = 0; p.deck = run; p.gloves(job === DO.box); gym.dumbs(p, job === DO.curl);
     if (job >= DO.box) p.setPose(job === DO.box ? 'box' : job === DO.curl ? 'curl' : 'squat', ''); q.job = job;
   }
 

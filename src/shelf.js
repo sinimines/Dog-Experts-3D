@@ -9,7 +9,8 @@ import { BOOKS } from './library.js';
 import { clean } from './plants.js';
 const PI = Math.PI, Y0 = 715, cl = v => Math.max(0, Math.min(1, v)), sm = u => u * u * (3 - 2 * u), pick = a => a[Math.floor(Math.random() * a.length)];
 const W = 5.4, H = 7.2, HAND = V(0, -1.4, -11.5), TILT = -.16, LEVELS = [3.4, 17.4, 30.4, 43.4, 56.4, 69.4], FACE = 49.6;
-const RX = 52.2, RZ = 78, STOPS = [30, 70, 109.3], HALF = 5.3, COVERS = ['#a8433f', '#3f6f7a', '#2f4a6e', '#7a4a6e', '#5f7f52', '#8a5a3a', '#c98a3c', '#c9748c'];
+export const STOPS_Y = [30, 70, 109.3];
+const RX = 52.2, RZ = 78, STOPS = STOPS_Y, HALF = 5.3, COVERS = ['#a8433f', '#3f6f7a', '#2f4a6e', '#7a4a6e', '#5f7f52', '#8a5a3a', '#c98a3c', '#c9748c'];
 /* five short pages for every title, in the order of BOOKS */
 const PAGES = [
   ['Порада 1. Хвіст виляє сам. Не заважайте йому.', 'Порада 12. Якщо хвіст збив чашку, це був не хвіст. Це натхнення.', 'Порада 87. Ганятися за власним хвостом можна, але в обідню перерву.', 'Порада 204. Двері, що зачиняються, поважають тих, хто забирає хвіст вчасно.', 'Порада 300. Найкраще хвіст працює, коли вас чекають удома.'],
@@ -87,6 +88,10 @@ export class Shelf {
   inWay(a, b) { const lo = Math.min(a, b) - HALF - 1, hi = Math.max(a, b) + HALF + 1, at = (x, y, r) => x < 65 + r && x > 40 && y - Y0 > lo - r && y - Y0 < hi + r; const { me, P } = this.C; if (at(me.x, me.y, 5)) return 'me'; for (const k in P) { const p = P[k], r = p.root.position; if (p.root.visible && p.root.parent && at(r.x, r.y, 5)) return 'they'; } return ''; }
   roll() {
     const { C } = this; if (this.to !== this.at || this.seat) return; if (this.at === 0) this.way = 1; else if (this.at === 2) this.way = -1; const to = this.at + this.way, q = this.inWay(STOPS[this.at], STOPS[to]); if (q) return C.toast(q === 'me' ? 'Відійди з дороги, драбина поїде 🪜' : 'Там хтось стоїть. Зачекаймо 🪜');
+    this.go(to);
+  }
+  go(to) {
+    const { C } = this;
     /* the two dark spots that its feet left in the baked light of the floor, painted over when it first rolls away */
     if (!this.cleaned) { this.cleaned = 1; for (const y of [104, 114.6]) clean(this.L.z.shell, 63, Y0 + y, 3.2); }
     this.to = to; this.t = 0; this.from = this.y; this.d = Math.abs(STOPS[to] - this.y) / 30 + .3; C.noise2(this.d, .07, 'lowpass', 420, 1.4); C.noise2(this.d, .018, 'bandpass', 3100, 6); C.sfx.creak();
@@ -94,9 +99,9 @@ export class Shelf {
   climb() { const { C } = this; if (C.me.seat || this.to !== this.at) return; C.sit(66, Y0 + this.y, 84, PI / 2, [72, Y0 + this.y]); this.seat = C.me.seat; C.me.pitch = -.36; C.sfx.creak(); for (let i = 1; i < 4; i++) C.noise2(.06, .09, 'lowpass', 420, 2, i * .14); this.om += .12; }
   /* something on the top shelf */
   peek() {
-    const { C } = this; if (this.found) return; if (!this.finds.length) this.finds = [0, 1, 2, 3, 4].sort(() => Math.random() - .5); const k = this.finds.pop(), o = moving(make(q => this.thing(q, k))); o.position.set(50.5, C.me.y + (Math.random() - .5) * 4, 73.5); this.L.g.add(o); this.found = { o, t: 0, z: 73.5 };
-    C.noise2(.2, .05, 'bandpass', 1400, 1); [988, 1319, 1760].forEach((f, i) => C.tone(f, .25, 'sine', .045, .15 + i * .09)); C.say('lad', ['Паперова зірочка! Хтось загадав бажання ⭐', 'Іграшкова мишка. Кім шукав її з літа 🐭', 'Маленький ключик. Від чого ж він? 🗝️', 'Старе фото: цуценя в святковій шапці 📷', 'Шкарпетка! Та сама, з оголошення 🧦'][k], () => V(54, C.me.y - 3, 82), 4);
-    C.FX.burst(V(55, C.me.y, 76), ['✨'], 5);
+    const { C } = this, y = C.me.y; if (this.found) return; if (!this.finds.length) this.finds = [0, 1, 2, 3, 4].sort(() => Math.random() - .5); const k = this.finds.pop(), o = moving(make(q => this.thing(q, k))); o.position.set(50.5, y + (Math.random() - .5) * 4, 73.5); this.L.g.add(o); this.found = { o, t: 0, z: 73.5 };
+    C.noise2(.2, .05, 'bandpass', 1400, 1); [988, 1319, 1760].forEach((f, i) => C.tone(f, .25, 'sine', .045, .15 + i * .09)); C.say('lad', ['Паперова зірочка! Хтось загадав бажання ⭐', 'Іграшкова мишка. Кім шукав її з літа 🐭', 'Маленький ключик. Від чого ж він? 🗝️', 'Старе фото: цуценя в святковій шапці 📷', 'Шкарпетка! Та сама, з оголошення 🧦'][k], () => V(54, y - 3, 82), 4);
+    C.FX.burst(V(55, y, 76), ['✨'], 5);
   }
   thing(q, k) {
     if (k === 0) { const Y = mat('#ffd166', .4, { emit: .25 }); for (let i = 0; i < 5; i++) { const a = i * PI * .4; q.tube([[0, 0, 0], [0, Math.sin(a) * 1.7, Math.cos(a) * 1.7]], [.75, .05], Y); } }
