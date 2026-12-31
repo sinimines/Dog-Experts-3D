@@ -2,11 +2,14 @@
 import { MP } from './hook.js';
 import * as tunes from '../tunes.js';
 import { unlockTapes } from '../audio.js';
+const LAG = 180;                                             // ms: the keys of another player sound this much later, all of them evenly, so the network does not break the rhythm
 const LONG = { song: 185.7, bodya: 49.5, boost: 70.9 }, BALL = 17;
 export class Tune {
   constructor(net, mine) {
     Object.assign(this, { net, mine /* () => am I in the game together */, G: null, want: null, known: false, pending: 0, unsent: null, applied: '', dark: 0 });
     MP.music = (k, src) => this.change(k, src); MP.lights = on => { this.dark = on ? 0 : net.now(); };
+    MP.note = (k, vol = .15) => { if (mine() && net.state === 'in') net.send({ t: 'note', k, v: Math.round(vol * 100), at: Math.round(net.now()) }); };
+    net.on('note', m => { const C = this.G && this.G.C; if (mine() && C && C.playing()) C.lounge.piano.heard(m.k, m.v / 100, Math.max(0, Math.min(1, (m.at + LAG - net.now()) / 1000))); });
     net.on('welcome', m => this.welcome(m)).on('mus', m => this.take(m)).on('state', s => { if (s !== 'in') this.pending = 0; });
   }
   reset() { Object.assign(this, { want: null, known: false, pending: 0, unsent: null, applied: '' }); }

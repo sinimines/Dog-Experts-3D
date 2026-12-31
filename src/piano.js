@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { make, mat, LITMAT } from './mesh.js';
 import { moving } from './render.js';
 import { piano, duck, JB } from './audio.js';
+import { hearing } from './tunes.js';
+import { MP } from './multi/hook.js';
 const PI = Math.PI, AT = [153.5, -96.3], SEAT_Z = 12.8, KEYW = 23 / 52, BACK = -7, TOP = 17.5;   // TOP = top of a white key
 const BLACK = [1, 3, 6, 8, 10];
 const NAMES = ['До', 'До♯', 'Ре', 'Ре♯', 'Мі', 'Фа', 'Фа♯', 'Соль', 'Соль♯', 'Ля', 'Ля♯', 'Сі'];
@@ -73,7 +75,9 @@ export class Piano {
   press(i, hold = .2) { const k = this.keys[i]; if (!k) return; k.t = Math.max(k.t, hold); this.live.add(i); }
   keysAt(i) { const k = this.keys[i]; if (!k) return null; this.g.updateWorldMatrix(true, false); return this.g.localToWorld(new THREE.Vector3(k.x, BACK - (k.black ? 1.9 : 3.3), k.black ? TOP + .7 : TOP)); }
   /* the key and its sound at once; `hand` = the player pressed it, which ends a tune */
-  strike(i, hold = .22, hand = true, vol) { const { C } = this; if (hand) this.song = null; this.press(i, hold); piano(i + 21, vol); duck(); this.listen(); }
+  strike(i, hold = .22, hand = true, vol) { const { C } = this; if (hand) this.song = null; this.press(i, hold); piano(i + 21, vol); duck(); this.listen(); if (MULTI) MP.note(i, vol); }
+  /* another player strikes it: the key goes down for me too, and my own music steps back only if I am near */
+  heard(i, vol, when) { const { C } = this; piano(i + 21, vol, when); C.after(when, () => this.press(i, .22)); if (hearing(C.me, 'piano').k > .45) duck(1.6 + when); }
   /* somebody who is in the lounge says a warm word, now and then */
   listen() { const { C } = this, T = C.T(); if (++this.played < 5 || T < this.said) return; const a = C.pick(C.guests.list.filter(a => { const r = a.p.root.position; return a.mode === 'there' && a.p.root.visible && r.x > 134 && r.x < 345 && r.y < -90 && r.y > -300; })); if (!a) return; this.said = T + 22 + Math.random() * 12; this.played = 0; C.after(.6, () => C.say(a.n, C.pick(HEAR))); }
   tune() { const t = TUNES[this.next]; this.next = (this.next + 1) % TUNES.length; this.song = { list: t.notes, beat: t.beat, t: 0, n: 0 }; this.C.toast('Грає ' + t.name + ' 🎶'); }
