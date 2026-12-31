@@ -1,6 +1,6 @@
 /* One layer over audio.js: what music the house plays and where it comes from. The further one is from it, the quieter; another floor is quieter and duller.
    In the game together every change by hand goes to the room (MP.music), and what the room plays comes back through set(). */
-import { SND, playMusic, stopMusic, playTape, stopTape, tapeOn, tapeTime, tapeSeek, musicTime, setNear } from './audio.js';
+import { SND, playMusic, stopMusic, playTape, stopTape, tapeOn, tapeTime, tapeSeek, tapeNodes, musicTime, setNear } from './audio.js';
 import { floorOf } from './nav.js';
 import { MP } from './multi/hook.js';
 export const TAPES = { song: 'audio/biblioteka.mp3', bodya: 'audio/bodya.mp3', boost: 'audio/pawchamp-boost.mp3' };
@@ -11,8 +11,8 @@ const FROM = { song: 'vinyl', bodya: 'bodya', boost: 'boost' };
 const home = (x, y, z) => { const f = floorOf(x, y); return f === 1 ? [x, y - 1000, 1] : f === -1 ? [x + 360, y - 1000, -1] : f === 2 ? [x - 2000, y - 2000, 2] : f === 3 ? [x - 5000, y - 2000, 0, 1] : [x, y, Math.max(0, Math.min(1, (z - 44) / 82)) /* the stairs lead up smoothly */]; };
 export function hearing(me, src) {
   const s = AT[src]; if (!s) return { k: 1, cut: 20000 };
-  const a = home(me.x, me.y, me.z), b = home(s[0], s[1], 0), lv = Math.abs(a[2] - b[2]), d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const k = .4 ** lv * (a[3] ? .4 : 1) / (1 + Math.max(0, d - 45) / 110), cut = lv <= 1 ? 20000 * (1100 / 20000) ** lv : 1100 * (600 / 1100) ** Math.min(1, lv - 1);
+  const a = home(me.x, me.y, me.z), b = home(s[0], s[1], 0), lv = Math.abs(a[2] - b[2]), d = Math.hypot(a[0] - b[0], a[1] - b[1]), far = src === 'boost' ? 170 : 45 /* the nitro bottle fills the whole room */;
+  const k = .4 ** lv * (a[3] ? .4 : 1) / (1 + Math.max(0, d - far) / (far + 65)), cut = lv <= 1 ? 20000 * (1100 / 20000) ** lv : 1100 * (600 / 1100) ** Math.min(1, lv - 1);
   return { k, cut: a[3] ? Math.min(cut, 600) : cut };
 }
 const SYNTH = ['jingle', 'lofi', 'disco'];
@@ -24,8 +24,10 @@ export const onRoom = fn => heard.push(fn);            // the room changed the m
 /* a recording that came to its end is not playing any more */
 function live() { if (cur && !lent && TAPES[cur.k] && !tapeOn(TAPES[cur.k])) cur = null; return cur; }
 export const now = () => live();
-/* the song of the nitro bottle plays to its end for everybody (Anna's wish): meanwhile nobody and nothing switches it off or puts another on. The time limit is for a sound the browser did not let start */
-export const held = () => !!cur && cur.k === 'boost' && performance.now() - cur.t0 < 71e3 && !!live();
+/* the song of the nitro bottle plays to its end for everybody (Anna's wish): meanwhile nobody and nothing switches it off or puts another on, not even after a hidden tab.
+   15 s are for a sound that is loading or that the browser does not let start */
+export const held = () => !!cur && cur.k === 'boost' && !!live() && (tapeNodes().a.currentTime > 0 || performance.now() - cur.t0 < 15e3);
+let refuse = null; export const onRefuse = fn => { refuse = fn; };
 export const borrowed = () => lent;
 export const level = () => ({ near, cut });
 function aim(snap, dt) {
@@ -34,7 +36,7 @@ function aim(snap, dt) {
 }
 function sound(from) { if (!cur) { stopMusic(); stopTape(); return; } aim(true); if (TAPES[cur.k]) playTape(TAPES[cur.k], cur.k === 'boost' ? 1 : .75, from); else playMusic(cur.k, from); }
 const start = (k, src, at, from) => ({ k, src, at, t0: performance.now() - from * 1000 });
-export function play(k, src = FROM[k]) { if (held()) return; cur = start(k, src, null, 0); sound(0); if (MULTI) MP.music(k, src); }
+export function play(k, src = FROM[k]) { if (held()) { if (k !== 'boost' && refuse) refuse(); return; } cur = start(k, src, null, 0); sound(0); if (MULTI) MP.music(k, src); }
 export const playUrl = url => play(Object.keys(TAPES).find(k => TAPES[k] === url));
 /* switched off by hand: the room hears of it only if this very thing was playing */
 function off() { cur = null; if (MULTI) MP.music(null); }

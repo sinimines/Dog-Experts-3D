@@ -6,7 +6,7 @@ import { make, mat } from './mesh.js';
 import { canvasTex, glow } from './fx.js';
 import { moving } from './render.js';
 import { BASS } from './boost-beat.js';
-import { TAPES } from './tunes.js';
+import { TAPES, onRefuse } from './tunes.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, S2 = [-1, 1], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), to = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-dt * rate));
 const SONG = TAPES.boost, LONG = 70.9, DROP = 23.2;
 const X = 123.5, Y = -41, R = 3.4, NOZ = V(119.6, -41, 23.4), DIR = V(-.62, 0, .785).normalize(), TOP = V(X, Y, 27);
@@ -88,7 +88,7 @@ export class Boost {
     this.glows = [glow('#4f7bff', 11, 0), glow('#8a3cff', 36, 0)]; this.glows[0].position.copy(NOZ).addScaledVector(DIR, 4); this.glows[1].position.copy(NOZ).addScaledVector(DIR, 9); for (const s of this.glows) { s.visible = false; scene.add(s); }
     this.steam = new Steam(90, C.px); scene.add(this.steam.o);
     /* nobody walks through the bottle, nor through the flame while it burns */
-    C.solidDisc(X, Y, 3.9); this.hot = C.solidBox(107, 127, -44, -38); this.hot.off = true;
+    onRefuse(() => C.toast('Зараз грає BOOST, його не перебити 🤘')); C.solidDisc(X, Y, 3.9); this.hot = C.solidBox(107, 127, -44, -38); this.hot.off = true;
     const say = this.say = C.note('boost', TOP.x, TOP.y, TOP.z);
     hit({ box: [118.5, 127.5, -46, -37, 0, 26], name: 'Балон нітро BOOST', reach: 95, e: () => this.on ? ['закрутити вентиль', () => this.jam()] : ['відкрутити вентиль', () => this.start()], f: ['постукати по балону', () => { this.kick = 1; C.tone(1180, .5, 'sine', .1); C.tone(2390, .3, 'sine', .05); C.tone(590, .25, 'triangle', .07); say(KNOCK[this.n++ % KNOCK.length]); }] });
   }
