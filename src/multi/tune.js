@@ -2,7 +2,7 @@
 import { MP } from './hook.js';
 import * as tunes from '../tunes.js';
 import { unlockTapes } from '../audio.js';
-const LONG = { song: 185.7, bodya: 49.5 }, BALL = 17;
+const LONG = { song: 185.7, bodya: 49.5, boost: 70.9 }, BALL = 17;
 export class Tune {
   constructor(net, mine) {
     Object.assign(this, { net, mine /* () => am I in the game together */, G: null, want: null, known: false, pending: 0, unsent: null, applied: '', dark: 0 });
@@ -31,7 +31,8 @@ export class Tune {
     if (!this.known || this.pending || this.net.state !== 'in') return;
     let w = this.want; const s = w ? Math.max(0, (this.net.now() - w.at) / 1000) : 0;
     if (w && !tunes.knows(w)) w = null;                            // a newer page has more songs
-    if (w && this.dark && w.at <= this.dark) w = null;            // my own lights are out
+    if (w && w.k !== 'boost' && this.dark && w.at <= this.dark) w = null;            // my own lights are out
+    if (tunes.held() && (!w || w.k !== 'boost')) return;          // it plays to its end
     const old = w && (w.src === 'ball' ? s >= BALL : s >= LONG[w.k]), key = w ? [w.k, w.src, w.at, old] + '' : 'none';
     if (key !== this.applied) {
       this.applied = key; const c = tunes.now();
