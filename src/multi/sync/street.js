@@ -59,7 +59,7 @@ export default (S, C, G) => {
   const LATER = ['ball', 'stick', 'snow', 'course'];
   function outside() {
     const st = Y.st, ag = Y.ag, b = Y.ball, F = Y.S.fun, own = (names, why) => S.own('yard', names, why), W = Y.world, here = () => mates().filter(q => q.s[6] === 10);
-    own({ 'Додому': 'e', 'Кінець вулиці': 'e', 'Колода біля вогнища': 'e' }, 'my own way and seat'); own({ 'Старт траси': 'efr', 'Фініш траси': 'efr', 'Дошка рекордів': 'efr' }, 'my own run and records; the dog and the things of the course are seen by all'); own({ 'Мʼячик': 'ef', 'Кошик із мʼячиками': 'e', 'Шайба': 'e', 'Віконце з какао': 'e', 'Горнятко какао': 'ef', 'Сніговик': 'ef' }, 'states, hands and events below');
+    own({ 'Додому': 'e', 'Кінець вулиці': 'e', 'Колода біля вогнища': 'e' }, 'my own way and seat'); own({ 'Старт траси': 'efr', 'Фініш траси': 'efr', 'Дошка рекордів': 'efr' }, 'my own run and records; the dog and the things of the course are seen by all'); own({ 'Мʼячик': 'ef', 'Кошик із мʼячиками': 'e', 'Шайба': 'e', 'Віконце з какао': 'e', 'Горнятко какао': 'ef', 'Сніговик': 'ef', '': 'ef', 'Пакет зі сміттям': 'e' }, 'states, hands and events below');
     S.repeat('yard', each(['Ave', 'Lisa', 'Daimon'], 'e')); S.state('y.talk', () => st.cast.map(L => L.i), v => v.forEach((i, k) => { st.cast[k].i = i; }));
 
     /* ---------- the dogs ---------- */
@@ -85,7 +85,7 @@ export default (S, C, G) => {
       if (q.car && !(m === 'nose' && d.mouth)) { q.car = 0; st.look(); }
     };
     MP.hand = q => q && q.p ? q.p.hands[1].getWorldPosition(V(0, 0, 0)) : null;
-    MP.leads = (q, owner, key) => { if (!q.strong) { if (q.led[0] === 'nose') return owner ? undefined : key === 'e' && q.g.mouth ? ['забрати морквину', () => { S.emit('y.nose'); sfx.pop(); q.g.happy = C.T() + 4; }] : null; q.m = q.m0; return undefined; }
+    MP.leads = (q, owner, key) => { if (!q.strong) { if (q.led[0] === 'nose') return owner ? undefined : key === 'e' && q.g.mouth ? ['забрати морквину', () => { S.emit('y.nose'); sfx.pop(); q.g.happy = C.T() + 4; }] : null; q.m = q.led[0]; return undefined; }
       if (owner) return key === 'e' ? ['поговорити', () => { q.p.eng = C.T() + 4; sfx.hello(); C.say(q.d.n, q.by.nick + ' чудово дає раду 🐾'); }] : null; return key === 'f' ? st.treat(q) : undefined; };
     S.on('y.nose', () => { if (st.nose) st.noseBack(true); });
     const thief = st.thief; st.thief = function () { if (this.nose || host()) thief.call(this); };

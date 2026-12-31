@@ -71,7 +71,8 @@ export class Share {
   }
   again([i, k, seed, text, n], q) {
     const h = this.hits[i]; if (!h || n && n !== this.count) return; const w = h.who && h.who.root ? h.who : null, o = w && w.root.position;
-    if (w && (!w.root.visible || !w.root.parent || !q.p || floorOf(o.x, o.y) !== floorOf(q.p.root.position.x, q.p.root.position.y))) return;                                  // here that one is somewhere else const r = this.rules.get(`${this.rooms[i]}:${this.names[i]}:${k}`); if (!r || !r.again) return;
+    if (w && (!w.root.visible || !w.root.parent || !q.p || floorOf(o.x, o.y) !== floorOf(q.p.root.position.x, q.p.root.position.y))) return;                                  // here that one is somewhere else
+    const r = this.rules.get(`${this.rooms[i]}:${this.names[i]}:${k}`); if (!r || !r.again) return;
     try { const b = val(h.box); this.reach(q, [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2]); } catch { }
     const a = val(h[k]); if (!a || !r.loose && hash(a[0]) !== text || r.only && !r.only.includes(a[0])) return; if (w) w.asked = q.p.root.position; dice(seed, a[1]);
   }
