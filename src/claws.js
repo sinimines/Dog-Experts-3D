@@ -68,6 +68,14 @@ export class Claws {
     if (s.i < all.length) return; if (!s.p) { this.m.remove(this.skin); this.threads.geometry.dispose(); s.p = this.add(this.new, this.patch()); s.p.geometry.computeBoundingBox(); s.c = s.p.geometry.boundingBox.getCenter(V()); s.p0 = s.t; if (this.heard()) { C.sfx.pop(); C.sfx.chime(); } const { X } = this.torn; C.say('curt', 'Як нова! 🪡🐾', () => V(X, -22, 68), 2.6); }
     const u = cl((s.t - s.p0) / .35), k = u < 1 ? 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2 : 1; s.p.scale.setScalar(Math.max(.01, k)); s.p.position.copy(s.c).multiplyScalar(1 - k); if (u === 1) { this.skins[this.torn.col] = { g: this.new }; this.torn = this.sewing = null; } }
 
+  /* the curtain as it is in another house (multi/sync/room.js): torn = which tear is open (-1 none), mask = which tears are patched */
+  marks() { const mask = Object.keys(this.skins).reduce((a, k) => a | 1 << k, 0); return this.on ? [this.col, mask & ~(1 << this.col)] : this.sewing ? [-1, mask | 1 << this.torn.col] : [this.torn ? this.torn.col : -1, mask]; }
+  restore(torn, mask) {
+    if (!this.cloth) this.prepare(); const { st } = this.C, curt = st.curt, hang = c => { this.col = c; this.X = COLS[c]; this.open(this.X); this.tear(HIGH - SLIDE); }; this.ask = 0;
+    if (this.torn) { this.m.remove(this.skin); this.torn = null; } for (const k in this.skins) { this.m.remove(this.skins[k].g); delete this.skins[k]; } this.mend(); this.wear();
+    for (const c of [0, 1]) if (mask & 1 << c) { hang(c); this.sew(); this.sewing.t = 99; this.sewTick(0); this.sewTick(1); this.needle.visible = false; } st.curt = curt;
+    if (torn >= 0) hang(torn);
+  }
   tick(dt) {
     const { C, m } = this, { st, P } = C, T = C.T(), c = P.cat; if (!this.cloth) this.prepare();
     if (this.ask) { if (c.on === 'sofa' && P.Teresa.s === 'sit' && P.Teresa.t < 23.4 && T - this.ask > .8) P.Teresa.t = 23.4; if (this.ready()) this.start(); else if (T - this.ask > WAIT) this.ask = 0; }

@@ -61,7 +61,7 @@ export class Plants {
     if (!p.zone) { let s = C.solids.find(s => s.r && !s.dyn && Math.hypot(s.x - x, s.y - y) < 1.5); if (!s) { s = C.solidDisc(x, y, p.r); s.off = z > 10; } p.s = s; } else if (z < 1) p.s = C.solids.find(s => s.r && Math.hypot(s.x - x, s.y - y) < 1.5); if (!p.s) { p.s = C.solidDisc(x, y, p.r); p.s.off = true; } p.s.dyn = 1; p.solid = !p.s.off;
     p.sh = C.blob(p.r * 1.7); p.sh.visible = false; p.top = (k = 3) => V(p.x, p.y, p.z + (p.tall ? p.tall() : p.h) + k); p.say = t => C.say(p.id, t, () => p.top(6));
     p.floor = z > 3 ? null : p.zone ? p.zone.shell : y > 400 ? C.floors.up.z.shell : x < -138 ? N_.kshell : N_.shell; const B = p.box || (b => [b.min.x + 1, b.max.x - 1, b.min.y + 1, b.max.y - 1, b.min.z, b.max.z])(new THREE.Box3().setFromObject(G)), plants = this;
-    C.hit({ get zone() { return plants.where(p); }, when: () => this.held !== p && (p.home || floorOf(p.x, p.y) === floorOf(me.x, me.y)), box: () => { if (p.home) return B; const r = Math.min(10, p.R * .8); return [p.x - r, p.x + r, p.y - r, p.y + r, p.z, p.z + (p.tall ? p.tall() : p.h)]; }, name: p.name, reach: p.reach, e: () => p.e(p), f: ['взяти й понести', () => this.take(p)], r: () => p.extra ? p.extra(p) : null }); this.L.push(p);
+    C.hit({ get zone() { return plants.where(p); }, when: () => this.held !== p && !p.mate && (p.home || floorOf(p.x, p.y) === floorOf(me.x, me.y)), box: () => { if (p.home) return B; const r = Math.min(10, p.R * .8); return [p.x - r, p.x + r, p.y - r, p.y + r, p.z, p.z + (p.tall ? p.tall() : p.h)]; }, name: p.name, reach: p.reach, e: () => p.e(p), f: ['взяти й понести', () => this.take(p)], r: () => p.extra ? p.extra(p) : null }); this.L.push(p);
   }
   /* the copy shows the same stage of growth */
   same(p) { p.c.forEach((q, i) => { q.visible = p.m.length < 2 || i === this.C.st.plant; }); }
@@ -71,14 +71,16 @@ export class Plants {
   light(p, w) { const z = w === 's' ? this.C.stairs.z : this.zoneOf(w); if (p.lit === w) return; p.lit = w; p.c.forEach(q => { q.material = LITMAT; }); relight(p.o, z); }
   take(p) {
     const { C } = this; if (this.held) return; const b = p.busy && p.busy(); if (b) return C.toast(b); if (C.kitchen.meal.carry || C.wardrobe.hold || C.wardrobe.boxer || C.floors.up.coffee.held || C.hand.it) return C.toast('Спершу звільни руки 🙌');
-    if (!p.clean) { p.clean = 1; if (p.floor) clean(p.floor, p.x, p.y, p.r + 5); if (p.wall) clean(C.N.kshell, ...p.wall); }
-    this.held = p; p.home = false; p.base.visible = false; p.s.off = true; p.sh.visible = false; if (p.flat) p.c[0].geometry = p.c[0].userData.full; C.cam.add(p.o); p.o.visible = true; p.lit = null; this.t = 0; C.sfx.swoosh();
+    this.lift(p); this.held = p; if (p.flat) p.c[0].geometry = p.c[0].userData.full; C.cam.add(p.o); p.o.visible = true; p.lit = null; this.t = 0; C.sfx.swoosh();
   }
-  put(p, x, y, z) {
-    const { C } = this; this.held = null; Object.assign(p, { x, y, z, a: C.me.yaw }); if (p.flat) p.c[0].geometry = p.c[0].userData.laid; C.scene.add(p.o); p.o.scale.setScalar(1); p.o.rotation.set(0, 0, p.a); p.o.position.set(x, y, z); p.lit = null; this.light(p, this.where(p)); p.o.traverse(q => q.layers.disable(6));
-    const floor = z < 3; Object.assign(p.s, { x, y, off: !floor }); p.sh.position.set(x, y, z + .3); p.sh.visible = true; relight(p.sh, this.zoneOf(this.where(p))); this.up(p, .001); C.sfx.thud(); p.say(pick(['Ідеальне місце 🪴', 'О, тут світліше! 🌿', 'Новий краєвид, дякую! 🌱']));
+  /* out of its place: into my hands, or into the hands of another player (p.mate, multi/sync/room.js) */
+  lift(p) { const { C } = this; if (!p.clean) { p.clean = 1; if (p.floor) clean(p.floor, p.x, p.y, p.r + 5); if (p.wall) clean(C.N.kshell, ...p.wall); } p.home = false; p.base.visible = false; p.s.off = true; p.sh.visible = false; }
+  put(p, x, y, z) { this.held = null; this.place(p, x, y, z, this.C.me.yaw); this.C.sfx.thud(); p.say(pick(['Ідеальне місце 🪴', 'О, тут світліше! 🌿', 'Новий краєвид, дякую! 🌱'])); }
+  place(p, x, y, z, a) {
+    const { C } = this; p.mate = null; Object.assign(p, { x, y, z, a }); if (p.flat) p.c[0].geometry = p.c[0].userData.laid; C.scene.add(p.o); p.o.scale.setScalar(1); p.o.rotation.set(0, 0, p.a); p.o.position.set(x, y, z); p.lit = null; this.light(p, this.where(p)); p.o.traverse(q => q.layers.disable(6));
+    const floor = z < 3; Object.assign(p.s, { x, y, off: !floor }); p.sh.position.set(x, y, z + .3); p.sh.visible = true; relight(p.sh, this.zoneOf(this.where(p))); this.up(p, .001);
   }
-  back(p) { const { C } = this; if (this.held === p) this.held = null; [p.x, p.y, p.z] = p.at; p.home = true; C.scene.add(p.o); p.o.visible = false; p.base.visible = true; p.sh.visible = !!p.floor; p.sh.position.set(p.x, p.y, C.floorZ(p.x, p.y) + .3); relight(p.sh, p.zone || null); Object.assign(p.s, { x: p.x, y: p.y, off: !p.solid }); C.sfx.thud(); }
+  back(p) { const { C } = this; if (this.held === p) this.held = null; p.mate = null; [p.x, p.y, p.z] = p.at; p.home = true; C.scene.add(p.o); p.o.visible = false; p.base.visible = true; p.sh.visible = !!p.floor; p.sh.position.set(p.x, p.y, C.floorZ(p.x, p.y) + .3); relight(p.sh, p.zone || null); Object.assign(p.s, { x: p.x, y: p.y, off: !p.solid }); C.sfx.thud(); }
   /* where it would stand now: the place that the player looks at, or the nearest one with room */
   spot(now) { const { C } = this, p = this.held, { me } = C, k = [me.x, me.y, me.yaw, me.pitch].map(v => v.toFixed(1)).join(); if (!now && this.sp && this.sid === p.id && (this.sk === k ? C.T() - this.sT < .5 : C.T() - this.sT < .15)) return this.sp; this.sk = k; this.sid = p.id; this.sT = C.T(); return this.sp = this.find(p); }
   find(p) {
@@ -95,7 +97,7 @@ export class Plants {
     if (!w && y < 400) { if (((x) / (62 + r)) ** 2 + ((y + 114) / (36 + r)) ** 2 < 1) return false; for (let a = 0; a < 6.3; a += .16) if (!far(...C.skate(a), r + 9)) return false; for (const [a, b] of [[-284, -148], [-251.5, -156], [84, -188.4], [62, -252], [-103.5, -214.5], [-98, -219], [-58, -214], [68, -172], [18, -126]]) if (!far(a, b, r + 12)) return false; for (const f in STOPS) for (const [a, b] of WAIT[f] || []) if (!far(STOPS[f].x + a, STOPS[f].w + b, r + 7.5)) return false; }
     if (y > 400) for (const f in STOPS) for (const [a, b] of WAIT[f] || []) if (!far(STOPS[f].x + a, STOPS[f].w + b, r + 7.5)) return false;
     for (const s of this.seats()) if (!far(s[0], s[1], r + 9)) return false;
-    for (const s of C.solids) { if (s.off || s === p.s) continue; if (s.r ? Math.hypot(x - s.x, y - s.y) < s.r + r : Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1)) < r) return false; } for (const q of this.L) if (q !== p && q !== this.held && q.z < 30 && !far(q.x, q.y, (q.R + p.R) * .8)) return false; return this.alone(x, y, r);
+    for (const s of C.solids) { if (s.off || s === p.s) continue; if (s.r ? Math.hypot(x - s.x, y - s.y) < s.r + r : Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1)) < r) return false; } for (const q of this.L) if (q !== p && q !== this.held && !q.mate && q.z < 30 && !far(q.x, q.y, (q.R + p.R) * .8)) return false; return this.alone(x, y, r);
   }
   /* nobody stands there, and nobody is on the way there */
   alone(x, y, r) { const { P } = this.C; for (const k in P) { const p = P[k], q = p.root.position; if (!p.root.visible || !p.root.parent) continue; if (Math.hypot(q.x - x, q.y - y) < r + 9) return false; let a = q.x, b = q.y; for (const [c, d] of p.trail || []) { const u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); if (Math.hypot(a + u * t - x, b + v * t - y) < r + 8) return false; a = c; b = d; } } return true; }
@@ -120,16 +122,16 @@ export class Plants {
     return g;
   }
   stands(p, x, y, z, g) {
-    if (this.seats().some(s => Math.hypot(s[0] - x, s[1] - y) < p.R + 7)) return false; for (const q of this.L) if (q !== p && Math.abs(q.z - z) < 20 && Math.hypot(q.x - x, q.y - y) < (q.r + p.r) * 1.1) return false;
+    if (this.seats().some(s => Math.hypot(s[0] - x, s[1] - y) < p.R + 7)) return false; for (const q of this.L) if (q !== p && !q.mate && Math.abs(q.z - z) < 20 && Math.hypot(q.x - x, q.y - y) < (q.r + p.r) * 1.1) return false;
     const R = Math.max(p.r, p.R * .9), n = Math.ceil(R); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = Math.hypot(i, j); if (l > R) continue; const X = Math.floor(x + i) - g.x, Y = Math.floor(y + j) - g.y, H = X < 0 || Y < 0 || X >= g.W || Y >= g.W ? 99 : g.H[Y * g.W + X]; if (H > z + .7 || l <= p.r && H < z - .6) return false; }
     return this.alone(x, y, 2);
   }
   /* people and animals go round it (crowd.js) */
-  block(extra) { for (const p of this.L) if (p !== this.held && p.z < 3) extra.push([p.x, p.y, Math.max(p.r, p.R * .75), '']); }
+  block(extra) { for (const p of this.L) if (p !== this.held && !p.mate && p.z < 3) extra.push([p.x, p.y, Math.max(p.r, p.R * .75), '']); }
   /* it lands softly: a small squash */
   up(p, t) { p.pop = t; }
   tick(dt) {
-    const { C } = this, { me } = C, p = this.held; const J = C.jump; for (const q of this.L) { /* a pot on furniture stands in the way only of somebody who has jumped up there */ if (q !== p && q.z > 3) q.s.off = !(J && J.high && J.z > q.z - 3 && J.z < q.z + q.h); if (q !== p) { const here = floorOf(q.x, q.y) === floorOf(me.x, me.y); if (!q.home) q.o.visible = here; q.sh.visible = here && (!q.home || !!(q.floor && q.clean)); } if (q.pop) { q.pop += dt; const u = Math.min(1, q.pop / .4), k = Math.sin(u * PI * 2) * .06 * (1 - u); q.o.scale.set(1 + k, 1 + k, 1 - k); if (u >= 1) { q.pop = 0; q.o.scale.setScalar(1); } } }
+    const { C } = this, { me } = C, p = this.held; const J = C.jump; for (const q of this.L) { /* a pot on furniture stands in the way only of somebody who has jumped up there */ if (q !== p && q.z > 3) q.s.off = !(J && J.high && J.z > q.z - 3 && J.z < q.z + q.h); if (q !== p) { const here = floorOf(q.x, q.y) === floorOf(me.x, me.y); if (!q.home) q.o.visible = here && !q.mate; q.sh.visible = here && !q.mate && (!q.home || !!(q.floor && q.clean)); } if (q.pop) { q.pop += dt; const u = Math.min(1, q.pop / .4), k = Math.sin(u * PI * 2) * .06 * (1 - u); q.o.scale.set(1 + k, 1 + k, 1 - k); if (u >= 1) { q.pop = 0; q.o.scale.setScalar(1); } } }
     if (!p) return; if (!C.playing()) return this.back(p);
     /* in the hands, a little to the right; made smaller and nearer by the same factor, so that it looks its size and does not go into walls */
     this.t = Math.min(1, this.t + dt * 4); const h = p.tall ? p.tall() : p.h, big = Math.min(1, 24 / h), k = .3, e = this.t * (2 - this.t), sway = Math.sin(me.bob) * .5; p.o.scale.setScalar(k * big); p.o.position.set((p.small ? 7 : 13) * k, ((p.small ? -11 : -23) - (1 - e) * 14 + sway) * k, (p.small ? -22 : -34) * k); p.o.rotation.set(-PI / 2 + .1, 0, 0); this.light(p, C.place()); p.o.traverse(q => q.layers.enable(6));
