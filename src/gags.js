@@ -32,7 +32,8 @@ class Duck {
   say(t, d) { const p = this.o.position; this.C.say('gduck', t, () => V(p.x, p.y, p.z + 7), d); }
   /* near the player or in front of them */
   seen(x, y, z) { const { me } = this.C, a = x - me.x, b = y - me.y, d = Math.hypot(a, b); return d < 45 || (-Math.sin(me.yaw) * a + Math.cos(me.yaw) * b) / d > .1; }
-  move() { const { C, o } = this, L = SPOTS.map((s, i) => i).filter(i => this.i < 0 /* the very first time: anywhere */ || i !== this.i && !this.seen(...SPOTS[i])); if (!L.length) return; const i = pick(L), [x, y, h] = SPOTS[i], z = C.jump.under(x, y, h); this.i = i; o.position.set(x, y, z); this.z = z; this.face(1); this.far = 0; }
+  move() { const { C, o } = this, L = SPOTS.map((s, i) => i).filter(i => this.i < 0 /* the very first time: anywhere */ || i !== this.i && !this.seen(...SPOTS[i])); if (!L.length) return; this.to(pick(L)); }
+  to(i) { const { C, o } = this, [x, y, h] = SPOTS[i], z = C.jump.under(x, y, h); this.i = i; o.position.set(x, y, z); this.z = z; this.face(1); this.far = 0; }
   face(k) { const { me } = this.C, p = this.o.position, a = Math.atan2(me.y - p.y, me.x - p.x), r = this.o.rotation; r.z += Math.atan2(Math.sin(a - r.z), Math.cos(a - r.z)) * k; }
   tick(dt) {
     const { C, o } = this, p = o.position, seen = this.seen(p.x, p.y, p.z), u = C.T() - this.hop; if (seen) this.far = 0; else { this.face(1); if ((this.far += dt) > 14) this.move(); }      // it turns and moves only while nobody looks
