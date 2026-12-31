@@ -20,7 +20,7 @@ export const knows = w => !!AT[w.src] && (!!TAPES[w.k] || SYNTH.includes(w.k));
 /* cur: { k, src, at: the room's time of its start (null = started here), t0 }. lent: a game with a tune of its own has the speakers */
 let me = null, cur = null, lent = false, near = 1, cut = 20000, sought = 0;
 const heard = [];
-export const onRoom = fn => heard.push(fn);            // the room changed the music
+export const onRoom = fn => heard.push(fn);            // other music is on, by my hand or the room's word
 /* a recording that came to its end is not playing any more */
 function live() { if (cur && !lent && TAPES[cur.k] && !tapeOn(TAPES[cur.k])) cur = null; return cur; }
 export const now = () => live();
@@ -32,11 +32,11 @@ function aim(snap, dt) {
 }
 function sound(from) { if (!cur) { stopMusic(); stopTape(); return; } aim(true); if (TAPES[cur.k]) playTape(TAPES[cur.k], .75, from); else playMusic(cur.k, from); }
 const start = (k, src, at, from) => ({ k, src, at, t0: performance.now() - from * 1000 });
-export function play(k, src = FROM[k]) { cur = start(k, src, null, 0); sound(0); if (MULTI) MP.music(k, src); }
+export function play(k, src = FROM[k]) { cur = start(k, src, null, 0); sound(0); if (MULTI) MP.music(k, src); for (const fn of heard) fn({ k, from: 0 }); }
 export const playUrl = url => play(Object.keys(TAPES).find(k => TAPES[k] === url));
 /* switched off by hand: the room hears of it only if this very thing was playing */
 function off() { cur = null; if (MULTI) MP.music(null); }
-export function stop() { const on = live(); stopMusic(); if (on && !TAPES[on.k]) off(); }
+export function stop() { const on = live(); if (!lent) stopMusic();   /* the game's own tune goes on */ if (on && !TAPES[on.k]) off(); }
 export function stopRecord(url) { const on = live(), was = tapeOn(url); stopTape(url); if (was && on && TAPES[on.k] && (!url || TAPES[on.k] === url)) off(); }
 /* only here: the end of a dance */
 export function mute(url) { const on = live(); if (on && TAPES[on.k] === url) cur = null; stopTape(url); }
