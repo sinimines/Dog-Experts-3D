@@ -20,7 +20,9 @@ export default (S, C, G) => {
   g.invite = (n, dest = g.sel, quiet) => { const ok = inv(n, dest, quiet); if (ok && mine() && CALL.includes(dest)) { want[n] = [dest, g.A[n].slot]; seen[n] = 0; } return ok; };
   g.bye = n => { const a = g.A[n]; bye(n); if (a && a.mode === 'leave' && mine()) { want[n] = 0; S.emit('bye', N.indexOf(n)); } };
   S.on('bye', i => { const a = g.A[N[i]]; want[N[i]] = 0; if (a && a.mode !== 'leave' && !a.walk && a.mode !== 'act') bye(N[i]); });
-  const come = n => { const [dest, slot] = want[n], a = g.A[n]; if (a && a.dest === dest && a.mode !== 'leave') return true; if (!inv(n, dest, true)) return false; const b = g.A[n], s = g.places[dest][slot]; if (b.slot !== slot && s && !g.taken(dest, slot)) { b.slot = slot; b.seat = s; } return true; };
+  const come = n => { const [dest, slot] = want[n], a = g.A[n]; if (!(a && a.dest === dest && a.mode !== 'leave') && !inv(n, dest, true)) return false; const b = g.A[n], s = g.places[dest][slot]; if (!s || b.slot === slot || b.mode !== 'walk') return true;
+    /* the chair is taken by another who has just been called too: the first one on the list gets it */
+    const o = g.list.find(c => c !== b && c.dest === dest && c.slot === slot && c.mode === 'walk'); if (o && N.indexOf(n) < N.indexOf(o.n)) { o.slot = b.slot; o.seat = b.seat; o.path = null; } else if (g.taken(dest, slot)) return true; b.slot = slot; b.seat = s; b.path = null; return true; };
   N.forEach((n, i) => S.state('guest.' + i, () => want[n] || 0, v => { want[n] = v; seen[n] = 0; if (v) { if (!come(n)) late[n] = [C.T() + 4, 8]; } else { delete late[n]; const a = g.A[n]; if (a && a.mode !== 'leave' && !a.walk && a.mode !== 'act') bye(n); } }));
   S.ticks.push(() => {
     if (!S.live) return; const T = C.T();

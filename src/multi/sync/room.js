@@ -104,6 +104,8 @@ export default (S, C) => {
     p.o.visible = false; c.rotation.x = Math.PI / 2; S.carry(q, c, { scale: .75, at: [-1.5, -1.5, -1] }); q.load.photo = 1; sfx.swoosh();
   });
 
+  S.one('photo', () => rug.drop(), (a, b) => a === b);
+
   /* ---------- the pots: one of each for the whole house ---------- */
   const at = p => pl.held === p ? [S.net.you] : p.mate ? [p.mate] : p.home ? 0 : [R(p.x), R(p.y), R(p.z), R(p.a)];
   pl.L.forEach((p, i) => S.state('room.pot' + i, () => at(p), v => {

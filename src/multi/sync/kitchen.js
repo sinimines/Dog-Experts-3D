@@ -74,6 +74,7 @@ export default (S, C) => {
     if (v && q.p) { const o = q.apron = make(b => { const R = mat('#c8323f', .6), W = mat('#f4ecd8', .7); b.box(-3.8, 3.8, -.3, .3, -7, 3, R, .3); b.box(-2.3, 2.3, -.3, .3, 3, 6.4, R, .25); b.box(-2.4, 2.4, -.5, -.2, -3.6, -.6, W, .1); b.box(-4.4, 4.4, -.4, .4, 2.4, 3.2, W, .1); }); o.scale.setScalar(1 / SCALE); o.position.set(0, -3.7, 15).divideScalar(SCALE); q.p.root.add(o); C.sfx.swoosh(); }
     hook();
   });
+  S.one('kapron', () => { T.apron = 0; hook(); });
   for (const h of S.hits) if (h.name === 'Фартухи') { const e = h.e; h.e = () => { const q = !T.apron && mates().find(q => q.apron); return q ? ['фартух уже взяли', () => C.toast(`${q.nick} у фартуху 👩‍🍳`)] : typeof e === 'function' ? e() : e; }; }
   S.mirror('kit.bow', T, 'bow', { pack: a => [{ x: r2(a.x), y: r2(a.y), yaw: r2(a.yaw) }] });
   S.mirror('kit.give', T, 'give'); S.mirror('kit.treatjar', T, 'fromJar');
@@ -170,6 +171,7 @@ export default (S, C) => {
   S.hand('kpot', () => m.carry ? 1 : null, (q, v) => {
     if (!v) { left(q, 'pot', 1); return unhold(q, 'pot'); } const k = m.pot.clone(true); k.visible = true; k.rotation.set(0, 0, 0); k.scale.setScalar(1); hold(q, 'pot', k, { pose: 'tray', at: [-5, -3, 1], scale: .9 }); C.sfx.glass();
   });
+  S.one('kpot', () => { m.carry = false; K.g.add(m.pot); m.pot.rotation.set(0, 0, 0); m.pot.position.copy(potHome); m.pot.visible = false; if (!mates().length) { m.s = 'ready'; m.pot.visible = true; } });
   goner('pot', () => { if (m.s === 'carry') { m.s = 'ready'; m.pot.visible = true; m.pot.position.copy(potHome); m.fire.on = 1; } });
   /* my own bowl, at my place */
   S.hand('kbowl', () => { const s = m.mine && m.seatOf(); return s ? [EAT.indexOf(s), Math.round(m.mine.lvl * 6)] : null; }, (q, v, old) => {

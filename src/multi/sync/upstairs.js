@@ -242,6 +242,7 @@ export default (S, C) => {
   S.hand('bed', () => W.hold ? [beds.indexOf(W.hold)] : null, (q, v) => {
     bedBack(q); if (!v) return; const b = q.bed = beds[v[0]], c = b.o.clone(); b.taken = q; hide(b.o, true); b.s.off = true; S.carry(q, c, { scale: .42, at: [0, -4, -1], pose: 'tray' }); C.sfx.swoosh();
   });
+  S.one('bed', () => { const b = W.hold; W.drop(b, ...b.at); }, (a, b) => a[0] === b[0]);
   for (const h of S.hits.filter((h, i) => S.rooms[i] === 'main' && beds.some(b => b.name === S.names[i]))) { const b = beds.find(b => b.name === h.name), old = h.when; h.when = () => !b.taken && old(); }
   for (const b of beds) { S.own('main', { [b.name]: 'e' }, 'лежак «в руках» (bed) і його місце: стан'); S.repeat('main', { [b.name]: 'f' }, { loose: true }); }
   /* the hat from the rack */
@@ -251,14 +252,14 @@ export default (S, C) => {
   });
   S.goners.push(hatOff);
   S.ticks.push(() => { const q = holds('hat'); if (q) C.N.hats.visible = false; else if (!C.lounge.hat && !C.N.hats.visible) C.N.hats.visible = true; });
-  busy('ward', 'Шапка', ['e'], () => holds('hat'));
+  busy('ward', 'Шапка', ['e'], () => C.lounge.hat ? null : holds('hat')); S.one('hat', () => { C.lounge.hat = false; C.N.hats.visible = true; C.wearHat(false); });
   S.own('ward', { 'Шапка': 'e' }, 'капелюх «на голові» (hat)');
   S.repeat('ward', { 'Вішак': 'e' }, {});
   /* the gloves of Sonya */
   S.hand('gloves', () => W.boxer ? 1 : null, (q, v) => { if (!v && q.p) q.p.gloves(false); C.sfx.swoosh(); });
   S.ticks.push(() => { const q = holds('gloves'); if (q) { q.p.gloves(true); W.gloves.visible = false; q.gl2 = 1; } for (const o of others()) if (o.gl2 && o !== q) { o.gl2 = 0; o.p.gloves(false); if (!W.boxer) W.gloves.visible = true; } });
   S.goners.push(q => { if (q.gl2) { q.gl2 = 0; if (q.p) q.p.gloves(false); if (!W.boxer) W.gloves.visible = true; } });
-  busy('ward', 'Рукавички Ave', ['e'], () => holds('gloves'));
+  busy('ward', 'Рукавички Ave', ['e'], () => W.boxer ? null : holds('gloves')); S.one('gloves', () => W.unglove());
   also('ward', 'Боксерська груша', 'e', 'u.wbag', () => W.boxer ? 1 : .5);
   S.on('u.wbag', (k, q) => { const bag = W.bag, r = q.p.root.position, a = Math.atan2(bag.o.position.y - r.y, bag.o.position.x - r.x); bag.vx += Math.cos(a) * .85 * k; bag.vy += Math.sin(a) * .85 * k; C.tone(92, .13, 'sine', .3 * k, 0, 46); S.reach(q, [bag.o.position.x, bag.o.position.y, 36], .35); });
   also('ward', 'Підлога', 'e', 'u.step', () => { const d = V(0, 0, -1).transformDirection(C.cam.matrixWorld), k = C.cam.position.z / Math.max(.05, -d.z); return [r1(C.cam.position.x + d.x * k), r1(C.cam.position.y + d.y * k), r1(me.yaw)]; });

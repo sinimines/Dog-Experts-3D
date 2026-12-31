@@ -14,6 +14,10 @@ export default (S, C) => {
     if (v[2] >= 0 && (!old || old[1] !== v[1])) { q.sack.t = 0; q.sack.to = F.bowl[v[2]]; q.sack.from = q.sack.to.lvl; q.sack.to.fresh = C.T() + POUR + 2; }
   });
   S.ticks.push(dt => { for (const q of S.players.all.values()) { const j = q.sack; if (!j || !j.to || !j.load) continue; const u = j.t += dt; j.load.rotation.x = TILT * sm(u / .5) * (1 - sm((u - .5 - POUR) / .5)); if (u > .5 && u < .5 + POUR) { q.p.root.updateMatrixWorld(true); const o = j.load.children[0]; F.run(j.to, dt, j.from, (u - .5) / POUR, o.localToWorld(q.p.root.position.clone().set(0, -.6, 18.6 * j.b.s)), 1); } if (u > 1 + POUR) { j.load.rotation.x = 0; F.done(j.to); j.to = null; } } });
+  /* whoever pours says how much really got into the bowl: he may have walked away halfway */
+  let last = null;
+  S.ticks.push(() => { const b = F.mine && F.mine.pour; if (last && !b) S.emit('feed.lvl', [last.i, +last.lvl.toFixed(3)]); last = b || null; });
+  S.on('feed.lvl', ([i, v]) => { const b = F.bowl[i]; if (!b || !(v >= 0 && v <= 1)) return; for (const q of S.players.all.values()) if (q.sack && q.sack.to === b) { q.sack.to = null; if (q.sack.load) q.sack.load.rotation.x = 0; } F.level(b, v); if (v > .9) F.done(b); else b.fresh = 0; });
   F.sack = (i, rustle) => { const q = mate(i); return q && !(F.mine && F.mine.i === i) ? { e: ['мішок зараз носять', () => C.toast(`${q.nick} несе цей корм 🐾`)], f: null } : own.sack(i, rustle); };
 
   /* ---------- somebody of the house is asked ---------- */

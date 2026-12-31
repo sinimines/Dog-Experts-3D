@@ -89,7 +89,7 @@ export class Share {
     this.met = true; for (const id in this.hands) this.hands[id].base = J(L.get(`~${m.you}.${id}`)); for (const [k, v] of L) if (k[0] === '~') this.held(k, v);
   }
   /* out of the room: the next one begins anew */
-  reset() { this.live = this.met = false; }
+  reset() { if (this.C) for (const id in this.hands) { const h = this.hands[id]; if (h.off && h.get() !== null) this.ghost(null, h.off, true); } this.live = this.met = false; }
   say(e, now) { if (this.net.send({ t: 'o', k: e.key, v: JSON.parse(now) })) { e.base = now; e.pend++; e.at = performance.now(); } }
   put(e, v, q, first = false) {
     let ok; this.ghost(q, () => { ok = e.set(v, q, first); }, first || !q); if (ok === false) { e.want = { v, q, first }; return; } e.want = undefined; e.base = J(e.get());
@@ -110,8 +110,11 @@ export class Share {
 
   /* ---------- what is in the hands ---------- */
   hand(id, get, show) { this.hands[id] = { get, show, base: 'null' }; }
+  /* there is only one of it: of two who took it in the same moment the lower number keeps it, the other one puts it down by off(). Also put down when I leave the game */
+  one(id, off, same = () => true) { Object.assign(this.hands[id], { off, same }); }
   held(k, v) {
     const [, pid, id] = /^~(\d+)\.(.+)$/.exec(k) || [], h = this.hands[id], q = this.who(+pid); if (!h || !q || +pid === this.net.you) return; const L = q.has ||= {}, old = L[id] ?? null; if (J(old) === J(v)) return;
+    if (h.off && v !== null) { const my = h.get(); if (my !== null && h.same(my, v)) { if (+pid > this.net.you) return; this.ghost(null, h.off, true); this.C.toast(`${q.nick} вже це тримає 🙂`); } }
     if (v === null) delete L[id]; else L[id] = v; this.ghost(q, () => h.show(q, v, old)); if (v === null && !Object.keys(L).length) this.carry(q, null);
   }
   /* before a figure goes: everything it held is put down */
