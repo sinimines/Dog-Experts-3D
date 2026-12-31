@@ -36,7 +36,7 @@ export class Players {
     const { C } = this.G, p = q.p = newPerson(q.who); p.key = q.key; p.nick = q.nick; p.mp = 1; moving(p.root); q.tag = label(q.nick); q.tag.position.set(0, 0, 33); p.root.add(q.tag); p.root.visible = false;
     p.sh = C.blob(9); p.sh.visible = false; C.scene.add(p.root); this.people[q.key] = p;
   }
-  drop(pid) { const q = this.all.get(pid); if (!q) return; this.all.delete(pid); if (q.p) { delete this.people[q.key]; const { scene } = this.G.C; scene.remove(q.p.root, q.p.sh); dispose(q.p.root); q.p.sh.geometry.dispose(); q.p.sh.material.dispose(); } this.count(); }
+  drop(pid) { const q = this.all.get(pid); if (!q) return; if (q.p && this.share) this.share.gone(q); this.all.delete(pid); if (q.p) { delete this.people[q.key]; const { scene } = this.G.C; scene.remove(q.p.root, q.p.sh); dispose(q.p.root); q.p.sh.geometry.dispose(); q.p.sh.material.dispose(); } this.count(); }
   clear() { for (const pid of [...this.all.keys()]) this.drop(pid); }
   move(m) { const q = this.all.get(m.pid); if (!q) return; q.s = m.s; q.buf.push({ at: m.at, s: m.s }); if (q.buf.length > 30) q.buf.shift(); }
   say(pid, text) { const q = this.all.get(pid); if (q && q.p) { q.p.wave(1.6); this.G.C.say(q.key, text, null, 3.4); } }
@@ -114,7 +114,7 @@ export class Players {
       if (busy) { this.show(q, s, x, y, z); p.update(dt, T); continue; }
       if (q.over) { q.over = Math.max(0, q.over - dt * 3.2); r.set(mix(x, q.from[0], q.over), mix(y, q.from[1], q.over), z); } else r.set(x, y, z);
       if (!q.seen) { q.seen = 1; p.yaw = a[3] + PI; } p.yawTo = (still ? s[3] : mix(0, wrap(c[3] - a[3]), k) + a[3]) + PI; p.yaw += wrap(p.yawTo - p.yaw) * (1 - Math.exp(-dt * 14)); p.yawTo = p.yaw;
-      const pose = s[4], fast = B && !far ? Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.max(.05, (B.at - A.at) / 1000) : 0; p.speed = pose === 0 && fast > 4 ? fast : 0; p.setPose(p.speed > 80 ? 'run' : 'rest', pose === 1 ? floorOf(x, y) === 3 ? 'drop' : 'sit' : pose === 2 ? 'lift' : '');
+      const pose = s[4], fast = B && !far ? Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.max(.05, (B.at - A.at) / 1000) : 0; p.speed = pose === 0 && fast > 4 ? fast : 0; p.setPose(q.gest && p.speed < 1 ? q.gest.pose : q.load ? q.load.pose : p.speed > 80 ? 'run' : 'rest', pose === 1 ? floorOf(x, y) === 3 ? 'drop' : 'sit' : pose === 2 ? 'lift' : '');
       this.work(q, job); this.acts.ride(q, dt); const patting = this.acts.patter(q);
       const gaze = pose === 1 && s[5] >= 1 ? C.hookah.mate(q, s[5], dt) : null; if (!gaze && q.hk) { q.hk = null; p.eyes = 'open'; }
       this.show(q, s, x, y, z);

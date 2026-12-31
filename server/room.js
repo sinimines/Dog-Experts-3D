@@ -11,6 +11,8 @@ const MAX = 8, CONNS = 24, RECORDS = 100, TTL = 12 * 3600e3, HI = 60e3, QUIET = 
   ASK = 20e3, SEAT = 7e3, ROAD = 90e3, ROAD_MAX = 170e3, ROAD_MIN = 50e3, TOPS = 30;   // the arcade: time to answer, to sit down, the limit of the road, the end for everybody, faster is impossible
 const HOLD = { boost: 71e3 };                                                      // this song plays to its end for everybody: nothing switches it off
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, flag = v => v === 0 || v === 1, word = v => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), enc = new TextEncoder();
+/* the shared things of the house: how many keys, how long one value may be, how much all of them */
+const KEYS = 400, LONG_V = 400, ALL_V = 60e3, KEY = /^(~(\d+)\.)?[\w.-]{1,40}$/;
 const parked = (why = '', pid = 0) => ({ ph: 'idle', by: 0, on: [], no: [], at: 0, until: 0, fin: [], out: [], res: null, win: 0, why, pid });
 const idle = () => ({ ph: 'idle', at: 0, until: 0, on: [], steps: {}, fin: [], out: [], bones: {}, res: null });
 
@@ -24,7 +26,7 @@ const cleanCar = s => Array.isArray(s) && s.length === 7 && s.every(v => Number.
 
 export class Room {
   constructor(env) {
-    this.env = env; this.conns = new Map(); this.players = new Map(); this.records = new Map(); this.racers = new Map(); this.race = idle(); this.kart = parked(); this.mus = null; this.top = []; this.level = 1; this.nextPid = 1; this.due = Infinity; this.cancel = null;
+    this.env = env; this.conns = new Map(); this.players = new Map(); this.records = new Map(); this.racers = new Map(); this.race = idle(); this.kart = parked(); this.mus = null; this.obj = new Map(); this.objN = 0; this.top = []; this.level = 1; this.nextPid = 1; this.due = Infinity; this.cancel = null;
     const d = env.load(); if (d) { this.level = int(d.level, 0, 2) ? d.level : 1; for (const [id, pid, pts, at] of d.scores || []) if (env.now() - at < TTL) { this.records.set(id, { pid, pts, at }); this.nextPid = Math.max(this.nextPid, pid + 1); } }
     if (d) this.top = (d.top || []).filter(q => env.now() - q[3] < TTL);
     this.saved = this.pack();
@@ -76,7 +78,7 @@ export class Room {
     }
     const changed = back && JSON.stringify(p.who) !== JSON.stringify(who);
     p.who = who; p.cid = c.cid; p.gone = 0; c.pl = p; p.rec.at = now;
-    this.env.send(c.cid, { t: 'welcome', you: p.rec.pid, now, players: [...this.players.values()].map(o => this.card(o)), level: this.level, race: this.race, kart: this.kart, ktop: this.tops(), mus: this.mus });
+    this.env.send(c.cid, { t: 'welcome', you: p.rec.pid, now, players: [...this.players.values()].map(o => this.card(o)), level: this.level, race: this.race, kart: this.kart, ktop: this.tops(), mus: this.mus, objs: [...this.obj] });
     if (changed) this.others(p, { t: 'left', pid: p.rec.pid });
     if (!back || changed) { this.others(p, { t: 'join', player: this.card(p) }); this.roomChanged(); }
     this.save();
@@ -89,8 +91,15 @@ export class Room {
   setAway(p, on) { if (p.away !== on) { p.away = on; this.others(p, { t: 'away', pid: p.rec.pid, on }); } }
   leave(p) {
     this.save(); this.players.delete(p.id); this.others(p, { t: 'left', pid: p.rec.pid }); this.roomChanged();
+    for (const k of [...this.obj.keys()]) if (k.startsWith(`~${p.rec.pid}.`)) this.put(k, null, p.rec.pid);                 // what was in the hands
     if (this.race.ph === 'go') this.out(p.rec.pid); else this.lineUp();
-    this.kartOff(p.rec.pid); if (!this.players.size) { this.kart = parked(); this.mus = null; this.race = idle(); this.racers.clear(); }
+    this.kartOff(p.rec.pid); if (!this.players.size) { this.kart = parked(); this.mus = null; this.obj.clear(); this.objN = 0; this.race = idle(); this.racers.clear(); }
+  }
+
+  /* one shared thing: the last word wins and goes to everybody, to its author too, so that all end with the same */
+  put(k, v, pid) {
+    const old = this.obj.get(k), n = v === null ? 0 : JSON.stringify(v).length; if (n > LONG_V || v !== null && (old === undefined && this.obj.size >= KEYS || this.objN + n > ALL_V)) return false;
+    this.objN += n - (old === undefined ? 0 : JSON.stringify(old).length); if (v === null) this.obj.delete(k); else this.obj.set(k, v); this.all({ t: 'o', k, v, pid }); return true;
   }
 
   /* ---------- what a player does ---------- */
@@ -134,6 +143,9 @@ export class Room {
         this.mus = { k: m.k, src: m.src, at: Math.max(now, (this.mus?.at ?? 0) + 1), pid }; this.all({ t: 'mus', mus: this.mus, pid }); return;
       /* one key of the piano. `at` = when it was struck by the page's idea of our clock: the others keep the rhythm by it */
       case 'note': if (int(m.k, 0, 87) && int(m.v, 1, 20)) this.others(p, { t: 'note', pid, k: m.k, v: m.v, at: int(m.at, now - 1500, now + 500) ? m.at : now }); return;
+      /* the house in common: `o` is kept for those who come later, `e` is only passed on. A key ~N. belongs to player N alone */
+      case 'o': { const own = typeof m.k === 'string' && KEY.exec(m.k); if (!own || own[2] && +own[2] !== pid || m.v === undefined) return; if (!this.put(m.k, m.v, pid)) this.env.send(c.cid, { t: 'o', k: m.k, v: this.obj.get(m.k) ?? null, pid }); return; }
+      case 'e': if (typeof m.k === 'string' && KEY.test(m.k) && m.v !== undefined) this.others(p, { t: 'e', pid, k: m.k, v: m.v, at: now }); return;
       case 'bye': c.pl = null; c.hiBy = now + HI; this.leave(p); this.env.send(c.cid, this.roomMsg()); return;
     }
   }

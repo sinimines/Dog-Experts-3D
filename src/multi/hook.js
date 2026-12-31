@@ -13,6 +13,10 @@ export const MP = {
   music() { },                   // I switched the music on (kind, source) or off (null) by hand: the room has one music (tune.js)
   note() { },                    // I struck a key of the piano (key, loudness): the others hear it (tune.js)
   lights() { },                  // my own lights went out (false) or came back: meanwhile the room's old music is not for me
+  /* the house in common (share.js) */
+  ghost: null,                   // the other player whose action is being repeated here: no toasts, no sitting down, sounds from where they stand
+  keep: f => f,                  // a timer set during such a repeat stays a repeat
+  act: (h, k, a) => a[1](),      // E, F or R on something: do it, and tell the others
   yes: () => false,              // Y or N while an invitation is on the screen
   kart: null,                    // the racing cabinet for two (kart.js)
   /* what the person one plays does in the house (acts.js) */

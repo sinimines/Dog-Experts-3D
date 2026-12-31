@@ -51,6 +51,17 @@ await test('join, taken name, 9th player, random who', () => {
   w.say(9, { t: 'hi', v: 1, id: ID(9), who: { name: 'Daryna' } }); assert.equal(w.last(9).why, 'full'); assert(w.shut.has(9));
 });
 
+await test('the house in common: kept for late guests, the last word wins, hands are private', () => {
+  const w = world(), a = w.join(1), b = w.join(2); assert.deepEqual(w.last(1, 'welcome').objs, []); w.clear();
+  w.say(1, { t: 'o', k: 'st', v: { lamp: 0 } }); assert.deepEqual(w.last(2, 'o'), { t: 'o', k: 'st', v: { lamp: 0 }, pid: a }); assert.deepEqual(w.last(1, 'o'), w.last(2, 'o'));
+  w.say(2, { t: 'o', k: `~${b}.h`, v: 'cup' }); w.say(1, { t: 'o', k: `~${b}.h`, v: 'pot' }); assert.equal(w.last(1, 'o').v, 'cup');
+  w.join(3); assert.deepEqual(w.last(3, 'welcome').objs, [['st', { lamp: 0 }], [`~${b}.h`, 'cup']]);
+  w.clear(); w.say(1, { t: 'e', k: 'tap', v: 3 }); assert.deepEqual(w.last(2, 'e'), { t: 'e', pid: a, k: 'tap', v: 3, at: w.t }); assert.equal(w.all(1, 'e').length, 0);
+  w.clear(); for (const bad of [{ k: 'a b', v: 1 }, { k: 5, v: 1 }, { k: 'x' }, { v: 1 }, { k: 'x'.repeat(41), v: 1 }]) { w.say(1, { t: 'o', ...bad }); w.say(1, { t: 'e', ...bad }); } assert.equal(w.all(2, 'o').length + w.all(2, 'e').length, 0);
+  w.say(1, { t: 'o', k: 'st', v: 'x'.repeat(420) }); assert.deepEqual(w.last(1, 'o').v, { lamp: 0 }); assert.equal(w.all(2, 'o').length, 0);
+  w.say(2, { t: 'bye' }); assert.deepEqual(w.last(1, 'o'), { t: 'o', k: `~${b}.h`, v: null, pid: b });
+  w.say(1, { t: 'bye' }); w.say(3, { t: 'bye' }); w.join(4); assert.deepEqual(w.last(4, 'welcome').objs, []);
+});
 await test('music: one for the room, late guests hear it, a stale off is refused', () => {
   const w = world(), a = w.join(1), b = w.join(2); assert.equal(w.last(1, 'welcome').mus, null); w.clear();
   w.say(1, { t: 'mus', k: 'lofi', src: 'radio' }); const m = w.last(2, 'mus').mus; assert.deepEqual(m, { k: 'lofi', src: 'radio', at: w.t, pid: a }); assert.deepEqual(w.last(1, 'mus').mus, m);
