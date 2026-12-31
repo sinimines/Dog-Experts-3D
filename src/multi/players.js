@@ -6,10 +6,13 @@ import { moving } from '../render.js';
 import { canvasTex } from '../fx.js';
 import { relight } from '../zone.js';
 import { floorOf, inWard, freeSpot } from '../nav.js';
-import { HOMIES, EVERYONE } from '../guests.js';
+import { HOMIES, EVERYONE, SEAT } from '../guests.js';
+import { getUp, sitTick } from '../sit.js';
+import { fitSeat } from '../seats.js';
+import { atTable, chair, doing, DO } from './seat.js';
 import DATA from '../people-data.json';
 import { randomWho } from './names.js';
-const PI = Math.PI, LATE = 160, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, u) => a + (b - a) * u;
+const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, LATE = 160, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, u) => a + (b - a) * u;
 export const PLACE = ['на ґанку', 'кімната', 'покерна', 'кухня', 'ванна', 'сходи', 'гардеробна', 'бібліотека', 'спортзал', 'дах', 'надворі', 'дискотека', 'на перегонах'];
 export const lookOf = who => who.name ? EVERYONE.find(a => a.name === who.name) : randomWho(who.rnd).over;
 export const nickOf = who => who.name ? lookOf(who).nick || who.name : randomWho(who.rnd).nick;
@@ -45,7 +48,22 @@ export class Players {
   smoke() { const { hookah } = this.G.C; for (const q of this.all.values()) if (q.hk) { const v = Math.floor(q.s[5]) - 1; hookah.agree((v >> 2 & 7) % 5, v >> 8 & 63, true); return; } }
   /* somebody with a lower number is on my cushion */
   pushed(you) { const { me } = this.G.C; if (me.cush == null || !me.seat) return false; for (const q of this.all.values()) if (q.pid < you && q.hk && q.s[4] === 1 && Math.hypot(q.s[0] - me.seat.x, q.s[1] - me.seat.y) < 8) return true; return false; }
-  sits(s) { for (const q of this.all.values()) if (q.s && q.s[4] === 1 && Math.hypot(q.s[0] - s.x, q.s[1] - s.y) < 11) return true; return false; }
+  sits(s) { for (const q of this.all.values()) if (q.s && (q.s[4] === 1 || doing(q.s) && doing(q.s) < DO.box)) { const c = q.s[4] === 1 && q.chair != null ? SEAT[q.chair] : null; if (Math.hypot((c ? c.x : q.s[0]) - s.x, (c ? c.y : q.s[1]) - s.y) < 11) return true; } return false; }
+  chair(i) { for (const q of this.all.values()) if (q.chair === i) return true; return false; }
+  belt(i) { for (const q of this.all.values()) { const d = q.s && doing(q.s); if (d && d < DO.box && Math.abs(q.s[0] - (i ? -266 : -300)) < 8) return d; } return 0; }
+  /* down onto a seat and up from it as everybody does (sit.js): the network only says where. true = busy with it */
+  settle(q, s, dt) {
+    const p = q.p, r = p.root.position, sit = s[4] === 1, was = q.sat; q.sat = sit; if (was === undefined || q.pat) { p.gl = null; return false; }
+    if (sit !== was) {
+      if (p.gl) p.gl = null; const d = Math.hypot(s[0] - r.x, s[1] - r.y), yaw = s[3] + PI;
+      if (sit && floorOf(s[0], s[1]) !== 3 && d < 45 && s[2] > r.z + 3 && !p.onSkates) { this.G.C.glide(p, s[0], s[1], s[2], yaw, 'sit'); if (p.gl && !p.gl.q) p.gl = null; }
+      else if (!sit && floorOf(s[0], s[1]) !== 3 && p.legs === 'sit' && s[4] === 0 && d < 30 && s[2] < r.z - 3) { p.sits = fitSeat(r.x, r.y, r.z, p.yaw); p.speed = 0; p.gl = getUp(p, V(s[0], s[1], s[2])); }
+    }
+    if (!p.gl) return false; const g = p.gl, n = q.buf[q.buf.length - 1].s, to = g.b; if (Math.hypot(n[0] - to.x, n[1] - to.y) > (g.q.sit ? 12 : 60) || q.away) { p.gl = null; this.slip(q); return false; }
+    q.over = 0; sitTick(p, dt * (g.q.sit ? 1.15 : 1.5)); if (!p.gl) this.slip(q); return true;
+  }
+  /* from where the figure is to where the player is by now: not a jump but a few quick steps */
+  slip(q) { const r = q.p.root.position; q.from = [r.x, r.y]; q.over = 1; }
   /* the guests of my house are mine alone: one who sits where a player has just sat down gives the place up */
   seats() { const g = this.G.C.guests; for (const a of g.list) if (a.mode !== 'leave' && a.mode !== 'act' && !a.walk && a.seat && !this.taken.has(a.n) && this.sits(a.seat)) { const d = a.dest; a.mode = 'leave'; a.path = null; g.draw(); if (!a.resident) g.invite(a.n, d, true);
     const { p } = a, r = p.root.position; if (r.z > 4 && !p.gl) { const [x, y] = p.at || freeSpot(r.x, r.y); this.G.C.glide(p, x, y, this.G.C.floorZ(x, y), p.yaw, '', .45); p.at = null; a.off = 1; } } }
@@ -65,22 +83,42 @@ export class Players {
     p.place(h.x, h.y, h.z, h.yaw).setPose('rest', h.legs || ''); p.at = h.from || null; p.eng = 0; if (n === 'Teresa') Object.assign(p, { s: 'back', t: 0, ang: -1.9, there: false });
   }
 
+  /* seen or not, dimmed, in which light, the shadow, the name */
+  show(q, s, x, y, z) {
+    const { p } = q, { C } = this.G, pose = s[4];
+    { const m = C.me; p.root.visible = !(q.away && q.s[6] === 11) && !(Math.abs(z - m.z + this.G.eye) < 40 && Math.hypot(x - m.x, y - m.y) < (floorOf(x, y) === 2 ? 15 : 6.5)); }   /* on the roof people pass through each other, and at the door two may stand on one spot: never look out of somebody's head */
+    if (q.away !== q.dim) { q.dim = q.away; q.tag.material.opacity = q.away ? .5 : 1; }
+    const f = floorOf(x, y), zone = f || s[6] === 7 ? null : inWard(x, y) ? C.wardrobe.z : s[6] === 4 ? C.bath.z : s[6] === 5 ? C.stairs.z : null; if (zone !== p.zone || zone && (q.n = (q.n || 0) + 1) % 15 === 0) { relight(p.root, zone); relight(p.sh, zone); p.zone = zone; }
+    const top = f === 2 ? this.G.roofTop(x, y, z) : f === 3 || pose ? null : C.floorZ(x, y); p.sh.visible = p.root.visible && top != null && z - top < 60; if (p.sh.visible) p.sh.position.set(x, y, top + .4);
+    const d = Math.hypot(x - C.me.x, y - C.me.y); q.tag.position.z = pose === 1 ? 26 : 33; q.tag.scale.set(26, 4.9, 1).multiplyScalar(Math.max(.8, Math.min(3, d / 110)));
+  }
+  /* everybody comes in through the same door: who stands in somebody steps aside, each to a side of their own */
+  apart(you, dt) {
+    const { me } = this.G.C; if (me.seat || me.ride || me.hop || me.up || this.G.C.arcade.busy || floorOf(me.x, me.y) === 2) return;
+    for (const q of this.all.values()) if (q.s && !q.away && q.s[4] === 0 && Math.hypot(q.s[0] - me.x, q.s[1] - me.y) < 9 && Math.abs(q.s[2] - me.z + this.G.eye) < 12) { if (Math.hypot(me.vx, me.vy) < 8) { const a = you * 2.4; me.x += Math.cos(a) * 24 * dt; me.y += Math.abs(Math.sin(a)) * 24 * dt; } return; }
+  }
+  /* the gym: on the treadmill, the bag, the dumbbells, the bells */
+  work(q, job) {
+    const { p } = q, gym = this.G.C.floors.down, run = job && job < DO.box; if (!job && !q.job) return; if (run) { gym.treadmill(p, p.root.position.x > -283 ? 1 : 0); p.setPose('run', ''); } else p.tread = 0; p.deck = run; p.gloves(job === DO.box); gym.dumbs(p, job === DO.curl);
+    if (job >= DO.box) p.setPose(job === DO.box ? 'box' : job === DO.curl ? 'curl' : 'squat', ''); q.job = job;
+  }
+
   /* ---------- every frame ---------- */
   tick(dt, now) {
     this.twins(); const { C } = this.G, T = C.T(), t = now - LATE; if (T > (this.seatT || 0)) { this.seatT = T + .5; this.seats(); }
     for (const q of this.all.values()) {
-      const p = q.p, b = q.buf; if (!b.length) continue; while (b.length > 1 && b[1].at <= t) b.shift();
+      const p = q.p, b = q.buf; if (!b.length) continue; while (b.length > 1 && b[1].at <= t) b.shift(); if (b[0].s[4] !== 1) q.chair = null;
       const [A, B] = b, u = B ? Math.max(0, Math.min(1, (t - A.at) / (B.at - A.at || 1))) : 0, a = A.s, c = B ? B.s : a, r = p.root.position, far = Math.hypot(c[0] - a[0], c[1] - a[1]) > 90 || !B, k = far ? u < .5 ? 0 : 1 : u;   // a long way in one step is a lift or a door, not a run
-      const s = k < .5 ? a : c, x = mix(a[0], c[0], k), y = mix(a[1], c[1], k), z = mix(a[2], c[2], k); r.set(x, y, z);
-      if (!q.seen) { q.seen = 1; p.yaw = a[3] + PI; } p.yawTo = mix(0, wrap(c[3] - a[3]), k) + a[3] + PI; p.yaw += wrap(p.yawTo - p.yaw) * (1 - Math.exp(-dt * 14)); p.yawTo = p.yaw;
-      const pose = s[4], fast = B && !far ? Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.max(.05, (B.at - A.at) / 1000) : 0; p.speed = pose === 0 && fast > 4 ? fast : 0; p.setPose(p.speed > 80 ? 'run' : 'rest', pose === 1 ? 'sit' : pose === 2 ? 'lift' : '');
-      this.acts.read(q, s); this.acts.ride(q, dt); const patting = this.acts.patter(q);
+      let s = k < .5 ? a : c; if (s[4] === 1 && atTable(s[0], s[1])) { const h = chair(q, this, this.G); s = [h.x, h.y, h.z, h.yaw + PI, 1, s[5], s[6]]; }
+      this.acts.read(q, s); const busy = this.settle(q, s, dt), still = s[4] === 1, x = busy ? r.x : still ? s[0] : mix(a[0], c[0], k), y = busy ? r.y : still ? s[1] : mix(a[1], c[1], k), z = busy ? r.z : still ? s[2] : mix(a[2], c[2], k), job = doing(s);
+      if (busy) { this.show(q, s, x, y, z); p.update(dt, T); continue; }
+      if (q.over) { q.over = Math.max(0, q.over - dt * 3.2); r.set(mix(x, q.from[0], q.over), mix(y, q.from[1], q.over), z); } else r.set(x, y, z);
+      if (!q.seen) { q.seen = 1; p.yaw = a[3] + PI; } p.yawTo = (still ? s[3] : mix(0, wrap(c[3] - a[3]), k) + a[3]) + PI; p.yaw += wrap(p.yawTo - p.yaw) * (1 - Math.exp(-dt * 14)); p.yawTo = p.yaw;
+      const pose = s[4], fast = B && !far ? Math.hypot(c[0] - a[0], c[1] - a[1]) / Math.max(.05, (B.at - A.at) / 1000) : 0; p.speed = pose === 0 && fast > 4 ? fast : 0; p.setPose(p.speed > 80 ? 'run' : 'rest', pose === 1 ? floorOf(x, y) === 3 ? 'drop' : 'sit' : pose === 2 ? 'lift' : '');
+      this.work(q, job); this.acts.ride(q, dt); const patting = this.acts.patter(q);
       const gaze = pose === 1 && s[5] >= 1 ? C.hookah.mate(q, s[5], dt) : null; if (!gaze && q.hk) { q.hk = null; p.eyes = 'open'; }
-      { const m = C.me; p.root.visible = !(q.away && q.s[6] === 11) && !(z > 0 && Math.abs(z - m.z + this.G.eye) < 40 && Math.hypot(x - m.x, y - m.y) < (floorOf(x, y) === 2 ? 15 : 0)); }   /* on the roof people pass through each other: not through my eyes */
-      if (q.away !== q.dim) { q.dim = q.away; q.tag.material.opacity = q.away ? .5 : 1; }
-      const f = floorOf(x, y), zone = f || s[6] === 7 ? null : inWard(x, y) ? C.wardrobe.z : s[6] === 4 ? C.bath.z : s[6] === 5 ? C.stairs.z : null; if (zone !== p.zone || zone && (q.n = (q.n || 0) + 1) % 15 === 0) { relight(p.root, zone); relight(p.sh, zone); p.zone = zone; }
-      const top = f === 2 ? this.G.roofTop(x, y, z) : f === 3 || pose ? null : C.floorZ(x, y); p.sh.visible = p.root.visible && top != null && z - top < 60; if (p.sh.visible) p.sh.position.set(x, y, top + .4);
-      const d = Math.hypot(x - C.me.x, y - C.me.y); p.look = d < 58 && f === floorOf(C.me.x, C.me.y) ? C.cam.position : null; if (gaze && Math.abs(wrap(Math.atan2(C.me.x - r.x, r.y - C.me.y) - Math.atan2(gaze.x - r.x, r.y - gaze.y))) > .5) p.look = gaze; if (patting) p.look = C.P.cat.root.position; if (d < 700) p.update(dt, T); q.tag.position.z = pose === 1 ? 26 : 33; q.tag.scale.set(26, 4.9, 1).multiplyScalar(Math.max(.8, Math.min(3, d / 110)));
+      this.show(q, s, x, y, z);
+      const d = Math.hypot(x - C.me.x, y - C.me.y); p.look = d < 58 && floorOf(x, y) === floorOf(C.me.x, C.me.y) ? C.cam.position : null; if (gaze && Math.abs(wrap(Math.atan2(C.me.x - r.x, r.y - C.me.y) - Math.atan2(gaze.x - r.x, r.y - gaze.y))) > .5) p.look = gaze; if (patting) p.look = C.P.cat.root.position; if (d < 700) p.update(dt, T);
     }
   }
 }

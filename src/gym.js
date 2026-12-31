@@ -1,5 +1,6 @@
 /* The gym in the basement: x −326 … −86, y 715 … 885. The machines and their light come from Blender (blender/annex.py, gym); here is what is alive: the mirror wall, pink neon, the bag, the ball, and what people do.
    The mirror is a second picture of the room from behind the glass. It replaces the reflections of the polished floor, which this room does not have, so it costs about the same. */
+import { MP } from './multi/hook.js';
 import * as THREE from 'three';
 import { make, mat, fabric } from './mesh.js';
 import { canvasTex, wallGlow } from './fx.js';
@@ -77,7 +78,7 @@ export class Gym {
   /* somebody on treadmill i: legs and arms from the belt. p.speed only tells Person that the legs are going */
   treadmill(p, i) { const v = this.spd[i]; p.tread = v; p.stride = this.stride[i]; p.duty = this.duty[i]; p.step = this.ph[i]; p.speed = v > 1 ? v : 0; }
   belt(dt) { const { C } = this, at = C.guests.at('gym'); for (const a of C.guests.list) if (a.p.tread && !(a.mode === 'there' && a.dest === 'gym' && a.seat.do === 'run')) a.p.tread = 0;
-    for (let i = 0; i < 2; i++) { const mine = !!this.run && this.run.i === i, on = this.on[i] = mine || at.some(a => a.slot === i && !a.p.gl), want = on ? mine ? RUNV[(this.fast || 1) - 1] : GUEST_RUN : 0, v = this.spd[i] += Math.max(-30 * dt, Math.min(30 * dt, want - this.spd[i])), sps = pace(v), d = this.duty[i] = duty(v);
+    for (let i = 0; i < 2; i++) { const mine = !!this.run && this.run.i === i, on = this.on[i] = MULTI && MP.belt(i) > 0 || mine || at.some(a => a.slot === i && !a.p.gl), want = on ? mine ? RUNV[(this.fast || 1) - 1] : MULTI && MP.belt(i) ? RUNV[MP.belt(i) - 1] : GUEST_RUN : 0, v = this.spd[i] += Math.max(-30 * dt, Math.min(30 * dt, want - this.spd[i])), sps = pace(v), d = this.duty[i] = duty(v);
       this.stride[i] = v * d * (2 / sps) / (2 * SCALE); if (v > 0) this.ph[i] += dt * PI * sps; const o = this.belts[i]; o.material.map.offset.y = (o.material.map.offset.y + v * dt / 10) % 1; this.km[i] += v * dt * 5.3e-5; } }
   /* the action key while it is held */
   hold(on) { const a = this.bench.hold(on), b = this.kettle.hold(on); return a || b; }
