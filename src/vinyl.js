@@ -31,7 +31,7 @@ const record = q => { const K = mat('#15131a', .22), G = mat('#2c2933', .3), L =
 const arm = q => { const S = mat('#d7dae2', .2, { metal: .7 }), K = mat('#22202a', .4); q.tube([[0, -1.7, .2], [0, 0, .2], [0, 5.4, .1], [.35, 7, -.05]], .17, S); q.cyl(0, 0, -.4, .55, .5, S, .45, 16); q.limb([[0, -2.3, .2], [0, -1.3, .2]], [.6, .6], K); q.box(.02, .72, 6.7, 8, -.3, .15, K, .08); q.cyl(.37, 7.6, -.5, -.25, .06, S, .1, 6); };
 export class Vinyl {
   constructor(L) {
-    const { C } = L; Object.assign(this, { L, C, spin: 0, arm: 0, lift: 1, near: 1, note: 0, said: 0 }); const put = (o, x = 0, y = 0, z = 0) => L.put(o, AT[0] + x, AT[1] + y, z);
+    const { C } = L; Object.assign(this, { L, C, spin: 0, arm: 0, lift: 1, note: 0, said: 0 }); const put = (o, x = 0, y = 0, z = 0) => L.put(o, AT[0] + x, AT[1] + y, z);
     put(make(q => { cabinet(q); deck(q); })); const s = put(make(sleeve), -3.6, .75, TOP); s.rotation.x = .1;
     this.disc = put(moving(make(record)), ...PLATE, DECK - .15); this.bar = put(moving(make(arm)), ...PIVOT, DECK + 1.1); this.led = put(new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), new THREE.MeshBasicMaterial()), .9, 12.9, TOP + 2.4);
     C.solidBox(AT[0] - 12.4, AT[0] + 12.4, Y0, Y0 + AT[1] + 15.4);
@@ -39,12 +39,10 @@ export class Vinyl {
   }
   get on() { return this.C.tape(SONG); }
   say(t, d) { this.C.say('vinyl', t, () => V(AT[0] - 2, Y0 + 9, TOP + 14), d); }
-  start() { const { C } = this; C.sfx.click(); for (let i = 0; i < 6; i++) C.noise2(.02, .1, 'highpass', 3000, 1, .15 + i * .11 + Math.random() * .05); this.near = 1; C.playTape(SONG, .75); this.say('🎶 Авторська пісня Анни', 3.4); this.said = C.T() + 9; }
+  start() { const { C } = this; C.sfx.click(); for (let i = 0; i < 6; i++) C.noise2(.02, .1, 'highpass', 3000, 1, .15 + i * .11 + Math.random() * .05); C.playTape(SONG, .75); this.say('🎶 Авторська пісня Анни', 3.4); this.said = C.T() + 9; }
   stop() { const { C } = this; C.noise2(.16, .14, 'bandpass', 2400, 2, 0, 700); C.stopTape(SONG); }
   tick(dt) {
     const { C } = this, on = this.on, here = C.st.floor === 1, E = k => 1 - Math.exp(-dt * k);
-    /* full sound in the library, a little less at the far window, only a murmur in the rest of the house */
-    if (on) { const far = here ? Math.hypot(C.me.x - AT[0], C.me.y - Y0) : 0; this.near += ((here ? 1 - .4 * Math.min(1, Math.max(0, far - 50) / 170) : .12) - this.near) * E(3); C.tapeNear(this.near); }
     if (!here) return;
     const t = C.tapeTime(SONG) || 0, want = on ? START + (END - START) * Math.min(1, t / LONG) : REST; this.lift += ((on && Math.abs(want - this.arm) < .03 ? 0 : 1) - this.lift) * E(7); this.arm += (want - this.arm) * E(on || this.lift > .6 ? 5 : 0); this.spin += ((on ? SPEED : 0) - this.spin) * E(2.5);
     this.disc.rotation.z -= this.spin * dt; this.bar.rotation.z = -this.arm; this.bar.rotation.x = this.lift * .09; this.led.material.color.set(on ? '#7dffb0' : '#5a2a30').multiplyScalar(on ? 1.5 : .8);

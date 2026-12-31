@@ -7,11 +7,12 @@ import { Race } from './race.js';
 import { Kart } from './kart.js';
 import { Acts } from './acts.js';
 import { Seat } from './seat.js';
+import { Tune } from './tune.js';
 import { floorOf, inWard, KIT } from '../nav.js';
 import { EVERYONE } from '../guests.js';
 import '../game.js';
 const code = codeFromHash() || newCode(); try { history.replaceState(null, '', '#' + code); } catch { location.hash = code; }
-const net = new Net(code), people = {}, players = new Players(people), acts = new Acts(players);
+const net = new Net(code), people = {}, players = new Players(people), acts = new Acts(players), tune = new Tune(net, () => !!me);
 let G = null, me = null, seat = null, sent = false, room = { taken: [], n: 0, full: false }, lastS = '', lastT = 0, lostT = 0;
 const ui = new UI({
   people: EVERYONE.map(a => ({ name: a.name, nick: a.nick || a.name, color: colorOf({ name: a.name }) })),
@@ -22,10 +23,10 @@ const ui = new UI({
 const race = new Race(net, ui, players);
 const kart = MP.kart = new Kart(net, ui, players);
 race.gap = () => performance.now() - lostT;
-function go() { ui.entered(); G.enter(); }
+function go() { ui.entered(); G.enter(); if (me) tune.unlock(); }
 function lobby() { if (!me) ui.lobby({ ...room, state: net.state === 'in' ? 'room' : net.state === 'lost' ? 'connecting' : net.state, link: location.href }); }
 function out(why) { if (!me) return; if (G.C.playing() || G.mode() === 'enter') G.C.leave(); else back(); G.C.toast(why); }
-function back() { acts.stop(); if (me && net.state !== 'off') net.send({ t: 'bye' }); kart.back(); me = kart.me = null; kart.setTop(null); race.stop(); race.on = race.mat = 0; players.clear(); players.count(null); lastS = ''; ui.left(); lobby(); }
+function back() { acts.stop(); if (me && net.state !== 'off') net.send({ t: 'bye' }); kart.back(); me = kart.me = null; tune.reset(); kart.setTop(null); race.stop(); race.on = race.mat = 0; players.clear(); players.count(null); lastS = ''; ui.left(); lobby(); }
 
 /* ---------- the network ---------- */
 net.on('state', s => { if (s === 'lost') lostT = performance.now(); lobby(); })
@@ -62,14 +63,14 @@ MP.people = people; MP.gone = n => players.gone(n); MP.sits = s => players.sits(
 MP.key = c => { const n = /^(?:Digit|Numpad)([1-6])$/.exec(c); if (!n || !me || net.state !== 'in' || G.C.lounge.piano.seated /* there 1–8 are keys */) return false; phrase(n[1] - 1); return true; };
 MP.yes = c => kart.yes(c);
 MP.view = (cam, dt) => acts.view(cam, dt); MP.skates = () => acts.skates(); MP.pet = (k, key) => acts.pet(k, key); MP.gear = (it, coat) => acts.gear(it, coat); MP.cat = () => acts.cat(); MP.soft = k => acts.soft(k); MP.dog = (d, dt) => acts.dog(d, dt); MP.yard = (k, y) => acts.yard(k, y); MP.outside = (q, key, y) => acts.outside(q, key, y); MP.hold = () => acts.hold();
-MP.ready = g => { G = g; G.area = area; seat = new Seat(G); players.ready(G); acts.ready(G); G.roofTop = (x, y, z) => { const b = G.C.floors.roof.S && G.C.floors.roof.under(x - 2000, y - 2000, z + 3, 0); return b ? b.z : null; }; race.ready(G.C); kart.ready(G); ui.ready(); };
+MP.ready = g => { G = tune.G = g; G.area = area; seat = new Seat(G); players.ready(G); acts.ready(G); G.roofTop = (x, y, z) => { const b = G.C.floors.roof.S && G.C.floors.roof.under(x - 2000, y - 2000, z + 3, 0); return b ? b.z : null; }; race.ready(G.C); kart.ready(G); ui.ready(); };
 MP.tick = dt => {
   if (net.state === 'lost' && performance.now() - lostT > 15e3 && players.all.size) players.clear();
-  players.tick(dt, net.now()); acts.tick(dt); MP.roll = acts.roll; if (!me) { return; } if (G.C.playing()) { if (G.C.hookah.use && players.pushed(net.you)) G.C.hookah.move(); if (net.state === 'in') { players.apart(net.you, dt); send(); } race.tick(); } kart.tick(dt);
+  players.tick(dt, net.now()); acts.tick(dt); MP.roll = acts.roll; if (!me) { return; } if (G.C.playing()) { if (G.C.hookah.use && players.pushed(net.you)) G.C.hookah.move(); if (net.state === 'in') { players.apart(net.you, dt); send(); } race.tick(); } tune.tick(); kart.tick(dt);
   const L = [...players.all.values()].map(q => ({ pid: q.pid, nick: q.nick, color: q.color, place: q.s ? PLACE[q.s[6]] : '', away: q.away, pts: q.pts })); ui.list(net.state === 'off' ? [] : [{ pid: net.you, nick: me.nick, color: me.color, me: true, pts: me.pts }, ...L]);
   ui.net(net.state === 'lost' ? 'Зв’язок зник, повертаємось…' : net.state === 'off' ? 'Гра разом зараз недоступна' : null);
 };
 /* the tab is put away, or the disco game covers everything: the house stands still for me */
 let away = 0; setInterval(() => { const a = document.hidden || G && G.cellar() ? 1 : 0; if (a !== away && net.state === 'in') { if (G && G.cellar()) { lastT = 0; lastS = ''; send(); } away = a; net.send({ t: 'away', on: a }); } }, 500);
 addEventListener('pagehide', e => { if (!e.persisted) net.close(); });
-window.MPX = { net, players, race, ui, kart, acts };
+window.MPX = { net, players, race, ui, kart, acts, tune };

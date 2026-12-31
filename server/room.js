@@ -9,7 +9,8 @@ export const ORIGIN = ['https://game.dog-experts-3d.workers.dev', 'https://sinim
 
 const MAX = 8, CONNS = 24, RECORDS = 100, TTL = 12 * 3600e3, HI = 60e3, QUIET = 30e3, QUIET_AWAY = 180e3, GRACE = 15e3, WAIT = 8e3, COUNT = 3e3, AFTER = 90e3, LONG = 900e3, SHOW = 15e3, MIN_RUN = 20e3, TOP = 40, PLACE = [5, 3, 2],
   ASK = 20e3, SEAT = 7e3, ROAD = 90e3, ROAD_MAX = 170e3, ROAD_MIN = 50e3, TOPS = 30;   // the arcade: time to answer, to sit down, the limit of the road, the end for everybody, faster is impossible
-const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, flag = v => v === 0 || v === 1, enc = new TextEncoder();
+const HOLD = { boost: 71e3 };                                                      // this song plays to its end for everybody: nothing switches it off
+const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, flag = v => v === 0 || v === 1, word = v => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), enc = new TextEncoder();
 const parked = (why = '', pid = 0) => ({ ph: 'idle', by: 0, on: [], no: [], at: 0, until: 0, fin: [], out: [], res: null, win: 0, why, pid });
 const idle = () => ({ ph: 'idle', at: 0, until: 0, on: [], steps: {}, fin: [], out: [], bones: {}, res: null });
 
@@ -23,7 +24,7 @@ const cleanCar = s => Array.isArray(s) && s.length === 7 && s.every(v => Number.
 
 export class Room {
   constructor(env) {
-    this.env = env; this.conns = new Map(); this.players = new Map(); this.records = new Map(); this.racers = new Map(); this.race = idle(); this.kart = parked(); this.top = []; this.level = 1; this.nextPid = 1; this.due = Infinity; this.cancel = null;
+    this.env = env; this.conns = new Map(); this.players = new Map(); this.records = new Map(); this.racers = new Map(); this.race = idle(); this.kart = parked(); this.mus = null; this.top = []; this.level = 1; this.nextPid = 1; this.due = Infinity; this.cancel = null;
     const d = env.load(); if (d) { this.level = int(d.level, 0, 2) ? d.level : 1; for (const [id, pid, pts, at] of d.scores || []) if (env.now() - at < TTL) { this.records.set(id, { pid, pts, at }); this.nextPid = Math.max(this.nextPid, pid + 1); } }
     if (d) this.top = (d.top || []).filter(q => env.now() - q[3] < TTL);
     this.saved = this.pack();
@@ -75,7 +76,7 @@ export class Room {
     }
     const changed = back && JSON.stringify(p.who) !== JSON.stringify(who);
     p.who = who; p.cid = c.cid; p.gone = 0; c.pl = p; p.rec.at = now;
-    this.env.send(c.cid, { t: 'welcome', you: p.rec.pid, now, players: [...this.players.values()].map(o => this.card(o)), level: this.level, race: this.race, kart: this.kart, ktop: this.tops() });
+    this.env.send(c.cid, { t: 'welcome', you: p.rec.pid, now, players: [...this.players.values()].map(o => this.card(o)), level: this.level, race: this.race, kart: this.kart, ktop: this.tops(), mus: this.mus });
     if (changed) this.others(p, { t: 'left', pid: p.rec.pid });
     if (!back || changed) { this.others(p, { t: 'join', player: this.card(p) }); this.roomChanged(); }
     this.save();
@@ -89,7 +90,7 @@ export class Room {
   leave(p) {
     this.save(); this.players.delete(p.id); this.others(p, { t: 'left', pid: p.rec.pid }); this.roomChanged();
     if (this.race.ph === 'go') this.out(p.rec.pid); else this.lineUp();
-    this.kartOff(p.rec.pid); if (!this.players.size) { this.kart = parked(); this.race = idle(); this.racers.clear(); }
+    this.kartOff(p.rec.pid); if (!this.players.size) { this.kart = parked(); this.mus = null; this.race = idle(); this.racers.clear(); }
   }
 
   /* ---------- what a player does ---------- */
@@ -125,6 +126,12 @@ export class Room {
       }
       case 'kfin': { const K = this.kart; if (K.ph !== 'race' || !this.driving(pid) || !int(m.ms, ROAD_MIN, ROAD_MAX) || m.ms > now - K.at + 1500) return; K.fin.push({ pid, ms: m.ms }); this.record(p, m.ms); if (!this.kartEnd()) this.sendKart(); return; }
       case 'ktime': if (int(m.ms, ROAD_MIN, ROAD)) this.record(p, m.ms); return;
+      /* the music of the house: one for everybody, the last one switched on wins. Off with a stale `at` = somebody has already put another on */
+      case 'mus':
+        if (this.mus && now - this.mus.at < (HOLD[this.mus.k] ?? 0)) { this.env.send(c.cid, { t: 'mus', mus: this.mus, pid }); return; }
+        if (m.k === null) { if (this.mus && (m.at === undefined || m.at === this.mus.at)) { this.mus = null; this.all({ t: 'mus', mus: null, pid }); } else this.env.send(c.cid, { t: 'mus', mus: this.mus, pid }); return; }
+        if (!word(m.k) || !word(m.src)) return;
+        this.mus = { k: m.k, src: m.src, at: Math.max(now, (this.mus?.at ?? 0) + 1), pid }; this.all({ t: 'mus', mus: this.mus, pid }); return;
       case 'bye': c.pl = null; c.hiBy = now + HI; this.leave(p); this.env.send(c.cid, this.roomMsg()); return;
     }
   }
