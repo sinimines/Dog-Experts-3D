@@ -1,16 +1,14 @@
 /* The nitro bottle BOOST under the shelf with the toy cars. E: the valve is turned on and Anna's track «PawChamp BOOST» starts (audio/pawchamp-boost.mp3, 71 s):
    it hisses, frosts over and shakes, the needle climbs to the red. At the drop (23.2 s): bang, a blue flame, the three cars start, everybody dances and the room
-   pulses with the bass (boost-beat.js). It cannot be turned off: E again finds the valve jammed. F: a knock. The whole scene follows the time of the song, so it can also begin in the middle. */
+   pulses with the bass (boost-beat.js). It cannot be turned off: E again finds the valve jammed. F: a knock. tunes.js keeps the song from being stopped. The whole scene follows the time of the song, so it can also begin in the middle. */
 import * as THREE from 'three';
 import { make, mat } from './mesh.js';
 import { canvasTex, glow } from './fx.js';
 import { moving } from './render.js';
 import { BASS } from './boost-beat.js';
-import { SND } from './audio.js';
-import { floorOf } from './nav.js';
-import { MP } from './multi/hook.js';
+import { TAPES } from './tunes.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, S2 = [-1, 1], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), to = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-dt * rate));
-const SONG = 'audio/pawchamp-boost.mp3', LONG = 70.9, DROP = 23.2;
+const SONG = TAPES.boost, LONG = 70.9, DROP = 23.2;
 const X = 123.5, Y = -41, R = 3.4, NOZ = V(119.6, -41, 23.4), DIR = V(-.62, 0, .785).normalize(), TOP = V(X, Y, 27);
 const KNOCK = ['Дзень! Повний по вінця 😎', 'Не стукай, він нервовий 💥', 'Бом-м… там щось булькає 🫧', 'PawChamp BOOST. Тримайся 🤘'];
 const JAM = ['Заїло! Тепер тільки до кінця 😈', 'BOOST не вимикається 🤘', 'Крути не крути, гратиме 🔥'];
@@ -63,7 +61,7 @@ class Steam {
 
 export class Boost {
   constructor(C, race) {
-    this.C = C; const { scene, hit, st } = C; Object.assign(this, { race, on: false, s: 0, b: 0, pulse: 0, last: -9, beat: 0, k: 0, fire: 0, needle: 0, wheelA: 0, frost: 0, kick: 0, hiss: 0, emit: 0, told: 0, n: 0, j: 0, asked: 0, server: null, a: null, bang: -9 }); st.boostK = 0;
+    this.C = C; const { scene, hit, st } = C; Object.assign(this, { race, on: false, s: 0, b: 0, pulse: 0, last: -9, beat: 0, k: 0, fire: 0, needle: 0, wheelA: 0, frost: 0, kick: 0, hiss: 0, emit: 0, told: 0, n: 0, j: 0, over: 0, bang: -9 }); st.boostK = 0;
     const floor = C.floorZ(X, Y), BLUE = mat('#1d63e0', .2, { metal: .35, emit: .2 }), DEEP = mat('#12367f', .35, { metal: .3, emit: .15 }), BRASS = mat('#d3a84a', .28, { metal: .8, emit: .16 }), STEEL = mat('#c3c8d4', .25, { metal: .75, emit: .1 }), BLACK = mat('#1b1822', .55);
     const root = new THREE.Group(); root.name = 'балон нітро'; root.position.set(X, Y, floor); scene.add(root);
     /* what never moves: the two clamps with their plates on the wall */
@@ -94,33 +92,20 @@ export class Boost {
     const say = this.say = C.note('boost', TOP.x, TOP.y, TOP.z);
     hit({ box: [118.5, 127.5, -46, -37, 0, 26], name: 'Балон нітро BOOST', reach: 95, e: () => this.on ? ['закрутити вентиль', () => this.jam()] : ['відкрутити вентиль', () => this.start()], f: ['постукати по балону', () => { this.kick = 1; C.tone(1180, .5, 'sine', .1); C.tone(2390, .3, 'sine', .05); C.tone(590, .25, 'triangle', .07); say(KNOCK[this.n++ % KNOCK.length]); }] });
   }
-  /* The sound is its own, not the tape of audio.js: Anna wants this track, and only this one, to play to its end for everybody, whatever is pressed.
-     So nothing here stops it; the other music is silent meanwhile. clock: where the song is by the room's clock (the game together), else by the sound itself */
-  begin(clock = null) { const s = clock ? clock() : 0; if (s >= LONG) return; this.server = clock; this.asked = 0; if (this.on) return;
-    if (!this.a) this.a = new Audio(SONG); const a = this.a; a.muted = !SND.on; a.volume = this.loud(); this.fixed = -9; this.fixes = 0; this.seek(s); a.play().catch(() => { }); this.join(s); if (s < 2) this.say('Пшшшш… 💨', 2); }
-  seek(s) { const a = this.a, go = () => { a.currentTime = Math.max(0, this.server ? this.server() : s); }; a.readyState ? go() : a.addEventListener('loadedmetadata', go, { once: true }); }
-  clock() { const a = this.a; return this.server ? this.server() : !a.paused && a.currentTime > 0 ? a.currentTime : null; }
-  /* never quite silent: on the other floors, on the roof and outside it is a far-away thump */
-  loud() { const { me } = this.C, f = floorOf(me.x, me.y); return f === 0 ? Math.max(.22, Math.min(1, 1.12 - Math.hypot(me.x - X, me.y - Y) / 340)) : f === 1 ? .24 : f === -1 ? .2 : .14; }
-  sound(dt) { const { C, a } = this, T = C.T(); a.muted = !SND.on; a.volume = to(a.volume, this.loud(), 5, dt); if (SND.music) C.stopMusic(); if (C.tape()) C.stopTape();
-    if (a.paused && !a.ended && T - this.fixed > 1) { this.fixed = T; a.play().catch(() => { }); }                                     // a phone or the browser has paused it
-    if (this.server && a.readyState > 2 && this.fixes < 4 && T - this.fixed > 2 && Math.abs(a.currentTime - this.s) > .25) { this.fixed = T; this.fixes++; this.seek(this.s); } }
-
   near() { const me = this.C.me; return me.x > -134 && me.x < 134 && me.y > -290 && me.y < 5; }
-  /* together: the room answers everybody at once; no answer in a second, then only here */
-  start() { const { C } = this; C.sfx.click(); if (this.asked) return; if (MULTI && MP.boost()) this.asked = C.T(); else this.begin(); }
+  start() { this.C.sfx.click(); this.C.playTape(SONG); if (this.C.tape(SONG)) { this.join(0); this.say('Пшшшш… 💨', 2); } }
   join(s) { this.on = true; this.s = s; this.told = 0; this.fired = false; this.hiss = 0; this.beat = 0; this.pulse = 0; this.last = -9; }
   jam() { const { C } = this; this.kick = 1; C.sfx.creak(); this.say(JAM[this.j++ % JAM.length], 2); }
-  end() { this.on = false; this.server = null; this.hot.off = true; }
-  finish() { this.a.pause(); this.end(); this.puffs(26, 34, 9); if (this.near()) this.C.noise2(.7, .14, 'highpass', 2600, .7); this.say('Нітро скінчилось 💨', 3); }
+  end() { this.on = false; this.hot.off = true; }
+  finish() { this.over = this.C.T() + 1; this.end(); this.puffs(26, 34, 9); if (this.near()) this.C.noise2(.7, .14, 'highpass', 2600, .7); this.say('Нітро скінчилось 💨', 3); }
   puffs(n, speed, spread) { for (let i = 0; i < n; i++) this.steam.puff(NOZ, DIR, speed * (.4 + Math.random() * .6), spread, 1.1, 5); }
   /* the drop. late: the song was picked up a while after it, so without the bang */
   drop(late) { const { C, race } = this; this.fired = true; this.last = C.T(); this.beat = 1;
     if (!late) { this.bang = C.T(); this.puffs(34, 46, 13); C.FX.burst(V(NOZ.x - 4, NOZ.y, NOZ.z + 8), ['💥', '🔥', '✨', '⚡'], 14); if (this.near()) { C.shake(4.5); C.noise2(.6, .35, 'lowpass', 320, .8); C.noise2(.9, .16, 'bandpass', 900, .6); } this.say('БАБАХ! 💥', 1.6); }
     if (this.s < DROP + 4 && !(race.left || race.dir || race.cars.some(c => c.st === 'run'))) race.start(3, race.say); }
   tick(dt) { const { C } = this, T = C.T(), here = this.near();
-    if (this.asked && T - this.asked > 1) this.begin();
-    if (this.on) { this.s += dt; const a = this.clock(); if (a != null && Math.abs(a - this.s) > .1) this.s = a; if (this.s >= LONG || this.a.ended) this.finish(); else this.sound(dt); }
+    if (!this.on && this.over < T && C.tape(SONG)) this.join(C.tapeTime(SONG) || 0);                    // another player has opened it
+    if (this.on) { this.s += dt; const a = C.tapeTime(SONG); if (a != null && Math.abs(a - this.s) > .1) this.s = a; if (this.s >= LONG || !C.tape(SONG)) this.finish(); }
     const on = this.on, s = this.s, after = on && s >= DROP, p = on ? cl(s / DROP) : 0;
     if (on) { if (after && !this.fired) this.drop(s > DROP + 1);
       TALK.forEach(([t, names, words], i) => { if (this.told & 1 << i || s < t || s > t + 3) return; this.told |= 1 << i; const who = names.find(n => C.P[n] && C.P[n].root.visible); if (who) C.say(who, words); });

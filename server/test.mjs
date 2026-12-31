@@ -51,6 +51,19 @@ await test('join, taken name, 9th player, random who', () => {
   w.say(9, { t: 'hi', v: 1, id: ID(9), who: { name: 'Daryna' } }); assert.equal(w.last(9).why, 'full'); assert(w.shut.has(9));
 });
 
+await test('music: one for the room, late guests hear it, a stale off is refused', () => {
+  const w = world(), a = w.join(1), b = w.join(2); assert.equal(w.last(1, 'welcome').mus, null); w.clear();
+  w.say(1, { t: 'mus', k: 'lofi', src: 'radio' }); const m = w.last(2, 'mus').mus; assert.deepEqual(m, { k: 'lofi', src: 'radio', at: w.t, pid: a }); assert.deepEqual(w.last(1, 'mus').mus, m);
+  w.run(4000); w.say(2, { t: 'mus', k: 'song', src: 'vinyl' }); const n = w.last(1, 'mus').mus; assert.equal(n.pid, b);
+  w.clear(); w.say(1, { t: 'mus', k: null, at: m.at }); assert.deepEqual(w.last(1, 'mus'), { t: 'mus', mus: n, pid: a }); assert.equal(w.all(2, 'mus').length, 0);
+  w.join(3); assert.deepEqual(w.last(3, 'welcome').mus, n);
+  w.clear(); for (const bad of [{ k: 'LOFI', src: 'radio' }, { k: 'lofi' }, { k: 'x'.repeat(13), src: 'radio' }, { k: {}, src: 'radio' }]) w.say(1, { t: 'mus', ...bad }); assert.equal(w.all(2, 'mus').length, 0);
+  w.say(2, { t: 'bye' }); w.say(3, { t: 'mus', k: null, at: n.at }); assert.equal(w.last(1, 'mus').mus, null);
+  w.say(1, { t: 'mus', k: 'boost', src: 'boost' }); const h = w.last(3, 'mus').mus; w.keep(70e3, [1, 3]); w.say(3, { t: 'mus', k: null }); w.say(3, { t: 'mus', k: 'lofi', src: 'rec' }); assert.deepEqual(w.last(3, 'mus').mus, h); assert.equal(w.last(1, 'mus').mus.k, 'boost');
+  w.keep(1000, [1, 3]); w.say(3, { t: 'mus', k: 'lofi', src: 'rec' }); assert.equal(w.last(1, 'mus').mus.k, 'lofi');
+  w.say(1, { t: 'mus', k: 'disco', src: 'gym' }); w.say(1, { t: 'bye' }); w.say(3, { t: 'bye' }); w.join(4); assert.equal(w.last(4, 'welcome').mus, null);
+});
+
 await test('bad input is refused and nothing else gets through', () => {
   const bad = [{ name: 'Courier' }, { name: ['Julie'] }, { name: 'Julie', rnd: 1 }, { rnd: -1, nick: 'А' }, { rnd: 1.5, nick: 'А' }, { rnd: '1', nick: 'А' }, { rnd: 1, nick: '<b>x</b>' }, { rnd: 1, nick: 'а'.repeat(25) }, { rnd: 1, nick: {} }, null, 'Julie'];
   bad.forEach((who, i) => { const w = world(); w.join(1, who); assert.equal(w.last(1).why, 'bad', `who ${i}`); assert(w.shut.has(1)); });

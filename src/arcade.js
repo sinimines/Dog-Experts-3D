@@ -10,7 +10,8 @@ import { nightLight, nightEnv, lampsNear } from './roof-set.js';
 import { village, treats, carOf, weather, BUL, SEATAT, WHEEL } from './arcade-set.js';
 import { at, LEN, LAPS, LIMIT, EXTRA, FROM, BONES, HW, VMAX, newCar, drive, bump, lap, clock } from './arcade-race.js';
 import { MP } from './multi/hook.js';                                                       // racing with a friend: only in razom.js, MULTI is false here
-import { SND, tone, noise, loop, playMusic, stopMusic, tapeOn } from './audio.js';
+import { SND, tone, noise, loop, tapeOn } from './audio.js';
+import { borrow, release } from './tunes.js';
 const PI = Math.PI, RX = 9000, RY = 2000, X = 318, Y = -263.5, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, KEY = 'dx-race2', $ = q => document.querySelector(q);
 const nick = n => (EVERYONE.find(a => a.name === n) || {}).nick || n, HEX = { red: '#ff5a68', blue: '#5fb0ff' };
 const load = () => { let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* broken or forbidden: start anew */ } s = s || {}; const best = {}, ghost = {}; for (const a of EVERYONE) { const t = s.best?.[a.name], g = s.ghost?.[a.name]; if (t > 20 && t <= LIMIT) { best[a.name] = t; if (Array.isArray(g) && g.length > 40 && g.every(Number.isFinite)) ghost[a.name] = g; } } return { best, ghost, who: EVERYONE.some(a => a.name === s.who) ? s.who : 'Anna', paint: s.paint === 'blue' ? 'blue' : 'red' }; };
@@ -98,8 +99,8 @@ export class Arcade {
   start() { const { C } = this; this.line(); this.s = 'count'; this.t = 0; this.n = 0; this.rec = []; this.early = 9; this.panel(''); $('#arg').classList.remove('off'); this.jumpCam = true; this.sound(true); this.hud(); C.sfx.click(); }
   /* ============ sound ============ */
   sound(on) {
-    const c = SND.ctx; if (!c) return; if (on) { if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), o = [c.createOscillator(), c.createOscillator()]; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; o[0].type = 'sawtooth'; o[1].type = 'triangle'; o.forEach(q => { q.connect(f); q.start(); }); f.connect(g); g.connect(SND.master); this.eng = { f, g, o }; this.rush = loop('bandpass', 1100, .5); this.skid = loop('highpass', 2600, .7); } if (!tapeOn() && !this.tune) { this.tune = { was: SND.music?.kind || '' }; playMusic('jingle'); } }
-    else { if (this.eng) { this.eng.g.gain.setTargetAtTime(0, c.currentTime, .12); this.rush.vol(0); this.skid.vol(0); } if (this.tune) { const w = this.tune.was; this.tune = null; stopMusic(); if (w) playMusic(w); } }
+    const c = SND.ctx; if (!c) return; if (on) { if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), o = [c.createOscillator(), c.createOscillator()]; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; o[0].type = 'sawtooth'; o[1].type = 'triangle'; o.forEach(q => { q.connect(f); q.start(); }); f.connect(g); g.connect(SND.master); this.eng = { f, g, o }; this.rush = loop('bandpass', 1100, .5); this.skid = loop('highpass', 2600, .7); } if (!tapeOn() && !this.tune) { this.tune = 1; borrow('jingle'); } }
+    else { if (this.eng) { this.eng.g.gain.setTargetAtTime(0, c.currentTime, .12); this.rush.vol(0); this.skid.vol(0); } if (this.tune) { this.tune = 0; release(); } }
   }
   hum() { const c = SND.ctx, e = this.eng; if (!c || !e) return; const m = this.me, k = m.v / VMAX, f = 46 + k * 74 + (m.nt > 0 ? 26 : 0) + (m.air ? 22 : 0), t = c.currentTime; e.o[0].frequency.setTargetAtTime(f, t, .06); e.o[1].frequency.setTargetAtTime(f * 1.5, t, .06); e.f.frequency.setTargetAtTime(260 + k * 520 + (this.k.gas ? 160 : 0), t, .08); e.g.gain.setTargetAtTime(.05 + k * .035, t, .08); this.rush.vol(k * .05 + (m.nt > 0 ? .07 : 0)); this.skid.vol(!m.air && (m.off || Math.abs(m.slip) > .2) ? .05 * Math.min(1, k * 1.5) : 0); }
   /* what happened on the road */
