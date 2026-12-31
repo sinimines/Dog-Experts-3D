@@ -5,8 +5,9 @@ import { make, mat } from './mesh.js';
 import { canvasTex } from './fx.js';
 import { moving } from './render.js';
 import { inHand, flight, fly, side, V } from './hand.js';
+export const WALL_SLOTS = { SLOTS: [182, 192, 202], SZ: 45, WALL: 170.75 };
 const PI = Math.PI, Y0 = 715, cl = v => Math.max(0, Math.min(1, v)), pick = a => a[Math.floor(Math.random() * a.length)];
-const X = 264, FRONT = 160.4, Z = 17.75, W = 7.6, H = 10.1, WALL = 170.75, SLOTS = [182, 192, 202], SZ = 45, HAND = V(3.3, -.8, -11.5), HROT = [.05, -.12, 0], TIME = 3.2;
+const { SLOTS, SZ, WALL } = WALL_SLOTS, X = 264, FRONT = 160.4, Z = 17.75, W = 7.6, H = 10.1, HAND = V(3.3, -.8, -11.5), HROT = [.05, -.12, 0], TIME = 3.2;
 /* ---------- what is printed: 384 × 512 ---------- */
 const text = (x, s, y, size, col = '#3a2c40', weight = 600) => { x.fillStyle = col; x.font = `${weight} ${size}px Rubik,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, 192, y, 350); };
 const paw = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b + r * .35, r * .62, r * .52, 0, 0, 7); x.fill(); for (const [u, v] of [[-.8, -.3], [-.3, -.78], [.3, -.78], [.8, -.3]]) { x.beginPath(); x.ellipse(a + u * r, b + v * r, r * .24, r * .3, u * .4, 0, 7); x.fill(); } };
