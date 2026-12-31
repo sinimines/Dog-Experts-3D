@@ -47,7 +47,7 @@ export class Guests {
   person(n) { const { P, scene } = this.C; if (P[n]) return P[n]; const p = this.cache[n] || (this.cache[n] = new Person(n)); moving(p.root); return p; }
   invite(n, dest = this.sel, quiet) {
     if (MULTI && MP.gone(n)) { if (!quiet) this.C.toast('За цього персонажа зараз грає людина 🎮'); return false; }
-    if (n === 'Teresa' && this.C.pillow.on) { if (!quiet) this.C.toast('Оля зараз наздоганяє подушку 😄'); return false; }
+    if (n === 'Teresa' && this.C.pillow.on) { if (!quiet) this.C.toast('Teresa зараз наздоганяє подушку 😄'); return false; }
     const { C } = this, sl = PLACES.home.findIndex(s => s.id === 'slot'), i = n === 'Dean' && dest === 'home' && !this.taken('home', sl) ? sl : PLACES[dest].findIndex((_, k) => !this.taken(dest, k) && !(k === KEEP[dest]));   /* one place everywhere is kept for the player */ let a = this.A[n]; if (a && a.walk) { C.toast(a.feed ? a.p.nick + ' зараз насипає корм 🐾' : a.p.root.visible ? a.p.nick + ' зараз із собакою 🐾' : a.p.nick + ' ще на прогулянці 🌨️'); return false; } if (a && a.mode === 'act') { C.say(n, 'Спершу знайду світло! 🔦'); return false; } if (a && a.dest === dest && a.mode !== 'leave') return false;
     if (i < 0) { C.toast(dest === 'poker' || dest === 'eat' || dest === 'tea' ? 'За столом уже немає місця' : dest === 'work' ? 'У коворкінгу вже повно' : dest === 'gym' ? 'У спортзалі вже повно' : dest === 'hookah' ? 'Усі подушки зайняті' : 'Уже повна хата! 😄'); return false; }
     const p = this.person(n), resident = HOMIES.includes(n); if (!a && !resident && this.list.filter(q => !HOMIES.includes(q.n)).length >= this.max) { C.toast('У будиночку вже ' + this.max + ' гостей, більше не влізе 😄'); return false; }

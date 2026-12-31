@@ -23,7 +23,7 @@ export class Acts {
     this.hand.layers.enable(6); this.hand.visible = false; C.cam.add(this.hand);
   }
   /* a new game: who am I */
-  start(who) { this.stop(); this.who = who && who.name || null; const t = { Ashlyn: `Ти Ешлін: наведи на ${ARNI} і натисни F, щоб гуляти з ним 🐕`, Teresa: `Ти Оля: гуляй з ${DOG.nom} (F на ній) і шльопай ${CAT.shortGen} (F на ньому) 😸`, Ave: 'Ти Соня: твої ролики стоять ліворуч від входу 🛼' }[this.who]; if (t) this.C.after(7, () => this.who === who.name && this.C.playing() && this.C.toast(t)); }
+  start(who) { this.stop(); this.who = who && who.name || null; const t = { Ashlyn: `Ти Ashlyn: наведи на ${ARNI} і натисни F, щоб гуляти з ним 🐕`, Teresa: `Ти Teresa: гуляй з ${DOG.nom} (F на ній) і шльопай ${CAT.shortGen} (F на ньому) 😸`, Ave: 'Ти Ave: твої ролики стоять ліворуч від входу 🛼' }[this.who]; if (t) this.C.after(7, () => this.who === who.name && this.C.playing() && this.C.toast(t)); }
   stop() { if (!this.C) return; if (this.my.skate) this.unskate(); if (this.pat && this.C.me.on === this.pat) this.C.me.on = null; this.pat = null; this.hand.visible = false; this.my = { ...FREE }; this.who = null; }
 
   /* ---------- the network ---------- */

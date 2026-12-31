@@ -14,7 +14,7 @@ const big = s => s[0].toUpperCase() + s.slice(1);
 const CUPS = [[313.4, '#f1ece2', 'Біла чашка'], [319, '#4f8a8a', 'Бірюзова чашка'], [324.7, '#d0a04e', 'Гірчична чашка']];
 const DRINKS = [['еспресо', '#3a2012', .5], ['капучино', '#ecd9ba', 1], ['лате', '#dcbb8c', 1], ['флет-вайт', '#cfa673', .9]];   // name, colour on top, how full
 const YUM = ['Бадьорості прибуло ⚡', 'Тепло аж до п’ят 🥰', 'Тепер можна й попрацювати 💻'], THANKS = ['Ммм, дякую! ☕', 'Те, що треба! 🥰', 'Ти чудо! 💛'];
-const WHO = { Daimon: 'Даймон', Teresa: 'Оля', Ashlyn: 'Ешлін', Ave: 'Соня', Lisa: 'Ліза' };
+const WHO = { Daimon: 'Daimon', Teresa: 'Teresa', Ashlyn: 'Ashlyn', Ave: 'Ave', Lisa: 'Lisa' };
 const ORDER = { Daimon: 2 }, READY = ['Ммм, як пахне! ☕', 'Нарешті кава! 😍', 'Оце інша справа ☕'], TASTY = ['Тепер я людина 😌', 'Ще п’ять тікетів, і відпустка 💛', 'Смачно! Хто навчив цю машину? 🤩', 'З такою кавою і дедлайн не страшний 💪'], SELF = ['Піду по каву ☕', 'Без кави не думається 😴', 'П’ять хвилин на каву! ☕'];
 const inside = 1.02, full = 2.62;                                                                               // the bottom of the cup inside and the level of a full one
 const shell = c => q => q.lathe(0, 0, [[.95, 0], [1.4, .5], [1.6, 1.4], [1.62, 3], [1.42, 3], [1.36, 1.3], [1.2, inside - .02]], mat(c, .28), 30);

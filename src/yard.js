@@ -23,7 +23,7 @@ const ZONES = [[-608, 608, -262, -196], [-300, 300, -288, -9], [160, 398, -206, 
 /* where the owners like to stand on the playground */
 const SPOTS = [[-60, -400], [-245, -405], [70, -400], [-40, -520], [240, -520], [-100, -620], [90, -625], [-250, -520]];
 const inField = (x, y, m = 0) => x > F.x0 + m && x < F.x1 - m && y > F.y0 + m && y < F.y1 - m;
-const WHO = { gsd: { n: 'Ashlyn', name: 'Ешлін', nom: ARNI, big: 1, c: '#3f8f4a' }, pup: { n: 'Teresa', name: 'Оля', nom: DOG.nom, big: 0, c: '#5a8fd6' } }, KEY = { Ashlyn: 'gsd', Teresa: 'pup' };
+const WHO = { gsd: { n: 'Ashlyn', name: 'Ashlyn', nom: ARNI, big: 1, c: '#3f8f4a' }, pup: { n: 'Teresa', name: 'Teresa', nom: DOG.nom, big: 0, c: '#5a8fd6' } }, KEY = { Ashlyn: 'gsd', Teresa: 'pup' };
 const TALK = {
   Ashlyn: ['Свіжий сніг, а Арні вже весь у ньому 🐾', 'Кидай мʼячик, він приносить його просто в руки!', 'Морозно, зате як гарно світять ліхтарі ✨', 'Ще колечко, і додому, мити лапи 😄'],
   Teresa: [`${DOG.nick} тут знає кожен кущик 😄`, 'Обережно, вона любить тікати з мʼячиком!', 'Подивись, як вона радіє снігу! ❄️', 'Скоро навчимо їх проходити всю трасу 🏆'] };

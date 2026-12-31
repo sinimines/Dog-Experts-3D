@@ -1,4 +1,4 @@
-/* April (Даша) is at home: every time you come into the house she already sits at the tea table in the kitchen with a cup in her hands.
+/* April is at home: every time you come into the house she already sits at the tea table in the kitchen with a cup in her hands.
    She takes a sip as you come to the kitchen door, then waves and says hello. For everything else she is an ordinary guest (guests.js): the dinner, the dark, «Попрощатися». */
 import * as THREE from 'three';
 import { KIT } from './nav.js';

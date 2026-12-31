@@ -8,7 +8,7 @@ import { circles } from './crowd.js';
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u, ez = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
 const CX = 0, CY = -114, RX = 64, RY = 38, EDGE = -67, FOLD = -21, MID = .35, STEP = 2.4 / (2 * PI), CORE = 1.5, THIN = .7;   // the ellipse of the rug, how far it rolls, the middle of its thickness, how fast the spiral closes, the hole in the roll, how much the wool is pressed
 const W = 8.4, H = 10;
-const PHOTOS = [['Ashlyn', 'Ешлін', 'Dog Expert', -55, -108, .15], ['Teresa', 'Оля', 'Dog Expert', -54.5, -120.6, -.12], ['Ave', 'Соня', 'Dog Expert', -44.6, -102, -.1], ['Lisa', 'Ліза', 'Dog Expert', -44, -114, .14], ['Daimon', 'Даймон', 'Dog Expert', -44.8, -126.3, .08], ['gsd', ARNI, 'найкращий хлопець Ешлін', -34.2, -102.4, .12], ['cat', CAT.nom, 'мешканець підвіконня', -33.8, -114.4, -.14], ['pup', DOG.nom, 'чемпіонка з бігу', -34.4, -126.6, .1]];
+const PHOTOS = [['Ashlyn', 'Ashlyn', 'Dog Expert', -55, -108, .15], ['Teresa', 'Teresa', 'Dog Expert', -54.5, -120.6, -.12], ['Ave', 'Ave', 'Dog Expert', -44.6, -102, -.1], ['Lisa', 'Lisa', 'Dog Expert', -44, -114, .14], ['Daimon', 'Daimon', 'Dog Expert', -44.8, -126.3, .08], ['gsd', ARNI, 'найкращий хлопець Ashlyn', -34.2, -102.4, .12], ['cat', CAT.nom, 'мешканець підвіконня', -33.8, -114.4, -.14], ['pup', DOG.nom, 'чемпіонка з бігу', -34.4, -126.6, .1]];
 /* where nobody walks while the edge is rolled up: the photos and the roll (guests.js puts it on the map of taken places every frame) */
 export const TAKEN = [[-49, CY, 18], [-41, -99, 14], [-41, -129, 14], ...[-31, -20.5, -10, 0, 10, 20.5, 31].map(d => [-23, CY + d, 7.5])];
 export class Rug {
