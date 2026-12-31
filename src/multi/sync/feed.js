@@ -20,5 +20,5 @@ export default (S, C) => {
   F.ask = b => { const q = mate(b.i); if (q) return void C.toast(`${q.nick} уже несе цей корм 🐾`); own.ask(b); if (F.job && F.job.b === b) S.emit('feed.ask', [b.i, F.job.n]); };
   F.who = b => busy && !S.players.gone(busy) ? busy : own.who(b);
   S.on('feed.ask', ([i, who]) => { const b = F.bowl[i]; if (!b) return; if (!F.job && !mate(i) && !(F.mine && F.mine.i === i)) { busy = who; try { own.ask(b); } finally { busy = null; } } if (!F.job || F.job.b !== b) C.after(14, () => b.lvl < .5 && fill(b)); });
-  S.own('out', { 'Миска: Арні': 'ef' }, 'sync/feed.js');
+  S.own('main', Object.fromEntries(F.bowl.map((b, i) => S.names.filter(n => n.startsWith('Миска: '))[i]).filter(Boolean).map(n => [n, 'ef'])), 'sync/feed.js');
 };

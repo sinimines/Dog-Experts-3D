@@ -22,23 +22,30 @@ function dice(seed, f) { const r = Math.random; let a = seed | 0; Math.random = 
 
 export class Share {
   constructor(net, players, mine) {
-    Object.assign(this, { net, players, mine /* () => am I in the game together */, keys: new Map(), fns: {}, rules: new Map(), hands: {}, live: false, met: false, last: 0, ticks: [], goners: [] });
+    Object.assign(this, { net, players, mine /* () => am I in the game together */, keys: new Map(), fns: {}, rules: new Map(), hands: {}, live: false, met: false, last: 0, ticks: [], goners: [], known: new Map() /* the last word about every key */ });
     MP.act = (h, k, a) => this.act(h, k, a); MP.keep = f => { const g = MP.ghost; return g ? () => this.ghost(g.q, f, g.mute) : f; };
     net.on('o', m => this.take(m)).on('e', m => this.heard(m)).on('state', s => { if (s !== 'in') { this.live = false; for (const e of this.keys.values()) e.pend = 0; } });
     this.on('act', (v, q) => this.again(v, q));
   }
   /* ---------- for sync/ ---------- */
   ready(G, list) {
-    this.G = G; const C = this.C = G.C; this.hits = G.hits.slice(); this.ix = new Map(this.hits.map((h, i) => [h, i])); this.names = this.hits.map(h => { let n = ''; try { n = h.name; } catch { } return n; });
+    this.G = G; const C = this.C = G.C; this.hits = G.hits.slice(); this.count = this.hits.length; this.ix = new Map(this.hits.map((h, i) => [h, i])); this.names = this.hits.map(h => { let n = ''; try { n = h.name; } catch { } return n; });
     this.rooms = this.hits.map(h => h.who ? 'who' : C.things.where(h) || 'out'); for (const f of list) f(this, C, G); for (const e of this.keys.values()) e.zero = e.base = J(e.get());
   }
+  /* things that were made later, when I first went outside: the same for everybody who has been there. add() = their states and rules */
+  grow(room, add) {
+    this.first = this.hits.length; for (const h of this.G.hits.slice(this.first)) { this.ix.set(h, this.hits.length); this.hits.push(h); let n = ''; try { n = h.name; } catch { } this.names.push(n); this.rooms.push(room); }
+    const had = new Set(this.keys.keys()); add(); for (const e of this.keys.values()) if (!had.has(e.key)) { e.zero = e.base = J(e.get()); if (this.live && this.known.has(e.key)) this.put(e, this.known.get(e.key), null, true); }
+  }
+  /* an event besides what the key does here; v(text) = what to tell, null = nothing */
+  also(room, name, k, ev, v = () => 1) { this.hits.forEach((h, i) => { if (this.rooms[i] !== room || this.names[i] !== name || !h[k]) return; const old = h[k]; h[k] = () => { const a = val(old); return a ? [a[0], () => { const x = MP.ghost ? null : v(a[0]); a[1](); if (x !== null) this.emit(ev, x); }] : a; }; }); }
   state(key, get, set) { if (this.keys.has(key)) throw new Error('two states ' + key); this.keys.set(key, { key, get, set, base: 'null', zero: 'null', pend: 0, at: 0, want: undefined }); }
   /* some fields of an object, each as a key of its own; did(name, now, before, q, first) = the sound of it */
   fields(pre, o, names, did) { for (const n of names) this.state(pre + '.' + n, () => o[n] ?? null, (v, q, first) => { const was = o[n]; o[n] = v; if (did) did(n, v, was, q, first); }); }
   on(name, fn) { this.fns[name] = fn; }
   emit(name, v = 1) { if (this.live && !MP.ghost) this.net.send({ t: 'e', k: name, v }); }
   rule(room, names, r) { for (const n in names) for (const k of names[n]) this.rules.set(room + ':' + n + ':' + k, r); }
-  /* loose: also when that house shows another text on the key */
+  /* loose: also when that house shows another text on the key; only: just these texts, the rest is each player's own */
   repeat(room, names, o = {}) { this.rule(room, names, { again: 1, ...o }); }
   own(room, names, why) { this.rule(room, names, { why }); }
   audit() { const L = new Set(); this.hits.forEach((h, i) => { for (const k of 'efr') if (h[k] && !this.rules.has(`${this.rooms[i]}:${this.names[i]}:${k}`)) { let t = ''; try { t = (val(h[k]) || [''])[0]; } catch { } L.add(`${this.rooms[i]}:${this.names[i]}:${k} ${t}`); } }); return [...L]; }
@@ -59,19 +66,20 @@ export class Share {
 
   /* ---------- E, F, R ---------- */
   act(h, k, a) {
-    const i = this.ix && this.ix.get(h), r = i === undefined ? null : this.rules.get(`${this.rooms[i]}:${this.names[i]}:${k}`); if (!this.live || !r || !r.again) return a[1]();
-    const seed = Math.random() * 2 ** 31 | 0; this.emit('act', [i, k, seed, hash(a[0]), this.hits.length]); return dice(seed, a[1]);
+    const i = this.ix && this.ix.get(h), r = i === undefined ? null : this.rules.get(`${this.rooms[i]}:${this.names[i]}:${k}`); if (h.who && h.who.root) h.who.asked = null; if (!this.live || !r || !r.again || r.only && !r.only.includes(a[0])) return a[1]();
+    const seed = Math.random() * 2 ** 31 | 0; this.emit('act', [i, k, seed, hash(a[0]), i < this.count ? this.count : 0]); return dice(seed, a[1]);
   }
   again([i, k, seed, text, n], q) {
-    const h = this.hits[i]; if (!h || n !== this.hits.length) return; const r = this.rules.get(`${this.rooms[i]}:${this.names[i]}:${k}`); if (!r || !r.again) return;
+    const h = this.hits[i]; if (!h || n && n !== this.count) return; const w = h.who && h.who.root ? h.who : null, o = w && w.root.position;
+    if (w && (!w.root.visible || !w.root.parent || !q.p || floorOf(o.x, o.y) !== floorOf(q.p.root.position.x, q.p.root.position.y))) return;                                  // here that one is somewhere else const r = this.rules.get(`${this.rooms[i]}:${this.names[i]}:${k}`); if (!r || !r.again) return;
     try { const b = val(h.box); this.reach(q, [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2]); } catch { }
-    const a = val(h[k]); if (a && (r.loose || hash(a[0]) === text)) dice(seed, a[1]);
+    const a = val(h[k]); if (!a || !r.loose && hash(a[0]) !== text || r.only && !r.only.includes(a[0])) return; if (w) w.asked = q.p.root.position; dice(seed, a[1]);
   }
 
   /* ---------- states ---------- */
   welcome(m) {
     if (!m.objs) { this.live = false; return; }                                  // an old server: everybody has a house of their own
-    this.live = true; const L = new Map(m.objs); if (!this.C) return;
+    this.live = true; const L = this.known = new Map(m.objs); if (!this.C) return;
     for (const e of this.keys.values()) {
       const has = L.has(e.key), now = J(e.get()); e.pend = 0; e.want = undefined;
       if (this.met && now !== e.base && e.key[0] !== '~') { this.say(e, now); continue; }                  // changed while the line was cut
@@ -86,7 +94,7 @@ export class Share {
     let ok; this.ghost(q, () => { ok = e.set(v, q, first); }, first || !q); if (ok === false) { e.want = { v, q, first }; return; } e.want = undefined; e.base = J(e.get());
   }
   take(m) {
-    if (!this.live || !this.C) return; if (m.k[0] === '~') { if (m.pid !== this.net.you) this.held(m.k, m.v); return; } const e = this.keys.get(m.k); if (!e) return; const my = m.pid === this.net.you;
+    if (!this.live || !this.C) return; if (m.v === null) this.known.delete(m.k); else this.known.set(m.k, m.v); if (m.k[0] === '~') { if (m.pid !== this.net.you) this.held(m.k, m.v); return; } const e = this.keys.get(m.k); if (!e) return; const my = m.pid === this.net.you;
     if (my) { if (e.pend) e.pend--; } else { const now = J(e.get()); if (now !== e.base && !e.want) this.say(e, now); }
     if (e.pend || J(m.v) === J(e.get()) && !e.want) return; if (my && J(m.v) === e.base) return; this.put(e, m.v, this.who(m.pid));
   }

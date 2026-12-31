@@ -23,6 +23,10 @@ let ICEBOOT = null; const iceBoot = () => ICEBOOT || (ICEBOOT = make(g => { cons
 /* a marshmallow, lighter from above */
 const puff = () => { const g = new THREE.CapsuleGeometry(1.1, .9, 6, 14).rotateZ(PI / 2), n = g.attributes.normal, c = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.fill(.6 + .3 * (n.getY(i) * .5 + .5), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, color: COL[0] })); };
 
+/* the paper cup and the cocoa in it */
+export const cocoaCup = () => [make(g => { const W = mat('#fff8f0', .4), B = mat('#c23b52', .6); g.lathe(0, 0, [[0, 0], [1.6, 0], [2.1, 4.8], [1.9, 4.8], [1.45, .6], [0, .6]], W, 22); g.lathe(0, 0, [[1.76, 1.1], [2.04, 3.6], [1.86, 3.6], [1.58, 1.1]], B, 22); }),
+  make(g => { g.cyl(0, 0, -.1, 0, 1, mat('#5a3018', .25), 1, 20); for (const [a, b] of [[-.3, .2], [.35, .25], [0, -.4]]) g.ball(a, b, .02, .2, mat('#fff4e6', .7), 8); })];
+
 export class Street {
   constructor(yard) { this.y = yard; this.cast = []; this.C = yard.C; this.goals = 0; this.eaten = 0; this.roll = null; this.sit = null; this.pat = 0; }
   build() {
@@ -39,7 +43,7 @@ export class Street {
     for (const i of [0, 2]) { const [a, b] = seat(i); hit({ box: box(a - 17, a + 17, b - 17, b + 17, 0, 13), name: 'Колода біля вогнища', reach: 100, when: () => on() && !this.sit && !this.roll, e: ['сісти погрітися', () => this.down(i)] }); }
     this.my = this.stickOf(); this.my.g.visible = false; w.add(this.my.g); this.stickIt = { drop: () => this.put() };
     /* ---------- the kiosk ---------- */
-    const [kx, ky] = KIOSK, cocoa = this.cup = { s: 'rest', sips: 0, t: 0 }; cocoa.o = make(g => { const W = mat('#fff8f0', .4), B = mat('#c23b52', .6); g.lathe(0, 0, [[0, 0], [1.6, 0], [2.1, 4.8], [1.9, 4.8], [1.45, .6], [0, .6]], W, 22); g.lathe(0, 0, [[1.76, 1.1], [2.04, 3.6], [1.86, 3.6], [1.58, 1.1]], B, 22); }); cocoa.f = make(g => { g.cyl(0, 0, -.1, 0, 1, mat('#5a3018', .25), 1, 20); for (const [a, b] of [[-.3, .2], [.35, .25], [0, -.4]]) g.ball(a, b, .02, .2, mat('#fff4e6', .7), 8); }); cocoa.o.add(cocoa.f); w.add(cocoa.o); cocoa.o.visible = false; this.cupIt = { out: true, drop: () => this.away() };
+    const [kx, ky] = KIOSK, cocoa = this.cup = { s: 'rest', sips: 0, t: 0 }; [cocoa.o, cocoa.f] = cocoaCup(); cocoa.o.add(cocoa.f); w.add(cocoa.o); cocoa.o.visible = false; this.cupIt = { out: true, drop: () => this.away() };
     hit({ box: box(kx - 34, kx + 34, ky - 6, ky + 34, 0, 62), name: 'Віконце з какао', reach: 95, when: () => on() && !this.roll, e: () => cocoa.s === 'rest' ? ['налити какао', () => this.pour()] : cocoa.s === 'held' ? ['долити какао', () => { this.away(); this.pour(); }] : null });
     C.hand.hits(() => cocoa.s === 'held' && !cocoa.m, 'Горнятко какао', () => cocoa.sips > 0 ? ['ковток', () => this.sip()] : ['викинути стаканчик', () => this.away()], ['сховати', () => this.away()]);
     /* ---------- the snowman ---------- */
