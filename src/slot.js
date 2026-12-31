@@ -7,6 +7,7 @@ import { canvasTex, wallGlow } from './fx.js';
 import { POW } from './power.js';
 import { moving } from './render.js';
 import { tone } from './audio.js';
+import { MP } from './multi/hook.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a, b) => Math.max(a, Math.min(b, v)), ez = u => u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2, pick = a => a[Math.floor(Math.random() * a.length)];
 export const JACKPOT = .01, PAIR = .3;                                        // chances, as in the first game
@@ -88,9 +89,9 @@ export class Slot {
   spin(by) {
     const r = Math.random(), a = Math.floor(Math.random() * 6); let res; if (r < JACKPOT) res = [a, a, a]; else if (r < JACKPOT + PAIR) { const b = (a + 1 + Math.floor(Math.random() * 5)) % 6, k = Math.floor(Math.random() * 3); res = [a, a, b]; [res[k], res[2]] = [res[2], res[k]]; } else res = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5).slice(0, 3);
     if (this.force) { res = this.force; this.force = 0; }                     // tests only
-    Object.assign(this, { res, t0: this.C.T(), done: false, by, win: 0, shown: false, hit: [0, 0, 0] }); this.kind = res[0] === res[1] && res[1] === res[2] ? 3 : new Set(res).size < 3 ? 2 : 0; this.from = this.pos.map(p => p % N);
+    Object.assign(this, { res, theirs: MULTI && !!MP.ghost /* another player pulled the lever */, t0: this.C.T(), done: false, by, win: 0, shown: false, hit: [0, 0, 0] }); this.kind = res[0] === res[1] && res[1] === res[2] ? 3 : new Set(res).size < 3 ? 2 : 0; this.from = this.pos.map(p => p % N);
     this.plan = res.map((s, i) => { const S = STOP[i], v = 13 + i, d0 = v * (S - .12 - .125), k = STRIP.indexOf(s), n = Math.round((this.from[i] + d0 - .22 - k) / N), to = k + n * N, D = to + .22 - this.from[i]; return { to, v: D / (S - .12 - .125) }; });
-    const q = by ? this.near(.5) : 1; if (q) { this.C.sfx.creak(); for (let i = 0; i < 14; i++) tone(700 + (i % 3) * 80, .03, 'square', .03 * q, i * .13); }
+    const q = by || this.theirs ? this.near(.5) : 1; if (q) { this.C.sfx.creak(); for (let i = 0; i < 14; i++) tone(700 + (i % 3) * 80, .03, 'square', .03 * q, i * .13); }
   }
   near(k) { const { me } = this.C, d = Math.hypot(me.x - SLOT.x, me.y - SLOT.y); return d < 150 ? k * (1 - d / 170) : 0; }
   tick(dt) {
@@ -99,8 +100,8 @@ export class Slot {
     const u = T - this.t0;
     this.lever.rotation.x = .32 + (this.done && !this.busy ? 0 : this.done ? this.pull : u < .5 ? 1 * Math.sin(Math.min(1, (u + (this.by ? .25 : 0)) / (this.by ? .75 : .5)) * PI) : 0);
     if (!this.done) {
-      for (let i = 0; i < 3; i++) { const { to, v } = this.plan[i], S = STOP[i], m = this.reels[i], run = u < S - .12; this.pos[i] = run ? this.from[i] + (u < .25 ? v * u * u / .5 : v * (u - .125)) : to + .22 * Math.cos(Math.min(1, (u - S + .12) / .22) * PI / 2) * (u < S + .1 ? 1 : 0); m.material.map = run && u > .16 && u < S - .2 ? this.soft : this.sharp; if (!this.hit[i] && u >= S - .1) { this.hit[i] = 1; const q = this.by ? this.near(.6) : 1; if (q) { tone(210, .07, 'square', .07 * q); tone(900, .05, 'square', .05 * q); } } }
-      if (!this.shown && u >= STOP[2] + .15) { this.shown = true; this.text(this.kind); const q = this.by ? this.near(.6) : 1; if (q) { if (this.kind === 3) { C.sfx.chime(); for (let i = 0; i < 10; i++) tone(1568 + (i % 2) * 523, .08, 'triangle', .08 * q, .15 + i * .09); } else if (this.kind === 2) { tone(880, .1, 'triangle', .08 * q); tone(1175, .14, 'triangle', .08 * q, .1); } else tone(330, .18, 'triangle', .06 * q); }
+      for (let i = 0; i < 3; i++) { const { to, v } = this.plan[i], S = STOP[i], m = this.reels[i], run = u < S - .12; this.pos[i] = run ? this.from[i] + (u < .25 ? v * u * u / .5 : v * (u - .125)) : to + .22 * Math.cos(Math.min(1, (u - S + .12) / .22) * PI / 2) * (u < S + .1 ? 1 : 0); m.material.map = run && u > .16 && u < S - .2 ? this.soft : this.sharp; if (!this.hit[i] && u >= S - .1) { this.hit[i] = 1; const q = this.by || this.theirs ? this.near(.6) : 1; if (q) { tone(210, .07, 'square', .07 * q); tone(900, .05, 'square', .05 * q); } } }
+      if (!this.shown && u >= STOP[2] + .15) { this.shown = true; this.text(this.kind); const q = this.by || this.theirs ? this.near(.6) : 1; if (q) { if (this.kind === 3) { C.sfx.chime(); for (let i = 0; i < 10; i++) tone(1568 + (i % 2) * 523, .08, 'triangle', .08 * q, .15 + i * .09); } else if (this.kind === 2) { tone(880, .1, 'triangle', .08 * q); tone(1175, .14, 'triangle', .08 * q, .1); } else tone(330, .18, 'triangle', .06 * q); }
         if (this.kind) { this.wins++; this.count(); this.spill(this.kind === 3 ? 30 : 5); } }
       if (u >= OUT) this.finish();
     }
@@ -108,10 +109,10 @@ export class Slot {
     const jack = (this.shown && this.kind === 3) || (this.win === 3 && T - this.wt < 6), pop = this.shown ? ez(cl((u - STOP[2] - .15) / .22, 0, 1)) : 0; this.plate.visible = pop > 0 && !this.by; this.plate.scale.setScalar(Math.max(.01, pop)); this.plate.position.y = -11.4 - 1.6 * pop;
     this.bu.t.value = T; this.bu.mode.value = jack ? 2 : this.done ? 0 : 1; this.sevM.color.set(jack && Math.floor(T * 8) % 2 ? '#fff6d8' : '#ffd34a').multiplyScalar(jack ? 1.25 : .95); for (const m of this.reels) m.material.color.set(jack && Math.floor(T * 8) % 2 ? '#ffe27a' : '#f2eadb').multiplyScalar(1.2); this.btn.forEach((m, i) => m.material.color.copy(m.c).multiplyScalar((this.done ? Math.floor(T * 1.6) % 3 === i : Math.floor(T * 9) % 3 === i) || jack ? 1.5 : .55));
     const gk = jack ? 1.5 + .5 * Math.sin(T * 16) : this.done ? .85 + .1 * Math.sin(T * 1.7) : 1.15 + .15 * Math.sin(T * 9); for (const o of this.glows) o.material.opacity = Math.min(.6, o.a * gk); const sh = this.shake > T ? this.shake - T : 0; this.root.rotation.z = SLOT.a + Math.sin(T * 46) * .012 * sh * 2;
-    this.cam = this.done || this.by || this.calm ? 0 : u < HOLD ? ez(cl(u / IN, 0, 1)) : 1 - ez(cl((u - HOLD) / (OUT - HOLD), 0, 1)); const on = this.cam > .35; if (on !== this.fxOn) { this.fxOn = on; this.fx.className = on ? 'on' : ''; } if (on && this.shown && this.kind === 3) this.fx.className = 'on jack'; this.drop(dt);
+    this.cam = this.done || this.by || this.theirs || this.calm ? 0 : u < HOLD ? ez(cl(u / IN, 0, 1)) : 1 - ez(cl((u - HOLD) / (OUT - HOLD), 0, 1)); const on = this.cam > .35; if (on !== this.fxOn) { this.fxOn = on; this.fx.className = on ? 'on' : ''; } if (on && this.shown && this.kind === 3) this.fx.className = 'on jack'; this.drop(dt);
   }
   finish() { const { C } = this, em = this.res.map(i => SYM[i][0]).join(''), who = this.by; this.done = true; this.shown = false; this.pos = this.plan.map(p => p.to % N); this.win = this.kind; this.wt = C.T(); this.next = C.T() + 5 + Math.random() * 5; const tell = (t, d) => who ? C.say(who, t, null, d) : this.say(t, d);
-    if (this.kind === 3) { tell('ДЖЕКПОТ! 🎰 ' + em, 4); C.FX.burst(W(0, -12, 34), ['🎉', '⭐', '✨', '🪙'], 16); this.tune(); C.party(6); C.guests.fans(2 + Math.floor(Math.random() * 3), who); } else if (this.kind === 2) { tell('Майже! +10 ' + em, 2.6); if (!who) { this.tune(); C.party(5); } else this.joy = C.T() + 2.2; } else tell((who ? pick(['Ще один спін — і все 🎰 ', 'Та ну! ', 'Зараз точно! ']) : 'Спробуй ще! ') + em, 2.2); }
+    if (this.kind === 3) { tell('ДЖЕКПОТ! 🎰 ' + em, 4); C.FX.burst(W(0, -12, 34), ['🎉', '⭐', '✨', '🪙'], 16); if (!this.theirs || this.near(1)) this.tune(); C.party(6); C.guests.fans(2 + Math.floor(Math.random() * 3), who); } else if (this.kind === 2) { tell('Майже! +10 ' + em, 2.6); if (!who) { if (!this.theirs || this.near(1)) this.tune(); C.party(5); } else this.joy = C.T() + 2.2; } else tell((who ? pick(['Ще один спін — і все 🎰 ', 'Та ну! ', 'Зараз точно! ']) : 'Спробуй ще! ') + em, 2.2); }
   tune() { [523, 659, 784, 659, 880, 784, 659, 523].forEach((f, i) => tone(f, .16, 'triangle', .07, i * .2)); }
   /* a guest at the machine: pulls the lever now and then, and makes room when the player comes */
   play(a, dt) { const { C } = this, p = a.p, T = C.T(), mine = this.mine(), go = mine && (this.done || !this.by) ? SPOT.aside : SPOT.play, r = p.root.position, d = Math.hypot(r.x - go[0], r.y - go[1]); a.clear = Math.hypot(r.x - SPOT.aside[0], r.y - SPOT.aside[1]) < 3; p.reach = p.reach || [null, null];

@@ -89,10 +89,10 @@ class Plane {
   /* the top of whatever stands at this spot between two heights, 0 = nothing */
   column(x, y, lo, hi) { const { jump } = this.C, i = jump.cell(x, y), n = jump.top.length / jump.roof.length; for (let k = Math.min(n - 1, Math.floor(hi / CELL)); k >= Math.max(0, Math.floor(lo / CELL)); k--) { const t = jump.top[i * n + k], z = (k + (t - 1) / 254) * CELL; if (t && z >= lo && z <= hi) return z; } return 0; }
   inn(x, y, z) { return ROOMS.some(r => x > r[0] && x < r[1] && y > r[2] && y < r[3] && z < r[4]); }
-  go() {
-    const { C, o } = this, { me } = C, c = Math.cos(cl(me.pitch, -.5, .7)), a = me.yaw; if (!this.inn(me.x, me.y, 30)) return;
+  go(at /* the pose of another player who launched it */) {
+    const { C, o } = this, me = at ? { x: at[0], y: at[1], z: at[2], yaw: at[3], pitch: at[4] } : C.me, c = Math.cos(cl(me.pitch, -.5, .7)), a = me.yaw; if (!this.inn(me.x, me.y, 30)) return;
     o.position.set(me.x - Math.sin(a) * 5, me.y + Math.cos(a) * 5, me.z - 1); if (!this.inn(o.position.x, o.position.y, 30)) o.position.set(me.x, me.y, me.z - 1);
-    this.v.set(-Math.sin(a) * c * 88, Math.cos(a) * c * 88, Math.sin(cl(me.pitch, -.5, .7)) * 88 + 9); this.turn = rnd(.7); this.t = 0; this.fly = true; this.hitWho = null; this.from = [me.x, me.y]; C.sfx.swoosh();
+    this.v.set(-Math.sin(a) * c * 88, Math.cos(a) * c * 88, Math.sin(cl(me.pitch, -.5, .7)) * 88 + 9); this.turn = rnd(.7); this.t = 0; this.fly = true; this.hitWho = null; this.theirs = !!at; this.from = [me.x, me.y]; C.sfx.swoosh();
   }
   tick(dt) {
     const { C, o, v } = this, p = o.position; if (!this.fly) { if (this.away && (this.away += dt) > 150) this.home(); return; } this.t += dt;
@@ -100,7 +100,7 @@ class Plane {
     const x = p.x + v.x * dt, y = p.y + v.y * dt, z = p.z + v.z * dt; if (!this.inn(x, y, Math.min(z, 85)) || this.column(x, y, p.z + .6, p.z + 2.6) > 0) { if (!this.drop) { noise(.05, .16, 'bandpass', 1600, 1); this.drop = 1; } v.x *= -.18; v.y *= -.18; } else { p.x = x; p.y = y; }
     const top = this.column(p.x, p.y, 0, p.z + .6); p.z = Math.min(85, z);
     if (!this.hitWho && this.t > .15) for (const n in C.P) { const q = C.P[n]; if (!q || !q.root.visible) continue; const r = q.root.position; if (Math.hypot(r.x - p.x, r.y - p.y) < 7 && p.z < r.z + 34) { this.hitWho = n; this.drop = 1; v.x *= -.15; v.y *= -.15; C.sfx.pat(); if (q.nick) { q.eng = C.T() + 3; C.say(n, pick(['Ай! Хто це запустив? 😄', 'Прилетіла пошта! ✈️', 'Диспетчер, у нас посадка на мене 😅'])); } else C.say(n, n === 'cat' ? 'Мяв?! ✈️' : 'Гав! ✈️'); break; } }
-    const g = Math.max(C.floorZ(p.x, p.y), top); if (v.z < 0 && p.z <= g + .15) { p.z = g + .1; o.rotation.set(0, 0, o.rotation.z); this.fly = false; this.drop = 0; this.away = 1e-6; noise(.12, .08, 'highpass', 2400, 1); const d = Math.hypot(p.x - this.from[0], p.y - this.from[1]) / 18, T = C.things; if (d > 1) C.toast(`Політ: ${d.toFixed(1)} м ✈️` + (T.record('plane', +d.toFixed(1)) ? ' Рекорд! 🏆' : '')); return; }
+    const g = Math.max(C.floorZ(p.x, p.y), top); if (v.z < 0 && p.z <= g + .15) { p.z = g + .1; o.rotation.set(0, 0, o.rotation.z); this.fly = false; this.drop = 0; this.away = 1e-6; noise(.12, .08, 'highpass', 2400, 1); const d = Math.hypot(p.x - this.from[0], p.y - this.from[1]) / 18, T = C.things; if (d > 1 && !this.theirs) C.toast(`Політ: ${d.toFixed(1)} м ✈️` + (T.record('plane', +d.toFixed(1)) ? ' Рекорд! 🏆' : '')); return; }
     if (this.t > 12) return this.home(); if (this.drop) o.rotation.x += dt * 3; else { o.rotation.z = a; o.rotation.y = -Math.atan2(v.z, s); o.rotation.x = -this.turn * .6 + Math.sin(this.t * 5) * .08; }
   }
 }

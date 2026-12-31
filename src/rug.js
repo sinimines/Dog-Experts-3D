@@ -67,7 +67,7 @@ export class Rug {
   tick(dt) {
     const { C } = this, { me } = C; if (!this.want && !this.k) return;
     if (this.todo.length) { const p = this.todo.shift(); this.shoot(p); if (C.P[p.who].talkT > 0) this.again = [...(this.again || []), p]; } else if (this.again && this.again.length && !(C.P[this.again[0].who].talkT > 0)) this.shoot(this.again.shift());   // caught in the middle of a word: once more
-    if (this.want) { this.away = me.x > 134 ? this.away + dt : 0; if (this.away > 20) this.toggle(); }                 // nobody is looking any more: the rug lies down again, Olya can run
+    if (this.want) { this.away = me.x > 134 && !this.watched /* another player is by it */ ? this.away + dt : 0; if (this.away > 20) this.toggle(); }                 // nobody is looking any more: the rug lies down again, Olya can run
     const lying = this.photos.every(p => p.u < .02), go = this.want ? this.k > 0 || this.clear() : lying, k0 = this.k; if (go) this.k = cl(this.k + (this.want ? dt : -dt) / 1.15);
     if (this.k !== k0) { if (!k0 || k0 === 1) C.sfx.swoosh(); if (!k0) { this.m.geometry = this.geo; this.g.visible = true; } this.roll(mix(EDGE, FOLD, ez(this.k))); if (this.k === 1) { C.sfx.thud(); C.note('rug', -45, CY, 14)('Ого, фото команди! 📸', 1.7); } }
     this.wall.off = this.k < .5; if (this.held && Math.hypot(me.x + 45, me.y - CY) > 95) this.drop();
