@@ -64,6 +64,13 @@ await test('music: one for the room, late guests hear it, a stale off is refused
   w.say(1, { t: 'mus', k: 'disco', src: 'gym' }); w.say(1, { t: 'bye' }); w.say(3, { t: 'bye' }); w.join(4); assert.equal(w.last(4, 'welcome').mus, null);
 });
 
+await test('piano: a key goes to the others with its time', () => {
+  const w = world(), a = w.join(1); w.join(2); w.clear();
+  w.say(1, { t: 'note', k: 39, v: 15, at: w.t - 60 }); assert.deepEqual(w.last(2, 'note'), { t: 'note', pid: a, k: 39, v: 15, at: w.t - 60 }); assert.equal(w.all(1, 'note').length, 0);
+  w.say(1, { t: 'note', k: 39, v: 15, at: 5 }); assert.equal(w.last(2, 'note').at, w.t);
+  w.clear(); for (const bad of [{ k: 88, v: 9 }, { k: 1.5, v: 9 }, { k: 3 }, { k: 3, v: 99 }]) w.say(1, { t: 'note', ...bad }); assert.equal(w.all(2, 'note').length, 0);
+});
+
 await test('bad input is refused and nothing else gets through', () => {
   const bad = [{ name: 'Courier' }, { name: ['Julie'] }, { name: 'Julie', rnd: 1 }, { rnd: -1, nick: 'А' }, { rnd: 1.5, nick: 'А' }, { rnd: '1', nick: 'А' }, { rnd: 1, nick: '<b>x</b>' }, { rnd: 1, nick: 'а'.repeat(25) }, { rnd: 1, nick: {} }, null, 'Julie'];
   bad.forEach((who, i) => { const w = world(); w.join(1, who); assert.equal(w.last(1).why, 'bad', `who ${i}`); assert(w.shut.has(1)); });

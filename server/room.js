@@ -132,6 +132,8 @@ export class Room {
         if (m.k === null) { if (this.mus && (m.at === undefined || m.at === this.mus.at)) { this.mus = null; this.all({ t: 'mus', mus: null, pid }); } else this.env.send(c.cid, { t: 'mus', mus: this.mus, pid }); return; }
         if (!word(m.k) || !word(m.src)) return;
         this.mus = { k: m.k, src: m.src, at: Math.max(now, (this.mus?.at ?? 0) + 1), pid }; this.all({ t: 'mus', mus: this.mus, pid }); return;
+      /* one key of the piano. `at` = when it was struck by the page's idea of our clock: the others keep the rhythm by it */
+      case 'note': if (int(m.k, 0, 87) && int(m.v, 1, 20)) this.others(p, { t: 'note', pid, k: m.k, v: m.v, at: int(m.at, now - 1500, now + 500) ? m.at : now }); return;
       case 'bye': c.pl = null; c.hiBy = now + HI; this.leave(p); this.env.send(c.cid, this.roomMsg()); return;
     }
   }

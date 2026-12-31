@@ -11,6 +11,7 @@ export const MP = {
   chair: () => false,            // does another player sit on poker chair i
   smoke() { },                   // I have just sat down at the hookah
   music() { },                   // I switched the music on (kind, source) or off (null) by hand: the room has one music (tune.js)
+  note() { },                    // I struck a key of the piano (key, loudness): the others hear it (tune.js)
   lights() { },                  // my own lights went out (false) or came back: meanwhile the room's old music is not for me
   yes: () => false,              // Y or N while an invitation is on the screen
   kart: null,                    // the racing cabinet for two (kart.js)
