@@ -3,7 +3,7 @@
    pulses with the bass (boost-beat.js). It cannot be turned off: E again finds the valve jammed. F: a knock. tunes.js keeps the song from being stopped. The whole scene follows the time of the song, so it can also begin in the middle. */
 import * as THREE from 'three';
 import { make, mat } from './mesh.js';
-import { canvasTex, glow } from './fx.js';
+import { canvasTex, glow, wallGlow } from './fx.js';
 import { moving } from './render.js';
 import { BASS } from './boost-beat.js';
 import { TAPES, onRefuse } from './tunes.js';
@@ -86,6 +86,8 @@ export class Boost {
     /* flame, steam and light; all hidden while the valve is shut */
     const fx = this.flame = new THREE.Group(); fx.position.copy(NOZ); fx.quaternion.setFromUnitVectors(V(0, 0, 1), DIR); fx.visible = false; scene.add(fx); const geo = flameGeo(); this.tongues = [0, 1].map(() => { const m = new THREE.Mesh(geo, flameMat()); m.frustumCulled = false; fx.add(m); return m; });
     this.glows = [glow('#4f7bff', 11, 0), glow('#8a3cff', 36, 0)]; this.glows[0].position.copy(NOZ).addScaledVector(DIR, 4); this.glows[1].position.copy(NOZ).addScaledVector(DIR, 9); for (const s of this.glows) { s.visible = false; scene.add(s); }
+    /* a white shine on the wall, on the floor and round the bottle: it stands in a corner and has to be seen from the door */
+    const W = '#f4f8ff', wall = wallGlow(W, 34, 0, [0, -1, 0], [-1, 0, 0]), pool = wallGlow(W, 28, 0, [0, -1, 0], [-1, 0, 0]), halo = glow(W, 25, 0); wall.position.set(127.9, Y, 20); pool.quaternion.identity(); pool.position.set(X - 6, Y, .9); halo.position.set(X + 3.2, Y, 17); this.shine = [[wall, 1], [pool, 1], [halo, .95]]; for (const [m] of this.shine) scene.add(m);
     this.steam = new Steam(90, C.px); scene.add(this.steam.o);
     /* nobody walks through the bottle, nor through the flame while it burns */
     onRefuse(() => C.toast('Зараз грає BOOST, його не перебити 🤘')); C.solidDisc(X, Y, 3.9); this.hot = C.solidBox(107, 127, -44, -38); this.hot.off = true;
@@ -119,6 +121,7 @@ export class Boost {
     const F = this.fire, boom = Math.max(0, 1 - (T - this.bang) / .7);
     this.hot.off = !(after && F > .3);
     this.flame.visible = F > 0; if (F) { const len = F * (15 + 7 * this.b + 4 * boom), w = F * (2.3 + .9 * this.b + .8 * boom); this.tongues.forEach((m, i) => { const u = m.material.uniforms; u.t.value = T + i * 1.7; u.k.value = F * (i ? .95 : .55 + .25 * this.pulse); u.hot.value = i ? 1.1 + this.pulse : .2; m.scale.set(w * (i ? .46 : 1), w * (i ? .46 : 1), len * (i ? .6 : 1)); }); }
+    const br = (.86 + .14 * Math.sin(T * 1.7)) * (1 - .55 * F); for (const [m, a] of this.shine) m.material.opacity = a * br;
     this.glows.forEach((g, i) => { g.visible = F > 0; if (F) g.material.opacity = F * (i ? .12 + .26 * this.pulse + .2 * boom : .4 + .3 * this.pulse); });
     const inHouse = C.me.x > -134 && C.me.x < 340 && C.me.y > -290 && C.me.y < 5; C.st.boostK = inHouse && F ? F * cl(.3 + .7 * this.pulse + .3 * boom) : 0;
     /* needle, wheel, frost, trembling */
