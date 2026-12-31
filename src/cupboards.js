@@ -73,7 +73,7 @@ class Bin {
   empty() { this.list.length = 0; this.draw(); }
 }
 /* a tied bag: a plump bottom, a gathered neck, two ears of the knot. Its middle is at 0 */
-const bagMesh = () => make(q => { const B = mat('#4f6f62', .32, { kind: 'noise', scale: 3, c2: '#3f5a50', bump: 1 }); q.lathe(0, 0, [[2.6, -5], [4.8, -4], [5.4, -1.4], [4.6, 1.4], [2.2, 3.2], [.8, 4], [1.3, 4.8]], B, 18); q.ball(0, 0, 4.4, 1.1, B, 10); for (const s of [-1, 1]) q.limb([[0, 0, 4.6], [s * 1.5, 0, 5.8], [s * 2.8, 0, 5.2]], [.7, .5, .2], B); q.torus(0, 0, 3.9, 1.1, .28, mat('#e8b45a', .5), 'z', 14); });
+export const bagMesh = () => make(q => { const B = mat('#4f6f62', .32, { kind: 'noise', scale: 3, c2: '#3f5a50', bump: 1 }); q.lathe(0, 0, [[2.6, -5], [4.8, -4], [5.4, -1.4], [4.6, 1.4], [2.2, 3.2], [.8, 4], [1.3, 4.8]], B, 18); q.ball(0, 0, 4.4, 1.1, B, 10); for (const s of [-1, 1]) q.limb([[0, 0, 4.6], [s * 1.5, 0, 5.8], [s * 2.8, 0, 5.2]], [.7, .5, .2], B); q.torus(0, 0, 3.9, 1.1, .28, mat('#e8b45a', .5), 'z', 14); });
 
 /* the hand that carries it by the neck; the arm goes down to the right, past the bag (frame of the bag: x right, z up, y away from the eyes) */
 const bagHand = () => make(q => { const S = mat('#eebb9a', .55, { emit: .04 }), W = fabric('#b9606e', 2.4); q.se(.5, -1.5, 4, 1.25, 1.05, 1.05, S); for (let i = 0; i < 4; i++) q.limb([[1.3, -.9 + i * .1, 4.7 - i * .55], [.5, 1.25, 4.6 - i * .55], [-.9, .9, 4.5 - i * .5], [-1.2, -.1, 4.5 - i * .5]], [.46, .44, .38, .3], S); q.limb([[-.2, -1.9, 4.5], [-1, -1.5, 4.9], [-1.2, -.6, 5]], [.48, .42, .32], S); q.limb([[.9, -2, 3.8], [1.9, -4.2, 3.3]], [.85, .95], S); q.limb([[1.6, -3.6, 3.4], [3.4, -7.6, 2.4], [6, -13, 0]], [1.25, 1.45, 1.9], W); });
@@ -97,7 +97,7 @@ class Box {
   }
   tick(dt) {
     const { P } = this, { C } = P, { me } = C;
-    if (this.want && (Math.hypot(me.x - this.o[0], me.y - this.o[1]) > FAR && !(this.until > C.T()) || me.up)) this.set(0, me.up);
+    if (this.want && (Math.hypot(me.x - this.o[0], me.y - this.o[1]) > FAR && !(this.until > C.T()) || me.up) && !(P.keep && P.keep(this))) this.set(0, me.up);
     if (this.until && C.T() > this.until) this.set(0);
     if (this.want && P.someone(this)) this.set(0);   // people shut what stands open in their way
     if (!this.want && !this.k && !this.v) return;

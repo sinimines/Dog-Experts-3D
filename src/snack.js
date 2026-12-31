@@ -327,7 +327,7 @@ export class Espresso {
     const { s } = this, wait = t => [t, () => { }];
     if (this.paused) return wait('чекаємо на світло…');
     return { idle: ['змолоти каву', () => this.grind()], grind: wait('мелеться…'), ground: ['поставити чашку', () => this.place()], cupping: wait('ставимо чашку…'), cupped: ['заварити: ' + this.name, () => this.brew()], brew: wait('вариться…'),
-      brewed: ['влити молоко', () => this.pour()], milk: wait('молоко…'), ready: ['взяти каву', () => this.take()], out: wait('тепла чашка…'), take: wait('тепла чашка…'), held: this.n ? ['зробити ковток', () => this.sip()] : ['поставити чашку', () => this.giveBack()], sip: wait('смакуєш…'), back: wait('чашка повертається…') }[s];
+      brewed: ['влити молоко', () => this.pour()], milk: wait('молоко…'), ready: ['взяти каву', () => this.take()], out: wait('тепла чашка…'), take: wait('тепла чашка…'), held: this.n ? ['зробити ковток', () => this.sip()] : ['поставити чашку', () => this.giveBack()], sip: wait('смакуєш…'), away: wait('каву вже взяли ☕'), back: wait('чашка повертається…') }[s];
   }
   f() { if (['idle', 'ground', 'cupped'].includes(this.s)) return ['інша кава: ' + COFFEE[(this.kind + 1) % 4][0], () => { this.kind = (this.kind + 1) % 4; this.C.sfx.click(); }]; return this.s === 'ready' || this.s === 'held' && this.n ? ['пригостити когось', () => this.treat()] : null; }
   hits() {
@@ -343,6 +343,11 @@ export class Espresso {
   pour() { if (this.s !== 'brewed' || this.dark()) return; this.s = 'milk'; this.t = 0; this.lvl0 = this.lvl; const k = this.kind; this.white.geometry = this.tops[k]; this.art.geometry = this.arts[k]; this.C.sfx.tap(); }
   take() { if (this.s !== 'ready' || !this.C.hand.free()) return; this.s = 'out'; this.t = 0; this.n = SIPS; this.C.hand.set(this.it); this.C.sfx.glass(); }
   sip() { if (this.s !== 'held' || !this.n) return; this.s = 'sip'; this.t = 0; this.from = this.lvl; }
+  /* straight to a step of the way, without the movement: the game together (multi/sync/kitchen.js) */
+  jump(s) {
+    const c = this.cup, i = ['idle', 'ground', 'cupped', 'brewed', 'ready'].indexOf(s), milk = COFFEE[this.kind][2]; this.s = s; this.t = 0; c.visible = true; c.position.copy(i > 1 ? TRAY : HOME); c.quaternion.identity(); c.traverse(q => q.layers.disable(6)); for (const j of this.jets) j.visible = false; this.stream.visible = false; this.jug.position.copy(PARK); this.jug.rotation.set(0, 0, 0); this.pf.position.copy(GROUP); this.pf.rotation.z = 0; this.grounds.scale.z = i > 0 ? .62 : 1;
+    this.white.geometry = this.tops[this.kind]; this.art.geometry = this.arts[this.kind] || this.arts[1]; this.art.geometry.setDrawRange(0, Infinity); this.lvl = i === 3 ? .42 : i === 4 ? milk ? .96 : .55 : 0; this.milk = i === 4 && milk ? 1 : 0; this.white.visible = this.art.visible = !!this.milk; this.level(0);
+  }
   /* the cup flies back to its place on top; from far away it is simply there */
   giveBack() {
     const { C, K, G, cup } = this; if (!['held', 'sip', 'take', 'out', 'ready'].includes(this.s)) return; const inH = cup.parent === G.rig || cup.parent === C.cam;
@@ -355,7 +360,7 @@ export class Espresso {
   drop() { if (!this.held && this.s !== 'out') return; this.giveBack(); }
   treat() {
     const { C } = this; if (!(this.s === 'ready' || this.s === 'held' && this.n)) return; const latte = this.name === 'лате', D = C.P.Daimon, near = Object.entries(C.P).filter(([k, p]) => !p.S && p.root.visible && p.root.parent && k !== 'Courier' && Math.hypot(p.root.position.x - C.me.x, p.root.position.y - C.me.y) < 90 && C.doors.sees(C.me.x, C.me.y, p.root.position.x, p.root.position.y)).sort((a, b) => Math.hypot(a[1].root.position.x - C.me.x, a[1].root.position.y - C.me.y) - Math.hypot(b[1].root.position.x - C.me.x, b[1].root.position.y - C.me.y))[0]; const who = latte && D && (kitchen(C.me) || near && near[0] === 'Daimon') ? 'Daimon' : near && near[0]; if (!who) { C.toast('Тут поки нікого немає. Поклич когось 📞'); return; }
-    this.giveBack(); C.sfx.glass(); const p = C.P[who]; p.eng = C.T() + 3; p.wave && p.wave(1.6); if (who === 'Daimon' && latte) { C.toast('Відправила лате для Daimon ☕'); C.after(1, () => { p.angry = false; C.say('Daimon', 'Оце — лате! Нарешті! 😍', null, 4); C.FX.add('❤️', p.headPos().add(V(0, 0, 10)), { size: 5, v: V(0, 0, 7) }); }); } else C.say(who, pick(['Ммм, дякую! ☕', 'Те, що треба! 🥰', 'Ти чудо! 💛']));
+    this.treated = who; this.giveBack(); C.sfx.glass(); const p = C.P[who]; p.eng = C.T() + 3; p.wave && p.wave(1.6); if (who === 'Daimon' && latte) { C.toast('Відправила лате для Daimon ☕'); C.after(1, () => { p.angry = false; C.say('Daimon', 'Оце — лате! Нарешті! 😍', null, 4); C.FX.add('❤️', p.headPos().add(V(0, 0, 10)), { size: 5, v: V(0, 0, 7) }); }); } else C.say(who, pick(['Ммм, дякую! ☕', 'Те, що треба! 🥰', 'Ти чудо! 💛']));
   }
   /* the surface: stays level while the cup leans, as far as the walls allow; tilt = how far the top of the cup leans to the eyes */
   level(lean = 0) { const z = .62 + 1.3 * this.lvl, r = 1 + .18 * cl((z - .6) / 1.4), room = Math.atan(Math.max(.05, Math.min(z - .55, 2.06 - z)) / r), a = cl(lean, -room, room); this.top.visible = this.lvl > .015; this.top.position.z = z; this.top.rotation.x = a; this.black.scale.set(r, r / Math.cos(a), 1); this.r = r; this.white.scale.set(r * this.milk, r / Math.cos(a) * this.milk, 1); this.art.scale.set(r * .98, r * .98 / Math.cos(a), 1); }

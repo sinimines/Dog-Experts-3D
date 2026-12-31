@@ -103,6 +103,8 @@ export class Chop {
     hit({ box: [-239.6, -218.8, -58.5, -49, CT, CT + 6], name: 'Дошка', e: () => this.e(), f: () => this.f() });
   }
   get cur() { return this.veg[this.i]; }
+  /* the board anew: vegetable i, whole on it or not yet taken (the game together) */
+  reset(i, empty) { this.falls.length = 0; this.fly.length = 0; for (const o of [...this.curls, ...this.inBowl]) o.visible = false; this.veg.forEach((w, j) => { home(w); w.G.position.set(BX + w.v.end - w.v.L, BY, BT); w.G.scale.setScalar(1); w.G.visible = j === i && !empty; }); Object.assign(this, { i, n: 0, s: empty ? 'empty' : 'whole', t: 1, h: 0, hl: 0 }); this.flat(this.knife); this.rh.visible = this.lh.visible = this.arms.mesh.visible = false; }
   get pot() { const P = this.K.meal && this.K.meal.pot; return P && P.parent === this.K.g && Math.abs(P.position.x - STOVE.x) < 1.5 && Math.abs(P.position.y - STOVE.y) < 1.5 ? P : null; }
   /* one cuts standing in front of the worktop: not from a seat and not over the bench (its edge is at y -86.8) */
   get here() { const { me } = this.C; return !me.seat && me.y > -86 && me.y < -58; }
